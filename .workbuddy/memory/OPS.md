@@ -26,6 +26,12 @@
 
 ### A2. 产品版本快照链（`backups/`，从 `MEMORY.md` §0 外移）
 
+> ★★**2026-10-22 起口径变了**：日常「改产品前先存一份」改用 **本地 git 提交**（见 §S），
+> 不再往 `backups/` 堆新快照（1.9 MB/份 × 每天十几份，纯浪费）。
+> 下面这张表的历史快照**只保留两个用途**：① 当 `CAL`/`CALGUARD` 校准臂；② 查旧版本行为。
+> `backups/` 剩下的 192 个已在 2026-11-06 10:00 排定清理，**但只删未被任何 md/py/sh 引用的**
+> （实测 77 个被引用 / 119 MB 受保护，115 个 / 314 MB 可删）。
+
 改产品前必 `cp` 到 `backups/`（只增不减）。链条（越后越新；**md5 就是身份，别靠文件名认**）：
 
 | 快照文件 | md5 | 含义 |
@@ -4355,3 +4361,40 @@ x 极差 **79.5 → 78.9 → 79.6 → 78.6 → 78.0 → 77.9**（**不衰减**�
 ### R6 回归
 `_reg_all.sh fast`：**pass=122 flaky=0 fail=0**。产品 md5 **`ffcd6c47`**
 （备份 `backups/index_20261018_R143x_ffcd6c47_delcap.html`）。仍**未推送**。
+
+## §S 本地 git 版本管理（2026-10-22 建立）—— 取代「每次 cp 备份」
+
+### S1 事实
+- 仓库就在工作区根：`D:\Workbuddy 工作文件\2026-09-03-15-20-58\.git`（主干 + `game_mode/` 共用）。
+- **跟踪 1057 个文件**：`index.html` + 全部 `_probe_*/_diag_*/_verify_*.py` + `*.md` + `*.sh` + `.workbuddy/memory/*`。
+  排除（`.gitignore`）：`backups/ bug_reports/ bug_videos/ mutants/ archive/ _push_*/ _dbg_*/ _mut_*/ _shot_*/`
+  `_recs/ _par_out/ _share/ _tmp_*/ .playwright-mcp/ .wrangler/ *.genie`、图片视频音频、`_o_*.txt *.log`。
+- `.git` 实测 **12 MB**（1024 份产品快照压到 0.7 MB，约 **188:1** —— 因为每批改动只占几 KB 的 diff）。
+- 仓库本地身份已设：`user.name=Da0Mine` / `user.email=da0mine@local` / `core.autocrlf=false`。
+- 支线细节另见 `game_mode/GIT约定.md`（那里有完整的并发安全表和备份策略）。
+
+### S2 ★★ 两条硬坑
+1. **`.gitattributes` 必须是 `* -text`**。本项目拿**文件 md5 当版本身份**；git 默认 CRLF→LF 归一化会让
+   `git show HEAD:index.html` 的 md5 ≠ 磁盘 md5（实测踩过：blob `d185e8f7` vs 磁盘 `6a0101d1`）。
+   验收方式：`git show HEAD:index.html | md5sum` 必须 == `md5sum index.html`，字节数也要一致。
+2. **别把 `backups/`、`_tmp_*`、`_dbg_*`、`_mut_*` 放进跟踪**。首次提交曾误跟 1296 个文件，
+   收紧后 973 → 975。加规则后要 `git rm -r --cached . && git add -A` 才生效。
+
+### S3 ★★★ 并发安全（两个会话同时改这个仓库）
+| 操作 | 风险 | 说明 |
+|---|---|---|
+| 两会话各自 `commit` | **安全** | commit = 当时工作区快照，后提交者不会覆盖前者已入库内容 |
+| `git checkout <rev> -- index.html` | **危险** | 整份重写工作区，另一会话**未提交**的改动直接蒸发，`reflog` 也找不回 |
+| `git revert <commit>` | 安全 | 生成反向提交，历史完整 |
+| 切分支 / `stash` | 中等 | 抢同一份工作区文件时容易丢 |
+
+三条规则：① **改完立刻 commit，不攒改动**；② **撤批次用 `revert`，别用 `checkout --`**
+（真要整份还原先 `git status --porcelain` 确认为空）；③ **确实要并行 ⇒ `git worktree add ../wt-b -b sess-b`**
+（同一个 `.git`，两套工作区，互不写对方）。
+已提交的永远找得回：`git reflog` → `git fsck --lost-found`。
+
+### S4 备份策略
+- 主干 `backups/`：已删较老一半（246 个 / 175 MB）；剩 192 个 / 433 MB。
+  2026-11-06 10:00 定时任务 `41ed216b` 清理 —— **带校准臂保护**（77 个被引用 / 119 MB 跳过，可删 115 个 / 314 MB）。
+- 支线 `game_mode/_backups`：已删 43 个 / 67 MB；剩 70 个 / 102 MB。定时任务 `f3825ead`，同样带保护。
+- ★**校准臂不是"看着多余的旧文件"**：删了会让 OPS.md 里那些「改前红 / 改后绿」的标定无法复现。
