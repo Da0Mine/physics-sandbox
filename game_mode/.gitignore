@@ -1,0 +1,26 @@
+# 小游戏支线：只跟源码与文档，产物/截图/日志/备份一律不进 git
+# （用户 2026-10-22：「那些图片视频不需要」）
+_backups/
+_archived_tests/
+_shots/
+_asset_research/
+__pycache__/
+*.pyc
+OUT_*/
+_tmp_reg_*/
+.log/
+
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.mp4
+*.webm
+*.mov
+*.wav
+*.mp3
+
+*.txt
+*.log
+_o_*.txt

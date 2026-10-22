@@ -10,7 +10,6 @@ mutants/
 _mut_r280/
 archive/
 _push_r413/
-game_mode/
 .playwright-mcp/
 .wrangler/
 *.genie
