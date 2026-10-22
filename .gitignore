@@ -36,3 +36,21 @@ _o_*.txt
 _o_*
 *.log
 _an_bugs*.log
+
+# ==== 临时构建 / 变异体 / 扫描页 / 调试页：不是源码，不进 git（2026-10-22）====
+_tmp_*/
+_tmp_*.html
+_dbg_*/
+_dbg_*
+_mut_*/
+m2_*.html
+_m_p*.html
+_m_*.html
+_r*_*.html
+build_*.html
+_par_out/
+_share/
+_m_*/
+boss_tune.html
+_share/index.html
+_par_out
