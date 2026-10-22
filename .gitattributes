@@ -1,2 +1,2 @@
-* text=auto eol=lf
-*.html text eol=lf
+# 本项目以文件 md5 作为构建身份 ⇒ git **不许做任何换行转换**（-text 二进制化存储）
+* -text
