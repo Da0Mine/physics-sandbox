@@ -1,0 +1,233 @@
+{
+ "steps": {
+  "D1 拖出m落成体": {
+   "nb": 1,
+   "nfl": 0,
+   "drawn": 0,
+   "bodies": [
+    {
+     "b": 0,
+     "kind": "null",
+     "mem": "",
+     "massG": "m",
+     "glyphs": "m",
+     "hasMb": false,
+     "dead": false,
+     "x": 919,
+     "y": 368,
+     "sp": 0,
+     "on": "undef",
+     "en": false,
+     "frozen": false,
+     "pts": -2,
+     "retired": false
+    }
+   ],
+   "free": [],
+   "retiredN": 0
+  },
+  "D2 开参数面板": {
+   "nb": 1,
+   "nfl": 0,
+   "drawn": 0,
+   "bodies": [
+    {
+     "b": 0,
+     "kind": "null",
+     "mem": "",
+     "massG": "m",
+     "glyphs": "m",
+     "hasMb": false,
+     "dead": false,
+     "x": 919,
+     "y": 368,
+     "sp": 0,
+     "on": "undef",
+     "en": false,
+     "frozen": false,
+     "pts": -2,
+     "retired": false
+    }
+   ],
+   "free": [],
+   "retiredN": 0
+  },
+  "D2b 开启轨迹后": {
+   "nb": 1,
+   "nfl": 0,
+   "drawn": 0,
+   "bodies": [
+    {
+     "b": 0,
+     "kind": "null",
+     "mem": "",
+     "massG": "m",
+     "glyphs": "m",
+     "hasMb": false,
+     "dead": false,
+     "x": 919,
+     "y": 368,
+     "sp": 0,
+     "on": "1",
+     "en": true,
+     "frozen": false,
+     "pts": 1,
+     "retired": false
+    }
+   ],
+   "free": [],
+   "retiredN": 0
+  },
+  "D3 关面板后": {
+   "nb": 1,
+   "nfl": 0,
+   "drawn": 0,
+   "bodies": [
+    {
+     "b": 0,
+     "kind": "null",
+     "mem": "",
+     "massG": "m",
+     "glyphs": "m",
+     "hasMb": false,
+     "dead": false,
+     "x": 919,
+     "y": 368,
+     "sp": 0,
+     "on": "1",
+     "en": true,
+     "frozen": false,
+     "pts": 1,
+     "retired": false
+    }
+   ],
+   "free": [],
+   "retiredN": 0
+  },
+  "D4 撞顶墙后(碎)": {
+   "nb": 0,
+   "nfl": 1,
+   "drawn": 28,
+   "bodies": [],
+   "free": [
+    {
+     "f": 0,
+     "ch": "m",
+     "st": "free",
+     "dead": false,
+     "inBody": false,
+     "hasBody": false,
+     "bodyIdx": -1,
+     "bodyMassG": null,
+     "wx": 979,
+     "wy": 75,
+     "on": "1",
+     "en": true,
+     "enOwner": true,
+     "pts": 21,
+     "ptsOwner": 21,
+     "ownerSame": true,
+     "rect": [
+      962,
+      51,
+      42,
+      48
+     ]
+    }
+   ],
+   "retiredN": 1
+  },
+  "D5 松手前(按住中)": {
+   "nb": 0,
+   "nfl": 1,
+   "drawn": 30,
+   "bodies": [],
+   "free": [
+    {
+     "f": 0,
+     "ch": "m",
+     "st": "free",
+     "dead": false,
+     "inBody": false,
+     "hasBody": false,
+     "bodyIdx": -1,
+     "bodyMassG": null,
+     "wx": 939,
+     "wy": 335,
+     "on": "1",
+     "en": true,
+     "enOwner": true,
+     "pts": 30,
+     "ptsOwner": 30,
+     "ownerSame": true,
+     "rect": [
+      922,
+      311,
+      42,
+      48
+     ]
+    }
+   ],
+   "retiredN": 0
+  },
+  "D5 松手后(提升)": {
+   "nb": 1,
+   "nfl": 1,
+   "drawn": 0,
+   "bodies": [
+    {
+     "b": 0,
+     "kind": "null",
+     "mem": "",
+     "massG": "m",
+     "glyphs": "m",
+     "hasMb": false,
+     "dead": false,
+     "x": 939,
+     "y": 335,
+     "sp": 0,
+     "on": "undef",
+     "en": false,
+     "frozen": false,
+     "pts": -2,
+     "retired": false
+    }
+   ],
+   "free": [
+    {
+     "f": 0,
+     "ch": "m",
+     "st": "free",
+     "dead": false,
+     "inBody": true,
+     "hasBody": true,
+     "bodyIdx": 0,
+     "bodyMassG": "m",
+     "wx": 939,
+     "wy": 335,
+     "on": "1",
+     "en": true,
+     "enOwner": false,
+     "pts": 30,
+     "ptsOwner": -2,
+     "ownerSame": false,
+     "rect": [
+      922,
+      307,
+      42,
+      48
+     ]
+    }
+   ],
+   "retiredN": 0
+  }
+ },
+ "verdict": {
+  "P1": false,
+  "P2": false,
+  "P3": false,
+  "drawn_after_shatter": 28,
+  "drawn_before_promote": 30,
+  "drawn_after_promote": 0
+ }
+}

@@ -1,0 +1,21 @@
+PASS   V0 前提门：pointer 是对象 ∧ #trash/#cv/body/.char 都在   {'p': 'object', 'tr': True, 'cv': True, 'bd': True, 'ch': 17}
+PASS   V1 往 #trash 派发 (900,800) 的 pointerdown ⇒ pointer 跟到 (900,800)   钉位={'x': 100, 'y': 100} 结果={'sel': '#trash', 'want': {'x': 900, 'y': 800}, 'got': {'x': 900, 'y': 800}}
+PASS   V2 往 body 派发 (311,222) ⇒ pointer 跟到 (311,222)   {'sel': '#body', 'want': {'x': 311, 'y': 222}, 'got': {'x': 311, 'y': 222}}
+PASS   V3 ★真实触摸按到 (700,640) ⇒ pointer 跟到触点   {'x': 700, 'y': 640, 'tx': 'number', 'ty': 'number'}
+PASS   V4 面板字符 .char 派发 (456,321) ⇒ pointer 跟到 (456,321)   {'sel': '.char', 'want': {'x': 456, 'y': 321}, 'got': {'x': 456, 'y': 321}}
+PASS   V5 画布 #cv 派发 (512,377) ⇒ pointer 跟到 (512,377)   {'sel': '#cv', 'want': {'x': 512, 'y': 377}, 'got': {'x': 512, 'y': 377}}
+PASS   V6 pointer.x/y 仍为 number   {'x': 512, 'y': 377, 'tx': 'number', 'ty': 'number'}
+PASS   V7 全程无 pageerror   []
+
+=== 汇总 ===
+  PASS   V0 前提门：pointer 是对象 ∧ #trash/#cv/body/.char 都在
+  PASS   V1 往 #trash 派发 (900,800) 的 pointerdown ⇒ pointer 跟到 (900,800)
+  PASS   V2 往 body 派发 (311,222) ⇒ pointer 跟到 (311,222)
+  PASS   V3 ★真实触摸按到 (700,640) ⇒ pointer 跟到触点
+  PASS   V4 面板字符 .char 派发 (456,321) ⇒ pointer 跟到 (456,321)
+  PASS   V5 画布 #cv 派发 (512,377) ⇒ pointer 跟到 (512,377)
+  PASS   V6 pointer.x/y 仍为 number
+  PASS   V7 全程无 pageerror
+
+pass=8 fail=0
+R132_10V_TOUCHPTR_ALL_OK: True

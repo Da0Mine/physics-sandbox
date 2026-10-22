@@ -1,0 +1,17 @@
+== R130 记录模式守卫 —— 基线 index.html ==
+  OK   R1a 设置面板里有「记录」按钮（未记录时文案=开始记录，且与 .sbtn 不同类） | has=True 文案=开始记录 REC.on=False
+  OK   R1b 点一下 ⇒ 真的进入记录（REC.on=true、按钮加 .on、右上角红点出现、攒到帧） | REC.on=True cls=rbtn wbtn on badge=recbadge on 帧数=43 模式=uni
+  OK   R3 用户操作被记下来：真鼠标拖一次 ⇒ down/move/up 齐全，且事件带目标元素 | 事件数=8 down@2 move@1 up@7 样例=[{'t': 725.6, 'ty': 'move', 'x': 400, 'y': 300, 'el': 'CANVAS#cv.cv', 'btn': -1}, {'t': 727.7, 'ty': 'down', 'x': 400, 'y': 300, 'el': 'CANVAS#cv.cv', 'btn': 0}]
+  OK   R2 逐帧全场快照：含 墙钟t/物理时间戳pt/模式/GRAV，且每个体带 x,y,vx,vy,w,a,m,mu,e | 帧数=106 体数=3 首体键=['i', 'k', 's', 'x', 'y', 'vx', 'vy', 'w', 'a', 'm', 'rf', 'sth', 'om', 'mu', 'e', 'hw', 'hh', 'ox', 'oy', 'npt', 'cl', 'pts'] μ=0.25 e=0.4
+  OK   R2b 快照里的 μ/e 是**面板同源**的读数（显式 μ=0.25/e=0.4 ⇒ 快照照抄这两个数；手抄 mb.friction/mb.restitution 的变异体会红） | 快照 μ=0.25 e=0.4（期望 0.25 / 0.4；圆在大学模式 mb.restitution 会是 BALL_REST=0.52）
+  OK   R2c 快照里还带弹簧（ks/len/cur/两端坐标）—— 弹簧类 bug 才判得动 | 弹簧数=1 键=['i', 'ks', 'len', 'cur', 'e0', 'e1', 'anc', 'ancI', 'ox', 'oy']
+  OK   R5 停止 ⇒ 导出：recDump 给出帧数/事件数/字节数，且 localStorage 里的 JSON 能解析 | recDump={'name': 'rec_2026-10-21-08-17-36.json', 'frames': 116, 'events': 11, 'bytes': 41711} ｜ JSON 帧=116 事件=11（解析=True）
+  OK   R5b 导出的 meta 里有判读所需的页面常量（PX_PER_M/GRAV/SPR_KS_DEF/BALL_REST…） | meta 键=['BALL_REST', 'BND_INK', 'CIRCLE_SIDES', 'GRAV', 'H', 'PHYS_MODE', 'PX_PER_M', 'SPR_DAMP', 'SPR_KS_DEF', 'SPR_K_MAX', 'SPR_SPAWN_LEN', 'W', 'groundY']
+  OK   R6a 环形缓冲（帧数硬兜底 3600 = 120fps×30s）：写满 6000 条再推一帧 ⇒ 只留 3600 条，且丢的是**最旧**的那些（首帧 ≥2400） | 长度=3600 首帧t=2401 末帧t=0.2（首帧 ≥2400 说明最旧的 ~2401 条被丢了）
+  OK   R6b ★★时间上限：29.5s 仍在录、超过 30s ⇒ **自动停止**（REC.on=false）并提示已录满 30 秒 | err=None ｜ 29.5s: on=True 帧=1 ｜ 30.5s: on=False 帧=1 ｜ 提示=已录满 30 秒并自动停止（1 帧 / 1 个操作）。点「继续提交」提交这一段，或点「重
+  OK   R7 守卫：记录按钮不与模式委托打架 —— 无 data-mode、点它不改 PHYS_MODE、#smenu 内无 .sbtn | PHYS_MODE=uni REC.on=True 记录按钮 data-mode=None #smenu.sbtn=0 .rbtn=5
+  OK   R4 ★记录是**只读**的：同一段确定性手动步进（120 步）在记录开/关两次会话里**逐位相同** | 轨迹逐位相同=True（末位 [646.224232, 647.742631, 3.40877, -6e-08] vs [646.224232, 647.742631, 3.40877, -6e-08]）记录开=True 记录关=False
+  OK   Z9 全程无 JS 异常 | 无
+
+R130REC: pass=13 fail=0
+R130REC_ALL_OK: True

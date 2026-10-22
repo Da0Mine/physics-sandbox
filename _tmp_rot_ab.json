@@ -1,0 +1,118 @@
+[
+ {
+  "case": "改前(10v-pre-touchptr)",
+  "mode": "fixture",
+  "hover": {
+   "hoverSame": true,
+   "on": true,
+   "rect": {
+    "l": 685,
+    "t": 529,
+    "cx": 700,
+    "cy": 544
+   },
+   "ptrBeforePress": {
+    "x": 830,
+    "y": 600
+   }
+  },
+  "grab": {
+   "kind": "rot",
+   "a0": 0,
+   "lx": 830,
+   "ly": 600,
+   "ptr": {
+    "x": 830,
+    "y": 600
+   }
+  },
+  "th": 0.7854
+ },
+ {
+  "case": "改前(10v-pre-touchptr)",
+  "mode": "real",
+  "hover": {
+   "hoverSame": true,
+   "on": true,
+   "rect": {
+    "l": 685,
+    "t": 529,
+    "cx": 700,
+    "cy": 544
+   },
+   "ptrBeforePress": {
+    "x": 830,
+    "y": 600
+   }
+  },
+  "grab": {
+   "kind": "rot",
+   "a0": -1.5708,
+   "lx": 700,
+   "ly": 544,
+   "ptr": {
+    "x": 700,
+    "y": 544
+   }
+  },
+  "th": 2.3562
+ },
+ {
+  "case": "改后(当前 index.html)",
+  "mode": "fixture",
+  "hover": {
+   "hoverSame": true,
+   "on": true,
+   "rect": {
+    "l": 685,
+    "t": 529,
+    "cx": 700,
+    "cy": 544
+   },
+   "ptrBeforePress": {
+    "x": 830,
+    "y": 600
+   }
+  },
+  "grab": {
+   "kind": "rot",
+   "a0": -1.6815,
+   "lx": 693,
+   "ly": 537,
+   "ptr": {
+    "x": 693,
+    "y": 537
+   }
+  },
+  "th": 2.3562
+ },
+ {
+  "case": "改后(当前 index.html)",
+  "mode": "real",
+  "hover": {
+   "hoverSame": true,
+   "on": true,
+   "rect": {
+    "l": 685,
+    "t": 529,
+    "cx": 700,
+    "cy": 544
+   },
+   "ptrBeforePress": {
+    "x": 830,
+    "y": 600
+   }
+  },
+  "grab": {
+   "kind": "rot",
+   "a0": -1.5708,
+   "lx": 700,
+   "ly": 544,
+   "ptr": {
+    "x": 700,
+    "y": 544
+   }
+  },
+  "th": 2.3562
+ }
+]

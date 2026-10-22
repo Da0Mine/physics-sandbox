@@ -1,0 +1,122 @@
+============================================================================================================
+R88 整轮探针  基线 = index.html
+============================================================================================================
+能力体检：TOOL=True  arcsMeta=True  finishShapeDrag=True  makeRod=True  ringIsTrueCircle=True  rodResolve=True  sdamp=True  springKEff=True
+
+【A】② 圆环/圆族的渲染通道（路径命令级证据）
+  poly     lineTo=3 arc=0（正对照：折线通道活着）
+  OK   A1 正对照 poly 走折线通道（lineTo≥3 / arc=0）  lineTo=3 arc=0
+  OK   A2 正对照 circle 走真弧（arc=1 / lineTo=0）  arc=1 lineTo=0
+  ring@80   lineTo=0   arc=1 r=80.0000 rad=80.0000 guard=True   （折线本该 48 段 / 转角 7.50° / 弦长 10.5px）
+  OK   A3 ring@80   走真弧：arc=1 / lineTo=0 / 半径逐位等于 B.rad  arc=1 lineTo=0
+  OK   A4 ring@80   整圈（a0=0, a1=2π）  [{'r': 80, 'a0': 0, 'a1': 6.2832}]
+  ring@300  lineTo=0   arc=1 r=300.0000 rad=300.0000 guard=True   （折线本该 71 段 / 转角 5.07° / 弦长 26.5px）
+  OK   A3 ring@300  走真弧：arc=1 / lineTo=0 / 半径逐位等于 B.rad  arc=1 lineTo=0
+  OK   A4 ring@300  整圈（a0=0, a1=2π）  [{'r': 300, 'a0': 0, 'a1': 6.2832}]
+  ring@1000 lineTo=0   arc=1 r=1000.0000 rad=1000.0000 guard=True   （折线本该 129 段 / 转角 2.79° / 弦长 48.7px）
+  OK   A3 ring@1000 走真弧：arc=1 / lineTo=0 / 半径逐位等于 B.rad  arc=1 lineTo=0
+  OK   A4 ring@1000 整圈（a0=0, a1=2π）  [{'r': 1000, 'a0': 0, 'a1': 6.2832}]
+
+【B】② 守卫（万一是真圆）必须承重、且不是恒假
+  OK   B1 变形环被守卫拦下并退回折线（arc=0 / lineTo=N−1）  guard=False lineTo=70 ptsN=71
+  OK   B2 守卫不是恒假 / 也不是玻璃心：0.15px 扰动仍走真弧  guard=True arc=1
+
+【C】② tub/trough 的 arcs 元数据：自洽 + 改码前对照
+  tub     改码后 lineTo=5   arc=1  元数据 i0=2 i1=43 r=258.0 max|d−r|=5.68e-14 端点误差=0.00e+00
+  OK   C1 tub 走真弧且元数据自洽（maxDev/endErr < 0.01px）  arc=1 maxDev=5.68e-14
+  OK   C2 tub **不传 arcs** 时退回折线（复现 R68 死代码的旧行为）  arc=0 lineTo=47
+  trough  改码后 lineTo=2   arc=1  元数据 i0=1 i1=30 r=588.0 max|d−r|=1.14e-13 端点误差=0.00e+00
+  OK   C1 trough 走真弧且元数据自洽（maxDev/endErr < 0.01px）  arc=1 maxDev=1.14e-13
+  OK   C2 trough **不传 arcs** 时退回折线（复现 R68 死代码的旧行为）  arc=0 lineTo=32
+
+【D】⑤ 弹簧劲度系数：静平衡伸长 = mg/kEff（kEff = min(ks, SPR_K_MAX)）
+        ks     kEff        理论Δ       min      mean        峰峰    **尾峰**      后半峰峰  判定
+        50       50     52.000    51.994    52.002     0.018     0.010     0.014  稳
+       500      500      5.200     5.192     5.200     0.015     0.014     0.014  稳
+      2000     2000      1.300     1.295     1.300     0.010     0.010     0.010  稳
+      5000     2000      1.300     1.294     1.300     0.013     0.011     0.012  稳
+     50000     2000      1.300     1.293     1.300     0.013     0.011     0.013  稳
+    100000     2000      1.300     1.296     1.300     0.010     0.009     0.009  稳
+  OK   D0 出厂默认 k=SPR_KS_DEF=50（探针口径与产品同源）  keff=50
+  OK   D1 ks=50      静伸长 = mg/kEff（|实测−理论| < 0.6px）  实测 52.002 理论 52.000
+  OK   D2 ks=50      静置收敛（尾巴 40 帧峰峰 < 1px）  ppTail=0.010（全窗 0.018 / 前半 0.018 / 后半 0.014）
+  OK   D1 ks=500     静伸长 = mg/kEff（|实测−理论| < 0.6px）  实测 5.200 理论 5.200
+  OK   D2 ks=500     静置收敛（尾巴 40 帧峰峰 < 1px）  ppTail=0.014（全窗 0.015 / 前半 0.015 / 后半 0.014）
+  OK   D1 ks=2000    静伸长 = mg/kEff（|实测−理论| < 0.6px）  实测 1.300 理论 1.300
+  OK   D2 ks=2000    静置收敛（尾巴 40 帧峰峰 < 1px）  ppTail=0.010（全窗 0.010 / 前半 0.010 / 后半 0.010）
+  OK   D1 ks=5000    静伸长 = mg/kEff（|实测−理论| < 0.6px）  实测 1.300 理论 1.300
+  OK   D2 ks=5000    静置收敛（尾巴 40 帧峰峰 < 1px）  ppTail=0.011（全窗 0.013 / 前半 0.012 / 后半 0.012）
+  OK   D1 ks=50000   静伸长 = mg/kEff（|实测−理论| < 0.6px）  实测 1.300 理论 1.300
+  OK   D2 ks=50000   静置收敛（尾巴 40 帧峰峰 < 1px）  ppTail=0.011（全窗 0.013 / 前半 0.010 / 后半 0.013）
+  OK   D1 ks=100000  静伸长 = mg/kEff（|实测−理论| < 0.6px）  实测 1.300 理论 1.300
+  OK   D2 ks=100000  静置收敛（尾巴 40 帧峰峰 < 1px）  ppTail=0.009（全窗 0.010 / 前半 0.010 / 后半 0.009）
+  OK   D3 k 的可见范围成立（k=50 伸长 > 30px 且 k=1e5 < 2px）  k=50 → 52.00px  k=1e5 → 1.300px
+  OK   D4 上端截断生效：k=5000 与 k=50000 的有效刚度相同（= SPR_K_MAX）  kTot=2000 / 2000
+  D5 负对照：damp=0 球挪开 100px → 滑窗最响 247.3px（首40帧 247.3px / 末40帧 76.6px，420 帧 7.0s）；静置工况尾巴 0.011px
+  OK   D5 尾巴判据有牙（负对照：阻尼 0 + 挪开 100px ⇒ 滑窗最响 ≫ 1px）  滑窗最响 247.3px vs 静置 0.01px（判据 >20px = 解析下界 200px 的 1/10）
+
+【E】⑤ 宿主刚度账本：一个球上并联两根弹簧，总刚度必须封顶而不是叠加
+        ks    总kEff        理论Δ      mean    **尾峰**     share  判定
+        50      100     26.000    26.001     0.009     1.000  稳
+  OK   E1 ks=50      并联两根：总刚度封顶（kTot=min(2·kEff, SPR_K_MAX)）且静置稳定  kSum=100 kTot=100 share=1.000 ppTail=0.009（ks=50 时 2k=100 未超预算 ⇒ share=1 正确）
+  OK   E2 ks=50      并联两根静伸长 = mg/kTot（|实测−理论| < 0.6px）  实测 26.001 理论 26.000
+      5000     2000      1.300     1.300     0.007     0.500  稳
+  OK   E1 ks=5000    并联两根：总刚度封顶（kTot=min(2·kEff, SPR_K_MAX)）且静置稳定  kSum=4000 kTot=2000 share=0.500 ppTail=0.007（ks=50 时 2k=100 未超预算 ⇒ share=1 正确）
+  OK   E2 ks=5000    并联两根静伸长 = mg/kTot（|实测−理论| < 0.6px）  实测 1.300 理论 1.300
+     50000     2000      1.300     1.300     0.007     0.500  稳
+  OK   E1 ks=50000   并联两根：总刚度封顶（kTot=min(2·kEff, SPR_K_MAX)）且静置稳定  kSum=4000 kTot=2000 share=0.500 ppTail=0.007（ks=50 时 2k=100 未超预算 ⇒ share=1 正确）
+  OK   E2 ks=50000   并联两根静伸长 = mg/kTot（|实测−理论| < 0.6px）  实测 1.300 理论 1.300
+
+【F】无 JS 异常
+  OK   F1 全程无 pageerror  []
+
+【H】R68 提交处守卫（走产品真路径：TOOL.mode='shape' + 真鼠标拖拽）
+  判据两层：① 元数据 ② canvas 命令普查（真弧 ⇒ arc/ellipse≥1 且 lineTo 只剩直边）
+  基线对照：跑 R88_pre 时 tub/trough 的 arcsN=0 且 lineTo≈92/64（整条弧退化成折线）。
+  ring    → wshape=ring    ptsN=50   arcsN=0 ellOK=False rad=150  guard=True
+            体贡献 Δ: arc=2
+  OK   H-ring ① 提交处把 rad 传给了 mkBoundary（环还须 ringIsTrueCircle=true 才走真弧）  rad=150 guard=True
+  OK   H-ring ② 渲染走真弧（arc≥1 且 lineTo=0）  arc=2 lineTo=0
+  tub     → wshape=tub     ptsN=48   arcsN=1 ellOK=False rad=0    guard=None
+            体贡献 Δ: lineTo=10 arc=2 moveTo=2 closePath=2
+  OK   H-tub ① 提交处把 arcs 传给了 mkBoundary（R68 的病没回来）  wshape=tub arcsN=1
+  OK   H-tub ② 渲染走真弧（arc+ellipse≥1 且 lineTo≤20）  arc=2 lineTo=10 (上限 20)
+  trough  → wshape=trough  ptsN=33   arcsN=1 ellOK=False rad=0    guard=None
+            体贡献 Δ: lineTo=4 arc=2 moveTo=2 closePath=2
+  OK   H-trough ① 提交处把 arcs 传给了 mkBoundary（R68 的病没回来）  wshape=trough arcsN=1
+  OK   H-trough ② 渲染走真弧（arc+ellipse≥1 且 lineTo≤12）  arc=2 lineTo=4 (上限 12)
+  arc     → wshape=arc     ptsN=22   arcsN=0 ellOK=True  rad=0    guard=None
+            体贡献 Δ: ellipse=2 moveTo=2
+  OK   H-arc ① 提交处把 ell 传给了 mkBoundary（B.ell 为对象、rx>0）  wshape=arc ellOK=True
+  OK   H-arc ② 渲染走真椭圆弧（ellipse≥1 且 lineTo=0）  ellipse=2 lineTo=0
+  circle  → wshape=circle  ptsN=32   arcsN=0 ellOK=False rad=150  guard=None
+            体贡献 Δ: arc=2
+  OK   H-circle ① 提交处把 rad 传给了 mkBoundary  rad=150 guard=None
+  OK   H-circle ② 渲染走真弧（arc≥1 且 lineTo=0）  arc=2 lineTo=0
+
+【G】③ 杠杆：画出来的（动态）支点必须能当支点 + R51#5 老契约守卫
+  ★★★R131-63c 语义变更登记（用户拍板 R131-21）：「杆有碰撞箱 / 物品能搁杆上 /
+     支点能撬动杆」这一整条需求**已被用户拍板删除**。产品 `rebuildRodMirror`
+     （index.html:918-929）首行即 `removeMatterBody(B); return;`，注释逐字写
+     「杆没有碰撞箱，只是对物体起约束作用」「物品不能再搁杆上（用户已拍板）」。
+     后果：杆 B.mb 恒 null ⇒ `rodResolve` 第二行 `if(B.dead||!B.mb)return;` **恒早退**
+     （实测 4 秒 956 次调用、进函数体 0 次，_diag_r192.py）⇒ `_hinge` 恒 false。
+     所以原 G1a「动态支点成立铰接」/ G1b「左块被抬起」两条判据的**语义载体已不存在**；
+     按 §43.12 登记后改写为**新语义的守卫**（并把判别力用「整体撤销 R131-21」的
+     变异体证明，而不是靠指向老版本看它红不红）。
+  【G1 画出来的支点（动态）】
+    夹具自证：杆长 170 杆质量 1.00kg  右块 500.000kg  右块实际下落 259.0px
+    铰接帧数 0/420   左块上升 0.0px   杆 y 下沉 0.0px   杆 |ω| 峰值 0.00 rad/s
+  OK   G1a〔★R131-21 新语义〕杠杆通道已退役：`_hinge` 恒 false（旧判据要求 >0，该语义已被用户拍板删除）  铰接帧 0/420（应 0）
+  OK   G1b〔★R131-21 新语义〕杆**没有** Matter 镜面板 ⇒ 支点与杆无碰撞交互，「重物撬起左块」不再是产品行为（左块上升 0.0px 仅作观测）  rod.mb=None（None = 无板，符合 R131-21）
+  【G2 悬空杆 + 笔画落上（R51#5 守卫）】
+    夹具自证：杆长 170 杆质量 1.00kg  右块 0.060kg  右块实际下落 397.0px
+    铰接帧数 0/420   左块上升 0.0px   杆 y 下沉 0.0px   杆 |ω| 峰值 0.00 rad/s
+  OK   G2a 夹具自证：落体确实砸下来了（下落 > 150px）  下落 397.0px
+  OK   G2b R51#5 老契约：悬空的杆不许被压穿（杆 y 下沉 < 3px）  下沉 0.00px
+  OK   G2c R51#5 老契约：悬空的杆不许被砸出转动（|ω| < 0.5 rad/s）  |ω|=0.000
+
+  MUT 变异体：整体撤销 R131-21（复活杆镜面板）⇒ G1a 的「_hinge 恒 false」必须被打破
+  OK   MUT 撤销 R131-21 后 `_hinge` 必须出现 ≥1 帧（打不红 = 变异没生效或 G1a 没牙）  变异后铰接帧 26/420（撤销前 0；rod.mb=有）
+本次 SKIP：无
+R88_ALL_OK: True

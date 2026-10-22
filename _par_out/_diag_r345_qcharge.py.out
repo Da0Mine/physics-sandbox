@@ -1,0 +1,12 @@
+=== q 电荷两条取值路径（index.html）===
+  Q1 世界实例路径: {'letterQ': 5, 'hostQ': 5, 'bodyCharge': 5, 'chargeBefore': 5}
+     → 字符 qCharge=5  宿主 qCharge=5  ⇒ 物体 B.charge=5
+  Q2 面板模板路径: {'dockBefore': None, 'dockAfter': None, 'cloneQ': 7, 'cloneCh': 'q', 'newLetters': 0, 'bodyCharge': 7}
+     → 面板单例写回后 qCharge=None；新拖出的克隆 qCharge=7 ⇒ 物体 B.charge=7
+  OK   Q1 世界实例路径：在**那个字符**上改 q 电荷 ⇒ 落到物体上的值就是它  B.charge=5（应 5）
+  OK   Q2 面板模板路径：在**面板 q** 上改电荷 ⇒ 之后拖出的克隆带着它  cloneQ=7（应 7）
+  OK   Q3 落到物体上的电荷 = 面板上设的值  B.charge=7（应 7）
+  OK   Q4 ★W1 契约保持：面板单例 qO.qCharge 仍**不被**写回  dockBefore=None dockAfter=None
+  OK   Q5 全程无 JS 异常  []
+pageerrors: []
+R345_ALL_OK: True

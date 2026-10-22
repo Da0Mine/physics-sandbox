@@ -1,0 +1,148 @@
+{
+ "P1": {
+  "all": {
+   "t": 1,
+   "len": 120,
+   "rw": 0,
+   "maxLen": 0,
+   "lenTailRange": 0,
+   "maxD": 0,
+   "tailMaxD": 0,
+   "n": 304,
+   "ancEnd": [
+    true,
+    true
+   ],
+   "ancLost": 0,
+   "By": 330,
+   "Ay": 240
+  }
+ },
+ "P2": {
+  "all": {
+   "t": 1,
+   "len": 120,
+   "rw": 0,
+   "maxLen": 0,
+   "lenTailRange": 0,
+   "maxD": 0,
+   "tailMaxD": 0,
+   "n": 759,
+   "ancEnd": [
+    true,
+    true
+   ],
+   "ancLost": 0,
+   "By": 333.1,
+   "Ay": 240
+  },
+  "steady": {
+   "t": 1,
+   "len": 120,
+   "rw": 0,
+   "maxLen": 0,
+   "lenTailRange": 0,
+   "maxD": 0.02,
+   "tailMaxD": 0.02,
+   "n": 316,
+   "ancEnd": [
+    true,
+    true
+   ],
+   "ancLost": 0,
+   "By": 217.8,
+   "Ay": 227.7
+  }
+ },
+ "P3": {
+  "all": {
+   "t": 1,
+   "len": 120,
+   "rw": 0,
+   "maxLen": 0,
+   "lenTailRange": 0,
+   "maxD": 0,
+   "tailMaxD": 0,
+   "n": 244,
+   "ancEnd": [
+    true,
+    true
+   ],
+   "ancLost": 0,
+   "By": 677.7,
+   "Ay": 677.7
+  }
+ },
+ "P4": {
+  "all": {
+   "t": 1,
+   "len": 120,
+   "rw": 0,
+   "maxLen": 0,
+   "lenTailRange": 0,
+   "maxD": 0,
+   "tailMaxD": 0,
+   "n": 400,
+   "ancEnd": [
+    true,
+    true
+   ],
+   "ancLost": 0,
+   "By": 400,
+   "Ay": 400
+  },
+  "steady": {
+   "t": 1,
+   "len": 120,
+   "rw": 0,
+   "maxLen": 0,
+   "lenTailRange": 0,
+   "maxD": 0,
+   "tailMaxD": 0,
+   "n": 316,
+   "ancEnd": [
+    true,
+    true
+   ],
+   "ancLost": 0,
+   "By": 400,
+   "Ay": 400
+  }
+ },
+ "P5": {
+  "all": {
+   "t": 1,
+   "len": 120,
+   "rw": 0,
+   "maxLen": 0,
+   "lenTailRange": 0,
+   "maxD": 0,
+   "tailMaxD": 0,
+   "n": 549,
+   "ancEnd": [
+    true,
+    true
+   ],
+   "ancLost": 0,
+   "By": 290.3,
+   "Ay": 400
+  },
+  "steady": {
+   "t": 1,
+   "len": 120,
+   "rw": 0,
+   "maxLen": 0,
+   "lenTailRange": 0,
+   "maxD": 0,
+   "tailMaxD": 0,
+   "n": 312,
+   "ancEnd": [
+    true,
+    true
+   ],
+   "ancLost": 0,
+   "By": 283.8,
+   "Ay": 400
+  }
+ }
+}

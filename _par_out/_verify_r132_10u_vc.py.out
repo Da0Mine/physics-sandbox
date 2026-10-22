@@ -1,0 +1,20 @@
+== _verify_r132_10u_vc  html=index.html ==
+PASS   V0 前提：真拖出 W 体 ∧ 面板**真的打开了** ∧ 渲染出 vsize 行且框有宽度   arm={'mode': 'shape', 'shape': 'rect'} nrows=2 hasNu=True visible=True w=200
+PASS   V1 元素类型：vsize 行 type='text' ∧ inputmode='text' ∧ autocapitalize='off'（改前 type='number' ⇒ 手机数字键盘上够不到 c）   type=text inputmode=text autocap=off spell=false
+PASS   V2 兜底通道：value 里出现 c + input 事件 ⇒ 进光速态（改前没有 input 监听 ⇒ 这条红）   fallback={'none': False, 'light': True, 'val': ''}
+PASS   V3 桌面 keydown 通道不回归：focus + 真按 c ⇒ 进光速态   keydown={'light': True, 'bodyLight': True}
+PASS   V4 反例门：同一面板的 vang（角度）行仍是 type='number'（不许被连带改掉）   vang.type=number
+PASS   V5 数字通道不回归：'1234' + blur ⇒ vGive === 1234×PX_PER_M 且光速态退出   num={'none': False, 'v': 320840, 'light': False, 'expect': 320840}
+PASS   V6 全程无 pageerror / 无 rig err   rig_err=None pageerr_n=0
+
+=== 汇总 ===
+  PASS   V0 前提：真拖出 W 体 ∧ 面板**真的打开了** ∧ 渲染出 vsize 行且框有宽度
+  PASS   V1 元素类型：vsize 行 type='text' ∧ inputmode='text' ∧ autocapitalize='off'（改前 type='number' ⇒ 手机数字键盘上够不到 c）
+  PASS   V2 兜底通道：value 里出现 c + input 事件 ⇒ 进光速态（改前没有 input 监听 ⇒ 这条红）
+  PASS   V3 桌面 keydown 通道不回归：focus + 真按 c ⇒ 进光速态
+  PASS   V4 反例门：同一面板的 vang（角度）行仍是 type='number'（不许被连带改掉）
+  PASS   V5 数字通道不回归：'1234' + blur ⇒ vGive === 1234×PX_PER_M 且光速态退出
+  PASS   V6 全程无 pageerror / 无 rig err
+
+pass=7 fail=0
+R132_10U_VC_ALL_OK: True

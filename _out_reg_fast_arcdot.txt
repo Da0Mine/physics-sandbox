@@ -1,0 +1,128 @@
+== mode: fast ==
+MISS  _verify_r56.py  (not on disk -- NOT covered by this run)
+MISS  _smoke_r57.py  (not on disk -- NOT covered by this run)
+MISS  _probe_r57_tooltap.py  (not on disk -- NOT covered by this run)
+MISS  _probe_r57_jitter.py  (not on disk -- NOT covered by this run)
+MISS  _verify_r59.py  (not on disk -- NOT covered by this run)
+MISS  _verify_r60c.py  (not on disk -- NOT covered by this run)
+MISS  _verify_r65.py  (not on disk -- NOT covered by this run)
+MISS  _verify_r68_sym.py  (not on disk -- NOT covered by this run)
+MISS  _probe_r73.py  (not on disk -- NOT covered by this run)
+---- 并行首跑 PAR=3（/d/Workbuddy 工作文件/2026-09-03-15-20-58/_par_one.sh，一支一个输出文件）run=20261009-123812-712 ----
+---- 并行首跑结束，按原顺序读回并判定 ----
+PASS  _verify_r130_rec.py
+PASS  _verify_r129.py
+PASS  _verify_r128_tub.py
+PASS  _verify_r50_blocks.py
+PASS  _verify_r51_matter.py
+PASS  _verify_r57.py
+PASS  _verify_r58.py
+PASS  _verify_r60b.py
+PASS  _verify_r61.py
+PASS  _verify_r62.py
+PASS  _verify_r63.py
+PASS  _verify_r64.py
+PASS  _verify_r66.py
+PASS  _verify_r69.py
+PASS  _probe_r72.py
+PASS  _probe_r74.py
+PASS  _probe_r75.py
+PASS  _probe_r76.py
+FLAKY _probe_r77.py  (passed on retry 1 -- timing-sensitive, NOT a regression)
+  FAIL B5 ★守卫：控制段复位生效（夹具静定自检）—— 复位后首样本 d 落回 200~240（自由运动下实测会跑到 367 / 578 / 635）**且**复位真的放出振荡（振幅 ≥120px，未复位则 ≈0） | 复位后首样本 d=244.27（静定化后实测只出现 200.00 / 222.13 / 222.27）| 振幅=173.4 | min d=202.7（不触底门 45.6）；定量读数见下方透明行
+PAGEERRORS: []
+PASS  _probe_r78.py
+PASS  _probe_r79.py
+PASS  _probe_r80.py
+PASS  _probe_r82.py
+PASS  _probe_r83.py
+PASS  _probe_r84.py
+PASS  _probe_r88.py
+PASS  _probe_r89.py
+PASS  _probe_r91.py
+PASS  _probe_r92.py
+PASS  _probe_r93.py
+PASS  _probe_r94.py
+PASS  _probe_r96.py
+PASS  _probe_r97.py
+PASS  _probe_r98.py
+PASS  _probe_r99.py
+PASS  _probe_r100.py
+PASS  _probe_r101.py
+PASS  _probe_r102.py
+PASS  _probe_r103.py
+PASS  _probe_r104.py
+PASS  _probe_r105.py
+PASS  _diag_r106c.py
+PASS  _diag_r106e.py
+PASS  _diag_r106f.py
+PASS  _diag_r106g.py
+PASS  _diag_r106h.py
+PASS  _diag_r107a.py
+PASS  _diag_r107b.py
+PASS  _diag_r107c.py
+PASS  _diag_r108.py
+PASS  _diag_r109.py
+PASS  _diag_r110.py
+PASS  _diag_r114c_ramp.py
+PASS  _diag_r119.py
+PASS  _diag_r119d.py
+PASS  _diag_r119h.py
+PASS  _diag_r120a.py
+PASS  _diag_r121a.py
+PASS  _diag_r122c.py
+PASS  _diag_r122b.py
+PASS  _diag_r250.py
+PASS  _diag_r261.py
+PASS  _diag_r265.py
+PASS  _diag_r266.py
+PASS  _diag_r280.py
+PASS  _diag_r320_touch.py
+PASS  _diag_r321_r27.py
+PASS  _diag_r322_vparam.py
+PASS  _diag_r323_snap.py
+PASS  _diag_r338_arcfix.py
+PASS  _diag_r341_closed.py
+PASS  _diag_r344_panelrot.py
+PASS  _diag_r345_qcharge.py
+PASS  _diag_r355_hingemiter.py
+PASS  _diag_r363_qdrag.py
+PASS  _diag_r365_fricown.py
+PASS  _diag_r367_errtip.py
+PASS  _diag_r361_qhole.py
+PASS  _diag_r412_touchplace.py
+PASS  _diag_r137c_recmode.py
+PASS  _diag_r137d_ui.py
+PASS  _verify_r132_10o_fixlist.py
+PASS  _verify_r132_10p.py
+PASS  _verify_r132_10t_trough.py
+PASS  _verify_r132_10t_devplace.py
+PASS  _verify_r132_10u_rec.py
+PASS  _verify_r132_10u_vc.py
+PASS  _verify_r132_10v_touchptr.py
+PASS  _verify_r133_trail.py
+PASS  _verify_r133_trail_ui.py
+PASS  _verify_r133h_rec_letters.py
+PASS  _verify_r138_e3.py
+PASS  _verify_r138_e2.py
+PASS  _verify_r139_e1.py
+================================
+mode=fast  TOTAL pass=93 flaky=1 fail=0 stale=0
+FLAKY (fix these): _probe_r77.py
+⚠ MISSING (not run, NOT covered): _verify_r56.py _smoke_r57.py _probe_r57_tooltap.py _probe_r57_jitter.py _verify_r59.py _verify_r60c.py _verify_r65.py _verify_r68_sym.py _probe_r73.py
+⚠ 上面的 pass 数**不含**这些套件 —— 全绿只证明「在跑的这些都绿」，
+  不能读成「整个项目全绿」。要么补齐文件，要么明确接受这个覆盖范围。
+---- 单支最慢 TOP12（首次调用，秒）----
+   120.4s  _verify_r58.py
+   102.0s  _probe_r88.py
+    65.8s  _probe_r101.py
+    42.1s  _probe_r94.py
+    41.8s  _probe_r82.py
+    41.1s  _diag_r280.py
+    39.1s  _probe_r91.py
+    38.0s  _verify_r51_matter.py
+    37.6s  _verify_r62.py
+    36.4s  _probe_r72.py
+    34.8s  _verify_r133_trail_ui.py
+    33.3s  _diag_r119d.py
+  合计 26.5 min（94 支首次调用耗时之和）

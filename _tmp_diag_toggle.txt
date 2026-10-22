@@ -1,0 +1,103 @@
+【收起前】
+{
+ "uiTouch": false,
+ "bodyClass": "",
+ "tg": {
+  "display": "flex",
+  "visibility": "visible",
+  "opacity": "1",
+  "pointerEvents": "auto",
+  "zIndex": "46",
+  "rect": [
+   1202,
+   34,
+   44,
+   44
+  ],
+  "inViewport": true,
+  "open": true,
+  "inline": [
+   "1202px",
+   "34px",
+   "auto"
+  ]
+ },
+ "panelRect": [
+  1040,
+  24,
+  216,
+  266
+ ],
+ "panelTransform": "none",
+ "folded": false
+}
+【收起后】
+{
+ "uiTouch": false,
+ "bodyClass": "touch-panel-folded",
+ "tg": {
+  "display": "flex",
+  "visibility": "visible",
+  "opacity": "1",
+  "pointerEvents": "auto",
+  "zIndex": "46",
+  "rect": [
+   1202,
+   34,
+   44,
+   44
+  ],
+  "inViewport": true,
+  "open": false,
+  "inline": [
+   "1202px",
+   "34px",
+   "auto"
+  ]
+ },
+ "panelRect": [
+  1040,
+  -269,
+  216,
+  266
+ ],
+ "panelTransform": "matrix(1, 0, 0, 1, 0, -292.6)",
+ "folded": true
+}
+【再展开后】
+{
+ "uiTouch": false,
+ "bodyClass": "",
+ "tg": {
+  "display": "flex",
+  "visibility": "visible",
+  "opacity": "1",
+  "pointerEvents": "auto",
+  "zIndex": "46",
+  "rect": [
+   1202,
+   34,
+   44,
+   44
+  ],
+  "inViewport": true,
+  "open": true,
+  "inline": [
+   "1202px",
+   "34px",
+   "auto"
+  ]
+ },
+ "panelRect": [
+  1040,
+  24,
+  216,
+  266
+ ],
+ "panelTransform": "none",
+ "folded": false
+}
+第1行占用: {"row1": ["m", "M", "g"], "n": 17}
+pageerror: []
+TOGGLE_OK: True
+DIAG_R134_TOGGLE DONE

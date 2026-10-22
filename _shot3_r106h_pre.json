@@ -1,0 +1,20 @@
+{
+ "idle": {
+  "file": "_shot3_r106h_pre_1_idle.png",
+  "pin": [
+   648.8,
+   350
+  ],
+  "d": 2.33,
+  "arm": true
+ },
+ "rot90": {
+  "file": "_shot3_r106h_pre_2_rot90.png",
+  "pin": [
+   675,
+   323.8
+  ],
+  "d": 72.37,
+  "arm": true
+ }
+}

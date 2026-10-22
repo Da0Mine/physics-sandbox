@@ -1,0 +1,26 @@
+PASS   V0a 前提：黑洞活着（stage 1）   live=1 stage=[1] fin=False
+PASS   V1 黑洞在场 ⇒ 垃圾桶**拖不动**（位移 0px、trashDrag.active=false）   dx=0 dy=0 active=False（改前 +147/−133 / true）
+PASS   V2 黑洞在场 ⇒ **双击仍然清屏**（V1 的护栏）   nbody=0 nfree=0
+PASS   V3 抓着的字符**不被吸走**（没死/还在 freeL/不淡出/不攒速度）   dist=60 dead=False inFree=True fade=1 speed=0（改前 dead=True fade=0.1 speed=1664）
+PASS   V4 对照组：**没被抓住**的那颗必须被吞（证明洞确实在吸，防 vacuous）   B.dead=True disp=886 px
+PASS   V5 爆炸冲击波**不汽化**手里的字符；对照组必须死（同族第 2 处 blastAt）   held.dead=False ctrl.dead=True（改前 True/True）
+PASS   V6 其余字符（含面板里的）全吃光后，**手指还按着**终局就要开始   fin_at=第700帧（改前 3000 帧都没有 / -1）
+PASS   V7 强制脱手后**不能再抓握**（真实 pointerdown 抓不到 + grabLocked()===true）   gk=None same=False lock=True（改前：手指按着时终局根本不来）
+PASS   V8 门控**必须能自动解除**（终局跑完 + 清屏后 lock=false，且能重新抓住字符）   终局后 lock=False / 清屏后 lock=False / 重新抓=letter（防「永久粘住」）
+PASS   V9 全程无 pageerror / 无 rig 异常   pageerrors=[] rig_err=None
+
+=== 汇总 ===
+  PASS   V0a 前提：黑洞活着（stage 1）
+  PASS   V1 黑洞在场 ⇒ 垃圾桶**拖不动**（位移 0px、trashDrag.active=false）
+  PASS   V2 黑洞在场 ⇒ **双击仍然清屏**（V1 的护栏）
+  PASS   V3 抓着的字符**不被吸走**（没死/还在 freeL/不淡出/不攒速度）
+  PASS   V4 对照组：**没被抓住**的那颗必须被吞（证明洞确实在吸，防 vacuous）
+  PASS   V5 爆炸冲击波**不汽化**手里的字符；对照组必须死（同族第 2 处 blastAt）
+  PASS   V6 其余字符（含面板里的）全吃光后，**手指还按着**终局就要开始
+  PASS   V7 强制脱手后**不能再抓握**（真实 pointerdown 抓不到 + grabLocked()===true）
+  PASS   V8 门控**必须能自动解除**（终局跑完 + 清屏后 lock=false，且能重新抓住字符）
+  PASS   V9 全程无 pageerror / 无 rig 异常
+
+pass=10 fail=0
+M <- {"A_hole_live": 1, "A_hole_stage": [1], "A_dx": 0, "A_dy": 0, "A_active": false, "A2_nbody": 0, "B_A": [60, false, 1, 0], "C": [false, true], "D_fin_at": 700, "D_lock": true, "D_gk": null, "D_regrab": {"gk": null, "same": false, "lock": true}, "D_after_lock": false, "D_after_clear_lock": false, "D_after_clear_regrab": "letter"}
+R132_10P_ALL_OK: True

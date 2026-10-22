@@ -1,0 +1,38 @@
+node_modules/
+__pycache__/
+*.pyc
+
+# ==== 生成物 / 大目录：不进 git（用户 2026-10-22：只 git index 和探针）====
+backups/
+bug_reports/
+bug_videos/
+mutants/
+_mut_r280/
+archive/
+_push_r413/
+game_mode/
+.playwright-mcp/
+.wrangler/
+*.genie
+
+# ==== 图片 / 视频 / 音频：二进制，git 省不了空间 ====
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.bmp
+*.svg
+*.mp4
+*.webm
+*.mov
+*.avi
+*.wav
+*.mp3
+*.m4a
+
+# ==== 运行产物 ====
+_o_*.txt
+_o_*
+*.log
+_an_bugs*.log

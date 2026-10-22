@@ -1,0 +1,21 @@
+PASS   C1 空闲 ⇒ #recbtn「开始记录」且 #recnew 隐藏   {"btn": "开始记录", "newExists": true, "newHidden": true, "newText": "清空并重录", "on": false, "ready": false, "sub": false, "dl": false, "nFrames": 0, "dlgOn": false, "shots": 0, "nthumbs": 0, "status": ""}
+PASS   C2 录制中 ⇒ #recbtn 以「停止并导出（」开头、#recnew 隐藏   btn='停止并导出（0.3s / 30s · 20帧）' hidden=True frames=37
+PASS   C3 停止后 ⇒ 「继续提交」+「重新录制」   btn='继续提交' new='重新录制' hidden=False frames=37
+PASS   C4 点「继续提交」⇒ 弹框打开且录制内容没被清   dlgOn=True frames 37→37
+PASS   S1 弹框里有「上传截图」（文字）+「截图」（★纯剪刀图标·无文字）两颗按钮且可见   {"up": "上传截图", "gr": "\n      \n      \n      \n      ", "hasSvg": true, "title": "截图（退到界面截一张图，再回到这里）", "vis": {"w": 42, "h": 36, "disp": "flex", "vis": "visible"}}
+PASS   S2 点「截图」⇒ 弹框回到打开态、缩略图 +1、BUG_SHOTS=1   {"btn": "继续提交", "newExists": true, "newHidden": false, "newText": "重新录制", "on": false, "ready": true, "sub": false, "dl": false, "nFrames": 37, "dlgOn": true, "shots": 1, "nthumbs": 1, "status": "已加入 第 1 张截图（1280×900 / 17 KB）。点缩略图右上角 ✕ 可以删掉。"}
+PASS   S3 ★合成图真有内容（非背景像素 > 0.5%）且是 jpeg   {"w": 1280, "h": 900, "kb": 17, "head": "data:image/jpeg;base64,/", "nonBg": 10131, "pct": 0.88}
+PASS   S5 上传一张 PNG ⇒ 变成第 2 张（缩略图 +1）   {"btn": "继续提交", "newExists": true, "newHidden": false, "newText": "重新录制", "on": false, "ready": true, "sub": false, "dl": false, "nFrames": 37, "dlgOn": true, "shots": 2, "nthumbs": 2, "status": "已加入 第 2 张截图（300×200 / 1 KB）。点缩略图右上角 ✕ 可以删掉。"}
+PASS   S6 上限 4 张（多余的被拒）   shots=4 thumbs=4 status='最多 4 张截图，先删掉一张再加吧。'
+PASS   S4 点缩略图 ✕ ⇒ 删掉一张   {"btn": "继续提交", "newExists": true, "newHidden": false, "newText": "重新录制", "on": false, "ready": true, "sub": false, "dl": false, "nFrames": 37, "dlgOn": true, "shots": 3, "nthumbs": 3, "status": "还剩 3 张截图。"}
+PASS   S7 提交体 = {desc, rec, shots}（shots 里 3 张 JPEG）   {"n": 2, "hooked": true, "rows": [{"i": 0, "url": "null", "len": 0, "shots": false, "rec": false, "desc": false, "nShot": 0, "st": "    at window.fetch (eval at evaluate (:311:30), <anonymous>:4:16) |     at UtilityScript.evaluate (<anonymous>:318:18) |     at UtilityScript.<anonymous> (<anonymous>:1:44)"}, {"i": 1, "url": "https://sandbox-bug-api.pages.dev/submit", "len": 20349, "shots": true, "rec": true, "desc": true, "nShot": 3, "st": "    at window.fetch (eval at evaluate (:311:30), <anonymous>:4:16) |     at HTMLButtonElement.bugSubmit (file:///D:/Workbuddy%20%E5%B7%A5%E4%BD%9C%E6%96%87%E4%BB%B6/2026-09-03-15-20-58/index.html:22179:3)"}], "hit": {"i": 1, "url": "https://sandbox-bug-api.pages.dev/submit", "len": 20349, "shots": true, "rec": true, "desc": true, "nShot": 3, "st": "    at window.fetch (eval at evaluate (:311:30), <anonymous>:4:16) |     at HTMLButtonElement.bugSubmit (file:///D:/Workbuddy%20%E5%B7%A5%E4%BD%9C%E6%96%87%E4%BB%B6/2026-09-03-15-20-58/index.html:22179:3)"}}
+PASS   C8 提交成功 ⇒ #recbtn「开始记录」+#recnew 隐藏（submitted=true）   {"btn": "开始记录", "newExists": true, "newHidden": true, "newText": "重新录制", "on": false, "ready": true, "sub": true, "dl": false, "nFrames": 37, "dlgOn": true, "shots": 3, "nthumbs": 3, "status": "已提交（编号 TEST-0001）。可以关掉这个框了，谢谢！"}
+PASS   C9 点「开始记录」⇒ 开新一轮且 submitted 复位、截图清空   {"btn": "停止并导出（0.4s / 30s · 23帧）", "newExists": true, "newHidden": true, "newText": "重新录制", "on": true, "ready": false, "sub": false, "dl": false, "nFrames": 25, "dlgOn": false, "shots": 0, "nthumbs": 0, "status": "已提交（编号 TEST-0001）。可以关掉这个框了，谢谢！"}
+PASS   C5 关弹框后仍显示「继续提交」+「重新录制」   {"btn": "继续提交", "newExists": true, "newHidden": false, "newText": "重新录制", "on": false, "ready": true, "sub": false, "dl": false, "nFrames": 25, "dlgOn": false, "shots": 0, "nthumbs": 0, "status": ""}
+PASS   C6 点「重新录制」⇒ 开新一轮（弹框关、ready=false、文案回「停止并导出（…」）   frames 25→24 {"btn": "停止并导出（0.3s / 30s · 18帧）", "newExists": true, "newHidden": true, "newText": "重新录制", "on": true, "ready": false, "sub": false, "dl": false, "nFrames": 24, "dlgOn": false, "shots": 0, "nthumbs": 0, "status": ""}
+PASS   C7 下载过 ⇒ #recbtn「开始记录」+#recnew 隐藏（downloaded=true）   {"btn": "开始记录", "newExists": true, "newHidden": true, "newText": "重新录制", "on": false, "ready": true, "sub": false, "dl": true, "nFrames": 25, "dlgOn": false, "shots": 0, "nthumbs": 0, "status": ""}
+PASS   S8 全程无 pageerror   []
+
+=== 汇总 ===
+pass=17 fail=0
+R137C_RECMODE_ALL_OK: True

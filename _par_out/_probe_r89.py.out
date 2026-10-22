@@ -1,0 +1,45 @@
+======================================================================================================================
+_probe_r89  基线 = index.html
+======================================================================================================================
+  OK   I0 清场后场上无残留体  {'mode': 'uni', 'nBodies': 0}
+  初始（大学，未调参）                     [uni]
+     方块 wF=null  wB=null  | mb f=0.08  fs=0.6   r=0     air=0     | pair f=0.08   fs=0.6    r=0     
+     圆   wF=null  wB=null  | mb f=0.08  fs=0.6   r=0.52  air=0     | pair f=0.08   fs=0.6    r=0.52  
+  OK   I-pre 两体都建成  box=True ball=True
+  OK   I-pre1 初始方块默认 μ=0.08 / fs=0.6  f=0.08 fs=0.6
+  OK   I-pre2 初始圆默认 e=BALL_REST=0.52  r=0.52 (期望 0.52)
+  切到高中（未调参）                      [high]
+     方块 wF=null  wB=null  | mb f=0     fs=0     r=0     air=0     | pair f=0      fs=0      r=0     
+     圆   wF=null  wB=null  | mb f=0     fs=0     r=0     air=0     | pair f=0      fs=0      r=0     
+  OK   I3 高中当场：方块 mb.friction=0（R76 语义保留）  click={'phys': 'high'} f=0
+  OK   I3b 高中当场：圆 e=0  r=0
+  OK   I3c 高中当场：方块 pair f=0  pair={'f': 0, 'fs': 0, 'r': 0}
+  切回大学（未再调参）                     [uni]
+     方块 wF=null  wB=null  | mb f=0.08  fs=0.6   r=0     air=0     | pair f=0.08   fs=0.6    r=0     
+     圆   wF=null  wB=null  | mb f=0.08  fs=0.6   r=0.52  air=0     | pair f=0.08   fs=0.6    r=0.52  
+  OK   I1 未调过的方块恢复默认 μ=0.08 / fs=0.6  f=0.08 fs=0.6
+  OK   I2 未调过的圆恢复默认 e=BALL_REST=0.52  r=0.52 (期望 0.52)
+  OK   I1b pair 同步恢复（f=0.080；fs=0.6 —— 静态框已抬到 1，天花板不再是 0.5）  pair={'f': 0.08, 'fs': 0.6, 'r': 0}
+  OK   I1c air 恢复 0（大学默认）  air=0
+  切回后调 μ=0.55 e=0.9              [uni]
+     方块 wF=0.55  wB=0.9   | mb f=0     fs=0.6   r=0.9   air=0     | pair f=0      fs=0.6    r=0.9   
+     圆   wF=null  wB=null  | mb f=0.08  fs=0.6   r=0.52  air=0     | pair f=0.08   fs=0.6    r=0.52  
+  OK   I4 调参路径仍生效（μ=0.55 落到权威值/面板；Matter 通道按新架构为 0）  set={'wFrict': 0.55, 'wBounc': 0.9} pair={'f': 0, 'fs': 0.6, 'r': 0.9}
+  OK   I4b 调参路径仍生效（e=0.9 → pair r=0.900）  pair r=0.9
+  已调值再往返后保留                      [uni]
+     方块 wF=0.55  wB=0.9   | mb f=0     fs=0.6   r=0.9   air=0     | pair f=0      fs=0.6    r=0.9   
+     圆   wF=null  wB=null  | mb f=0.08  fs=0.6   r=0.52  air=0     | pair f=0.08   fs=0.6    r=0.52  
+  OK   I5 用户调过的 μ=0.55 保留  wFrict=0.55
+  OK   I5b 用户调过的 e=0.9 保留（mb.r=0.9）  r=0.9
+  高中模式新画的方块（未调参）                 [high]
+     方块 wF=null  wB=null  | mb f=0     fs=0     r=0     air=0     | pair f=0      fs=0      r=0     
+     圆   wF=null  wB=null  | mb f=0     fs=0     r=0     air=0     | pair f=0      fs=0      r=0     
+  OK   I6 高中新画的体 mb.friction=0  f=0
+  OK   I6b 高中新画的体 e=0  r=0
+  切回大学（含高中新画的体）                  [uni]
+     方块 wF=null  wB=null  | mb f=0.08  fs=0.6   r=0     air=0     | pair f=0.08   fs=0.6    r=0     
+     圆   wF=null  wB=null  | mb f=0.08  fs=0.6   r=0.52  air=0     | pair f=0.08   fs=0.6    r=0.52  
+  OK   I7 高中新画体切回后也恢复 μ=0.08  f=0.08
+  OK   I8 页面零异常  无
+
+R89_ALL_OK: True

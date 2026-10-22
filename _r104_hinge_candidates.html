@@ -1,0 +1,33 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+body{margin:0;background:#F0EEE6;font-family:system-ui,sans-serif;padding:14px}
+.row{display:flex;gap:10px;align-items:flex-end;margin-bottom:6px}
+.cell{background:#fff;border:1px solid #D7D2C4;border-radius:7px;padding:6px 8px;display:flex;gap:8px;align-items:center}
+.cell.act{background:#26221C}
+.lab{font-size:11px;color:#6B655A;margin-right:4px}
+svg{display:block}
+.tbtn{background:none;border:0;padding:2px;cursor:pointer}
+.tbtn.act svg{stroke:#F0EEE6}
+h3{font-size:12px;color:#4A4438;margin:12px 0 4px}
+</style></head><body>
+<div id="sub"></div>
+<script>
+var S='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#26221C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">';
+// 邻居（现有四个器件 + 三个候选铰链）
+var NEI=[
+ ['弹簧','<path d="M12 3l0 2l2.4 1.2l-4.8 2.4l4.8 2.4l-4.8 2.4l4.8 2.4l-4.8 2.4l2.4 1.2l0 2"/>'],
+ ['轻质杆','<path d="M4 12h16"/><circle cx="4" cy="12" r="2"/><circle cx="20" cy="12" r="2"/>'],
+ ['传送带','<path d="M6 9.5h12M6 14.5h12"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="12" r="2.5"/><rect x="9" y="4" width="6" height="5.5"/>'],
+ ['轻绳','<path d="M12 3q-3 2.25 0 4.5t0 4.5t0 4.5t0 4.5"/>'],
+ ['铰链·现状','<path d="M4 12h6M20 12h-6M12 20v-6M12 4v6"/><circle cx="12" cy="12" r="4.2"/>'],
+ ['A 双板+销轴','<rect x="2.6" y="4.5" width="6.8" height="15" rx="0.9"/><rect x="14.6" y="4.5" width="6.8" height="15" rx="0.9"/><path d="M12 4.2v15.6"/><circle cx="12" cy="12" r="2.2"/>'],
+ ['B 双板+窄箍','<rect x="2.4" y="5" width="7.2" height="14" rx="0.9"/><rect x="14.4" y="5" width="7.2" height="14" rx="0.9"/><rect x="10.4" y="6.4" width="3.2" height="11.2" rx="1.6"/>'],
+ ['C 板+销+小圈','<path d="M3 6.5h6.2v11H3z"/><path d="M14.8 6.5H21v11h-6.2z"/><path d="M12 4.6v14.8"/><circle cx="12" cy="12" r="2.6"/>']
+];
+var h='<div class="row" style="align-items:center">';
+for(var i=0;i<NEI.length;i++){
+  var act=(i>=5)?' act':'';   // 候选用反白态：黑底上看清笔画
+  h+='<div class="cell'+act+'"><span class="lab">'+NEI[i][0]+'</span><button class="tbtn">'+S+NEI[i][1]+'</svg></button></div>';
+}
+h+='</div>';
+document.getElementById('sub').innerHTML=h;
+</script></body></html>

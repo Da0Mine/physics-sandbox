@@ -1,0 +1,14 @@
+====================================================================================================
+_diag_r322_vparam —— 两个 v 参数缺陷验收
+====================================================================================================
+[init] {'vGive': 'undefined', 'vLight': False, 'def': 1800, 'siK': 260}
+  OK   W1 面板（dock）单例不再被**数值**写回 ⇒ 之后拖出的克隆不带它  改之前 vO.vGive=None；applyParam(500 m/s) 之后 vO.vGive=None（应保持 None）；参数宿主本身 B.vGive=130000（应=130000，宿主照旧生效）
+  OK   W1b 世界里那个字符本身**照旧**写回（改谁只影响谁）  L.vGive=182000（应=182000）
+  OK   W3 负对照：光速态在按数值之前确实成立（否则 W2 是空判）  vO.vLight 且 bossLightState() = True
+  OK   W2 光速态下按**数值**写入 ⇒ 光速态被清掉（不再锁死）  写入 900 m/s 后 bossLightState()=False（应 False）
+  OK   W2b 三处（vO / paramLetter / paramBody）都不残留 vLight  vO.vLight=False vO.vGive 已清=True paramLetter.vLight=False paramBody.vLight=False
+  OK   W4 写入之后参数宿主拿到了新数值（不是只清状态不生效）  （由 W1 的 B.vGive=130000 覆盖）
+----------------------------------------------------------------------------------------------------
+小计：OK=6  FAIL=0
+R322_ALL_OK: True
+DIAG_R322_DONE

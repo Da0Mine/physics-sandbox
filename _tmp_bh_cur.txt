@@ -1,0 +1,58 @@
+function drawBlackHole(B){
+  var bh=B.bh,cx=B.x,cy=B.y;
+  var r=Math.max(4,bh.r);
+  // ---- 1) gravitational lens: concentric distorted rings around the hole ----
+  var rings=5;
+  for(var li=0;li<rings;li++){
+    var lr=r*1.15+li*13+Math.sin(bh.spin*1.4+li*1.9)*3;
+    var wob=1+0.10*Math.sin(bh.spin*2.1+li*2.4);
+    cvx.strokeStyle='rgba(38,34,28,'+(0.30-li*0.045)+')';
+    cvx.lineWidth=1.6-li*0.18;
+    cvx.beginPath();
+    // a ring drawn as a wobbly ellipse: space is "stretched" tangentially
+    var N=26;
+    for(var n=0;n<=N;n++){
+      var a=n/N*6.2832;
+      var rr=lr*(wob+(0.05*Math.sin(3*a+bh.spin*1.7))*li*0.4);
+      var xx=cx+Math.cos(a)*rr;
+      var yy=cy+Math.sin(a)*rr*(0.92+0.06*Math.sin(2*a+bh.spin));
+      if(n===0)cvx.moveTo(xx,yy);else cvx.lineTo(xx,yy);
+    }
+    cvx.stroke();
+  }
+  // lens streaks: short arcs tangentially smeared (space warping streaks)
+  cvx.strokeStyle='rgba(38,34,28,0.22)';
+  cvx.lineWidth=1.2;
+  for(var s2=0;s2<8;s2++){
+    var sa=bh.spin*0.9+s2*0.7854;
+    var sr=r*1.3+(s2%3)*10;
+    cvx.beginPath();
+    cvx.arc(cx,cy,sr,sa,sa+0.9);
+    cvx.stroke();
+  }
+  // ---- 2) accretion disk: a MONOCHROME swirl of dark streaks just outside the horizon.
+  // Everything on this canvas is ink-black line art — no colour anywhere.
+  for(var ai=0;ai<3;ai++){
+    var ar=r+4+ai*4;
+    cvx.strokeStyle='rgba(38,34,28,'+(0.55-ai*0.13)+')';
+    cvx.lineWidth=3.4-ai*0.9;
+    cvx.beginPath();
+    cvx.arc(cx,cy,ar,bh.spin*2+ai*0.5,bh.spin*2+ai*0.5+4.6-ai*1.1);
+    cvx.stroke();
+  }
+  // ---- 3) the hole itself: pure black core with a soft dark falloff ----
+  var grd=cvx.createRadialGradient(cx,cy,r*0.2,cx,cy,r*1.05);
+  grd.addColorStop(0,'rgba(0,0,0,1)');
+  grd.addColorStop(0.78,'rgba(12,10,14,0.96)');
+  grd.addColorStop(1,'rgba(20,18,22,0)');
+  cvx.fillStyle=grd;
+  cvx.beginPath();
+  cvx.arc(cx,cy,r*1.05,0,6.2832);
+  cvx.fill();
+  // thin photon-ring edge (ink, not colour)
+  cvx.strokeStyle='rgba(38,34,28,0.75)';
+  cvx.lineWidth=1.4;
+  cvx.beginPath();
+  cvx.arc(cx,cy,r+1,0,6.2832);
+  cvx.stroke();
+}

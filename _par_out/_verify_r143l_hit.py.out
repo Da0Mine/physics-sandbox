@@ -1,0 +1,26 @@
+  OK   A0 前提：五类的「内部点」离最近墨线都 > 17px（在贴线命中带 15.65px 之外）  实测 rect=44.0 / circle=68.3 / tri=44.0 / tub=74.0 / trough=73.0
+  OK   A·rect   实心内部深点 [194, 179]（离墨线 44.0px）⇒ hoverW 命中 ∧ grab=body ∧ obj 同体  hoverW=rect grab=body/rect
+  OK   A·circle 实心内部深点 [561, 181]（离墨线 68.3px）⇒ hoverW 命中 ∧ grab=body ∧ obj 同体  hoverW=circle grab=body/circle
+  OK   A·tri    实心内部深点 [789, 215]（离墨线 44.0px）⇒ hoverW 命中 ∧ grab=body ∧ obj 同体  hoverW=tri grab=body/tri
+  OK   A·tub    实心内部深点 [1044, 243]（离墨线 74.0px）⇒ hoverW 命中 ∧ grab=body ∧ obj 同体  hoverW=tub grab=body/tub
+  OK   A·trough 实心内部深点 [134, 547]（离墨线 73.0px）⇒ hoverW 命中 ∧ grab=body ∧ obj 同体  hoverW=trough grab=body/trough
+
+  OK   B·ring   负对照：内部点 [560, 500]（离墨线 80.0px）⇒ **不**命中（用户没点名这一类）  hoverW=None grab=None
+  OK   B·pen    负对照：内部点 [839, 499]（离墨线 59.0px）⇒ **不**命中（用户没点名这一类）  hoverW=None grab=None
+
+  OK   C·rect   墨线中点 [230, 135] ⇒ 命中（加了内部命中不许丢掉贴线）  hoverW=rect grab=body/rect
+  OK   C·circle 墨线中点 [629.3, 186.8] ⇒ 命中（加了内部命中不许丢掉贴线）  hoverW=circle grab=body/circle
+  OK   C·tri    墨线中点 [745, 190] ⇒ 命中（加了内部命中不许丢掉贴线）  hoverW=tri grab=body/tri
+  OK   C·tub    墨线中点 [982.6, 40] ⇒ 命中（加了内部命中不许丢掉贴线）  hoverW=tub grab=body/tub
+  OK   C·trough 墨线中点 [110, 380] ⇒ 命中（加了内部命中不许丢掉贴线）  hoverW=trough grab=body/trough
+  OK   C·ring   墨线中点 [639.8, 505.2] ⇒ 命中（加了内部命中不许丢掉贴线）  hoverW=ring grab=body/ring
+  OK   C·pen    墨线中点 [860, 440] ⇒ 命中（加了内部命中不许丢掉贴线）  hoverW=pen grab=body/pen
+
+  OK   D0 前提：W 体顺序 = [circle, rect]（矩形**后建**，覆盖式会让它赢）  ['circle', 'rect']
+     圆墨线点 = [770, 400] ｜ 圆心 = [700, 400] ｜ 只在矩形内部 = [820, 400]
+  OK   D ★线优先于内部：点圆的**墨线**（同时在大矩形内部）⇒ 抓到**圆**而不是矩形  hoverW=circle hoverB=circle grab=circle
+  OK   E 圆心（两体内部都命中）⇒ 仍是**圆**（内部候选取离指针最近，与 hoverB 同口径）  hoverW=circle hoverB=circle（两者必须一致，否则就是「发光 A、面板归 B」）
+  OK   E2 只在矩形内部（离矩形墨线 20px）⇒ 命中矩形  hoverW=rect grab=rect
+
+  OK   Z 全程无 JS 异常  []
+R143L_HIT_ALL_OK: True

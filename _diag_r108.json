@@ -1,0 +1,111 @@
+{
+ "S1": {
+  "t": 1,
+  "gnd": true,
+  "kind": "W",
+  "dead": false,
+  "fixed": true,
+  "isStatic": true,
+  "len": 260,
+  "hw": 130,
+  "hh": 9,
+  "th": 0,
+  "x": 700,
+  "y": 600,
+  "par": [
+   "gndlen",
+   "gndang"
+  ]
+ },
+ "S1e": {
+  "Gy": 600,
+  "Gx": 700,
+  "Gth": 0,
+  "Ay": null,
+  "Ath": null,
+  "top": 591
+ },
+ "S2": {
+  "Gy": 600,
+  "Gx": 700,
+  "Gth": 0,
+  "Ay": 556.36,
+  "Ath": -0.0,
+  "top": 591
+ },
+ "S6": {
+  "h0": 260,
+  "after_len": {
+   "t": 1,
+   "gnd": true,
+   "kind": "W",
+   "dead": false,
+   "fixed": true,
+   "isStatic": true,
+   "len": 420,
+   "hw": 210,
+   "hh": 9,
+   "th": 0,
+   "x": 700,
+   "y": 600,
+   "par": [
+    "gndlen",
+    "gndang"
+   ]
+  },
+  "h1": 420,
+  "after_ang": {
+   "t": 1,
+   "gnd": true,
+   "kind": "W",
+   "dead": false,
+   "fixed": true,
+   "isStatic": true,
+   "len": 420,
+   "hw": 210,
+   "hh": 9,
+   "th": 0.5236,
+   "x": 700,
+   "y": 600,
+   "par": [
+    "gndlen",
+    "gndang"
+   ]
+  }
+ },
+ "S5": {
+  "info": {
+   "t": 1,
+   "gnd": true,
+   "kind": "W",
+   "dead": false,
+   "fixed": true,
+   "isStatic": true,
+   "len": 380,
+   "hw": 190,
+   "hh": 9,
+   "th": 0,
+   "x": 760,
+   "y": 600,
+   "par": [
+    "gndlen",
+    "gndang"
+   ]
+  },
+  "hullW": 380
+ },
+ "S3": {
+  "grab": {
+   "kind": "body",
+   "isG": true
+  },
+  "st": {
+   "Gy": 600,
+   "Gx": 900,
+   "Gth": 0,
+   "Ay": null,
+   "Ath": null,
+   "top": 591
+  }
+ }
+}

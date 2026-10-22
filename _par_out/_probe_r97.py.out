@@ -1,0 +1,30 @@
+==========================================================================================================================
+R97 验收 —— 器件弹簧默认参数 vs kx 拼接一致；器件 chip 名称改走悬浮提示    基线 = index.html
+==========================================================================================================================
+
+能力体检：{'spawn': 110, 'ksDef': 250, 'chip': True, 'btn': True, 'tsub': True, 'ghost': True}
+
+---- 组 A 两条入口的默认参数一致（★本轮核心契约）----
+  OK   A1 用真实手势把 k 和 x 拼出来 ⇒ len == SPR_SPAWN_LEN（两条路径默认长度是同一个数）  kx.len=110 SPR_SPAWN_LEN=110
+  OK   A2 独立物理参数逐字段相同（len/ks/bounc/mass/anc）  A={'len': 110, 'ks': 250, 'bounc': 0, 'mass': 1, 'anc': [None, None]}
+        B={'len': 110, 'ks': 250, 'bounc': 0, 'mass': 1, 'anc': [None, None]}
+        diff=无
+  OK   A3 派生量关系一致：两条路径都 hw==len/2 且 cur==len（原长、未接宿主）  A: hw/len=0.5000 cur-len=0.0000 | B: hw/len=0.5000 cur-len=0.0000
+  OK   A4 负对照：比的是**具体值** —— 两端都未接（anc 全 null）且 ks == SPR_KS_DEF  anc A=[None, None] B=[None, None] | ks A=250 B=250 SPR_KS_DEF=250
+        （观测量，不入判据）落点/方向差异：A.x=146.3 A.y=475.7 th=0.00000 | B.x=700.0 B.y=300.0 th=0.00000
+
+---- 组 B chip 呈现（只有图标，名字走悬浮提示）----
+  OK   B1 器件 chip 内**有且仅有一个 svg**、**可见文字为空**  svg数=1 可见文字=''
+  OK   B2 chip 的 title 含「弹簧」（悬浮时出现字样）  title='弹簧 —— 拖到画布上放下（也可以先点它，再点画布）'
+  OK   B3a 器件图标放大到 30px 且占按钮大半（横向 ≥55%）  svg=30px×30px 按钮用后宽=48.0 ⇒ 占比　62.5%
+  OK   B3b 形状行一字未动（svg 仍 16px / padding 仍 9px / stroke 仍 2.2）  svg=16px×16px padL=9px stroke=2.2
+  OK   B3c 同构部分仍逐项相同，差异恰好只有 padding 与图标尺寸  共有属性差异=[]（必须为空）| 全部差异=['paddingLeft', 'svgW']（必须恰好 {paddingLeft, svgW}）
+  OK   B4 负对照：形状行 chip 本来也没有可见文字 ⇒ B1 抓的是「器件行去掉了文字」而非恒真  形状行 chip 可见文字=''
+
+---- 组 C 落点虚影的长度跟着 SPR_SPAWN_LEN 走 ----
+  OK   C1 虚影起止点 == 落点 ± SPR_SPAWN_LEN/2（长度没写死第二个常数）  want=(765.0,430)..(875.0,430) got=[765, 430]..[875, 430] strokes=24
+
+---- 组 E 卫生 ----
+  OK   E9 全程无 JS 异常  []
+
+R97_ALL_OK: True   SKIP=无

@@ -1,0 +1,47 @@
+U1 一级只两件控件      : ✅  标题='运动轨迹' 一级按钮=['', '外观 ›'] 胶囊=1 圆钮=1 外观=1 一级内输入控件=0 整行输入控件=0 ｜ 行内 .tpane 存在=False（应 False）
+U2 胶囊关→开           : ✅  初始 class='tsw' trailOn=undefined enabled=False（全局 on=False） → 点后 class='tsw on' trailOn=1 enabled=True
+U3★外观=整面板进次级页: ✅  一级行消失=True ｜ 次级页 #tpane=True on=True 在面板框内=True ｜ 标题='图形1 · 运动轨迹' 返回按钮='‹ 返回参数' 作用对象==A:True
+     pane rect=[410, 249, 204, 183] ⊂ box rect=[392, 140, 240, 308] ｜ 控件 实/虚/色/滑/数/消失=1/1/1/1/1/1 ｜ 底部说明文字让位=True
+U4 线型(写物体不写全局): ✅  点虚线→own=True eff=True 选中=True ｜ 全局 dash=False ｜ 点实线→own=False 全局=False
+U5 颜色(写物体不写全局): ✅  该物体 color=#ff8800 ｜ 全局 color=#111111（应仍 #111111）
+U6 多久消失(写物体)    : ✅  该物体 life=3.5 ｜ 全局 life=1.6（应仍 1.6）｜ 滑块=3.5
+U7 是否消失(写物体)    : ✅  该物体 fade=False（点前生效=True）｜ 全局 fade=True ｜ 文案='一直保持不消失'
+U8 ★逐物体外观隔离     : ✅  作用对象==B:True B 自己的 trailCfg=None → B 生效 color=#111111 dash=False life=1.6 fade=True ｜ A 仍是 {'color': '#ff8800', 'dash': False, 'life': 3.5, 'fade': False, 'width': 2.5}
+U9★返回参数页          : ✅  一级行回来=True（['', '外观 ›']）｜ #tpane 已拆掉=True ｜ trailPaneOpen=False TRAIL_TGT 已复位=True
+U10★关→只清该物体      : ✅  A点数 1→0（trailOn=2 enabled=False class='tsw'） ｜ B点数 1→1（应一个不少）｜ 再开 A 残留=1 minT=6.76（mark=6.24）
+U11 更新记录/历史记录  : ✅  旧全局开关=False 旧全局外观=False ｜ 分区=['说明书', '更新记录'] ｜ 条目=6（UPDATE_LOG=6 条 vers=['R145', 'R144', 'R143', 'R142', 'R140', 'R133b']，R145 规格应恰 6 条 ['R145','R144','R143','R142','R140','R133b']）含『修复』字样=[] ｜ 时间='2026-10-16 17:05' 版本='R145' 关闭后 box.on=False
+      · 增加了说明书
+      · 新增各类图形的形状调节功能
+      · 新增存档保存功能，可以保存当前搭建的场景
+      · 参数面板现在可以自由拖动
+      · 合并了高中和大学模式
+      · 重构优化了 bug 反馈通道
+      · 新增运动轨迹显示功能：可以在参数面板自由调节轨迹和外观（实线/虚线、颜色、多久消失、是否消失），每个物体单独开关、互不影响。
+U13★符号物体→开关写本体: ✅  夹具={'nGlyph': 2, 'gInBody': True, 'gBodyIsS': True, 'inBodies': 0} 行在=True ｜ 点开开关: 字母=undefined 本体=1 en=True ｜ 先开后动: 本体点=29 字母点=-1 ｜ 关: 本体=2 字母=undefined 点=0
+U14★冻结体整行不出      : ✅  固定体 row=False frozen=True ｜ 传送带 row=False (mb.isStatic=True frozen=True) ｜ 取消固定后 row=True frozen=False
+U15★会动的器件(弹簧)有行且能出点: ✅  壳静态=True 标记=True frozen=False 行在=True ｜ 开→on=1 en=True ｜ 先开后动→点=24 ｜ 关→on=2 点=0
+U16★解散：双击回默认/撞碎继承: ✅
+   ① 解散前（只追中心）: 点=7 末点-中心 dx=0 dy=0 ｜ 贴体字母点通道=-2（应 -2） ｜ on=1 en=True
+   ② 双击拆分（用户主动）⇒ 回默认（真实双击）: mem=0 ｜ 体 on=0 点=-1（应 -1=null）en=False ｜ 带轨迹的字母=[]
+   ③ 拆分后再动: on=0 点=-1 en=False（应 0 / -1 / False）
+   16-B 阳性对照（字母先带轨迹再双击拆）: 拆前 on=1 点=2 inBody=True → 拆后 on=0 点=-1 inBody=False en=False 在 freeL=0
+   16-C 撞碎（物理事件）⇒ 继承宿主: 撞前 on=1 → 撞后 字母 on=1 en=True 点=1（旧点哨兵残留=0，应 0）cfg=['color', 'dash', 'fade', 'life'](color=#ff8800 与宿主共享=False) inBody=False 在 freeL=1 ｜ 全部继承=True 有回默认的=False 有残留旧点的=False
+        · 碎出 'm' on=1 en=True cfg=['color', 'dash', 'fade', 'life'] color=#ff8800 点=1 旧点残留=0 idx=0
+        · 碎出 'g' on=1 en=True cfg=['color', 'dash', 'fade', 'life'] color=#ff8800 点=1 旧点残留=0 idx=1
+U18★轨迹是一条连续长线  : ✅  点数=200（应≥60）
+   ① 一帧 stroke 段数=11（各帧最多=13，应 ≤ TRAIL_SEG_MAX=24；旧实现=96 档）
+   ② 每段 lineTo 最少=9（应 ≥8=长折线）合计=109 ｜ 常量(SEG_MIN,SEG_MAX,NA_旧)=[10, 24, -1]
+   ③ lineCap 分布={'butt': 11}（round 应 0 ⇒ 接缝零叠加、不出圆点）
+   ④ 渐变段=11 每段 stop 数=[2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2] ｜ 接缝 alpha 最大差=0（应 ≤0.02，n=10）
+   ⑤ 像素剖面: 墨宽=295 采样=208 alpha跨度=146（应≥60）
+      正向最大跳变 d1max=1（应 ≤6/255；旧实现实录=37 —— 锯齿=圆点串）
+U17★撞碎后轨迹仍淡出   : ✅  撞前点=200（体上）｜ 撞后 体不在bodies=-1 体点=200（应==200，点须留在实体身上）｜ 退役表=1 条(是本人=True 点=200) ｜ 撞后逐帧色带=[9, 9, 8, 8, 7]（应全 >0） ｜ +2.5s 后退役表=0（应 0=已过期清理）
+U19★电脑版也有面板把手  : ✅  电脑版(非touch-ui)=True display=flex 可见=True 尺寸=44x44 ｜ 对齐第1行第4格: 实(1202,24) 应(1202,24) ｜ ★R136 初始=收起: folded=True 面板移出=True 未反白=True ｜ 点→展开=True 面板回位=True 已反白=True ｜ 再点→收起=True 面板移出=True 未反白=True
+U20★次级页显示该物体设置: ✅
+   ① 首次进入: 次级页=True（一级行已消失=True 有返回键=True）｜ 是否消失文案='一直保持不消失'（应 '一直保持不消失'）｜ 数字框=3.5 滑块=3.5 颜色=#ff8800 ｜ 虚线选中=True 实线选中=False ｜ 非控件叶子文本=['线型', '颜色', '多久消失', '是否消失'] ｜ 生效值={'color': '#ff8800', 'dash': True, 'life': 3.5, 'fade': False, 'width': 2.5}
+   ② 返回后再进入: 次级页=True（一级行已消失=True 有返回键=True）｜ 是否消失文案='一直保持不消失'（应 '一直保持不消失'）｜ 数字框=3.5 滑块=3.5 颜色=#ff8800 ｜ 虚线选中=True 实线选中=False ｜ 非控件叶子文本=['线型', '颜色', '多久消失', '是否消失'] ｜ 生效值={'color': '#ff8800', 'dash': True, 'life': 3.5, 'fade': False, 'width': 2.5}
+U12★PHYS_MODE 未写坏   : ✅  初始='uni' 现在='uni'
+
+PAGEERRORS: 无
+判据汇总: U1=✅ U10=✅ U11=✅ U12=✅ U13=✅ U14=✅ U15=✅ U16=✅ U17=✅ U18=✅ U19=✅ U2=✅ U20=✅ U3=✅ U4=✅ U5=✅ U6=✅ U7=✅ U8=✅ U9=✅
+TRAIL_UI_ALL_OK: True

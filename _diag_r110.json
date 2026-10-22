@@ -1,0 +1,35 @@
+{
+ "C1": {
+  "gnd": true,
+  "len": 260,
+  "hh": 9,
+  "fixed": true,
+  "isStatic": true,
+  "par": [
+   "gndlen",
+   "gndang"
+  ],
+  "alive": true
+ },
+ "C2": {
+  "kind": "T",
+  "len": 120,
+  "rodL": 120
+ },
+ "C3": {
+  "n1": 1,
+  "n2": 0,
+  "n3": 1
+ },
+ "C5": {
+  "anc": [
+   false,
+   true
+  ],
+  "onG": true
+ },
+ "C6": {
+  "th": 0.7854,
+  "read": 45
+ }
+}

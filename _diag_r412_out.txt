@@ -1,0 +1,12 @@
+DOCK m 205 47
+AFTER_PLACE {"o": {"state": "grab", "wx": 120, "wy": 400}, "TL": null, "pick": 0, "dockStill": 1}
+  [PASS] A1 落到点击处  d=0.0px pos=(120,400) vs A(120, 400)
+  [PASS] A3 选中态清干净  TL=None pick=0
+  [PASS] A4 面板槽位仍在  n=1
+AFTER_TAP_B {"state": "grab", "wx": 120, "wy": 400}
+  [PASS] A2 再点别处不跟手  d=0.0px pos=(120,400)
+SECOND_SYM M {"state": "grab", "wx": 200, "wy": 600}
+  [PASS] A5 第二个符号落点正确  d=0.0px pos=(200,600)
+
+RESULT: 5 PASS / 0 FAIL
+ALL_OK: True

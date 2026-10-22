@@ -1,0 +1,18 @@
+A 默认关闭            : ✅  on=False 探针口=function
+B 静止不长点          : ✅  1.2s=1 → 2.2s=1
+   夹具：传送带 frozen=True fixed=True ｜ mg frozen=False fixed=False
+   夹具：运动体已钉死 {'x': 300, 'y': 696, 'pts': 38}，点数 38 → 38（应不变）
+C 运动→有轨迹         : ✅  点数=38 差异像素={'diff': 2841, 'avgR': 17, 'avgG': 17, 'avgB': 17, 'bbox': [165, 90, 314, 660], 'cen': [240, 424]}
+D 固定物体不显示      : ✅  传送带点数=0 frozen=True
+E 颜色可调            : ✅  红={'diff': 2877, 'avgR': 255, 'avgG': 0, 'avgB': 0, 'bbox': [165, 90, 314, 660], 'cen': [240, 426]} 蓝={'diff': 2877, 'avgR': 0, 'avgG': 0, 'avgB': 255, 'bbox': [165, 90, 314, 660], 'cen': [240, 426]}
+F 实线/虚线           : ✅  实线=2841 虚线=1733
+   [噪声基线] 关轨迹 0.9s 间隔固有差异 = {'diff': 0, 'avgR': 0, 'avgG': 0, 'avgB': 0, 'bbox': None, 'cen': None}
+   [诊断·life0.3] {'trailTime': 7.59, 'n': 38, 'ageMin': 6.298, 'ageMax': 6.931, 'life': 0.3, 'fade': True, 'entCfg': None, 'on': True, 'pts': 38, 'pinned': True, 'retiredN': 0, 'retAges': [], 'freeN': [25, 25], 'freeAges': [5.31, 5.31], 'drawnFree': 2}
+G 多久消失            : ✅  life=8→2813  life=0.3(静止0.9s)→0（阈值≤80，含噪声基线）
+   [G 差异都在哪] life=8 bbox=[165, 90, 314, 660] cen=[240, 422] ｜ life=0.3 bbox=None cen=None ｜ 噪声 bbox=None（窗内坐标，原点=(60,20)）
+H 是否消失(不淡出)    : ✅  同 life=0.3 静止0.9s 后差异=602
+I 逐物体隔离          : ✅  普通体点数=38(开关=None)  强制关体点数=0(开关=2)
+
+PAGEERRORS: 无
+判据汇总: A=✅ B=✅ B2=✅ C=✅ D=✅ E=✅ F=✅ G=✅ H=✅ I=✅
+TRAIL_ALL_OK: True

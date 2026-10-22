@@ -1,0 +1,192 @@
+================================================================================================
+_diag_1791079470959 —— 黑洞终局：垃圾桶门控 / 抓着的字符 / 强制脱手（只读取证）
+html = index.html
+================================================================================================
+
+================================================================================================
+A / A2 —— 黑洞在场：垃圾桶「只能双击、不能拖」
+================================================================================================
+  史瓦西预设 ix=7
+  spawn => {"bh": true, "x": 700, "y": 450}
+  洞状态 {"live": 1, "stage": [1], "x": 700, "y": 450, "r": 105, "fin": false, "nbody": 1, "nfree": 0, "gk": null, "lock": false, "age": 1, "docked": 17}
+    A_hole_live            = 1
+    A_hole_stage           = [1]
+    A_vacuous              = False
+  垃圾桶起点 {"cx": 1359, "cy": 859, "l": 1342, "t": 842}
+  拖后 {"l": 1342, "t": 842, "act": false, "gk": null}
+    A_trash_dx             = 0
+    A_trash_dy             = 0
+    A_trashDrag_active     = False
+    A_grab_kind_during_drag = None
+  双击点（当前位置）{"cx": 1359, "cy": 859, "l": 1342, "t": 842}
+  双击后 {"nbody": 0, "nfree": 0, "fin": false, "live": false}
+    A2_nbody               = 0
+    A2_live_hole           = False
+    A2_cleared             = True
+
+================================================================================================
+B —— 抓着的字符不被吸走（对照组：同帧没被抓住的那颗必须被吞）
+================================================================================================
+  spawn => {"bh": true, "x": 700, "y": 450}
+  洞状态 {"live": 1, "stage": [1], "x": 700, "y": 450, "r": 105, "fin": false, "nbody": 1, "nfree": 2, "gk": null, "lock": false, "age": 1, "docked": 15}
+    B_vacuous              = False
+    B_hole                 = [700, 450, 105]
+  字符落点 {"a": {"x": 250, "y": 450}, "b": {"x": 1150, "y": 450}, "ax": 250, "ay": 450}
+  抓取成立? {"gk": "letter", "same": true, "st": "free", "inFree": true}
+    B_grab_kind            = letter
+    B_grab_obj_is_A        = True
+    B_A_state_at_grab      = free
+  拖入后 A 离洞 {"d": 60, "wx": 640, "wy": 450}
+    B_A_dist_to_hole       = 60
+  180 帧后 {"A": {"dead": false, "inFree": true, "st": "free", "fade": 1, "op": 1, "sp": 0, "disp": 390, "w": 25.34375, "h": 48}, "B": {"dead": true, "inFree": false, "st": "free", "fade": 0.1, "op": 1, "sp": 2135, "disp": 364, "w": 0, "h": 0}, "grabSame": true, "gk": "letter"}
+    B_A_dead               = False
+    B_A_inFree             = True
+    B_A_fade               = 1
+    B_A_elOpacity          = 1
+    B_A_speed              = 0
+    B_A_disp               = 390
+    B_B_dead               = True
+    B_B_disp               = 364
+
+================================================================================================
+C —— 同族第 2 处：mc² 爆炸冲击波 `blastAt`（L10878）里「抓着的字符」判据同样是 state
+================================================================================================
+  两颗自由字符：A(抓) / B(不抓)，都在爆心 80px<R=200 内  {"ax": 620, "ay": 450, "cx": 700, "cy": 450}
+  抓取成立? {"gk": "letter", "same": true, "st": "free"}
+    C_grab_kind            = letter
+    C_grab_obj_is_A        = True
+    C_A_state_at_grab      = free
+  爆炸后 {"adead": false, "ainFree": true, "bdead": true, "binFree": false, "gk": "letter"}
+    C_vacuous              = False
+    C_A_dead               = False
+    C_A_inFree             = True
+    C_B_dead               = True
+
+================================================================================================
+D —— 其余字符（含面板里的）全吃干净 ⇒ 手指还按着也要进终局 + 此后不能再抓握
+================================================================================================
+  spawn => {"bh": true, "x": 700, "y": 450}
+  洞状态 {"live": 1, "stage": [1], "x": 700, "y": 450, "r": 105, "fin": false, "nbody": 1, "nfree": 1, "gk": null, "lock": false, "age": 1, "docked": 16}
+    D_vacuous              = False
+  待抓字符落点 {"x": 150, "y": 300}
+  抓取成立? {"gk": "letter", "same": true, "inFree": true}
+    D_grab_kind            = letter
+    D_grab_obj_is_A        = True
+    D_A_inFree             = True
+     300 帧  fin=False nfree=3  nbody=1  docked=10 live=1 age=7
+     600 帧  fin=False nfree=3  nbody=1  docked=1  live=1 age=12
+     900 帧  fin=True  nfree=0  nbody=1  docked=0  live=1 age=17
+    D_fin_at_frame         = 900
+    D_trace_tail           = [(700, False, 2, 1, 0, 1), (800, False, 1, 1, 0, 1), (900, True, 0, 1, 0, 1)]
+    D_end_nfree            = 0
+    D_end_nbody            = 1
+    D_end_docked           = 0
+    D_end_gk               = None
+    D_end_lock             = True
+  终局中再抓一次 => {"gk": null, "same": false, "lock": true, "fin": true}
+    D_regrab_kind          = None
+    D_regrab_same          = False
+    D_regrab_lock          = True
+    D_fin_after_release    = True
+    D_after_release_live   = 0
+    D_after_release_nbody  = 0
+  再跑 400 帧 => {"fin": false, "lock": false, "live": 0, "nbody": 0}
+    D_after_fin            = False
+    D_after_lock           = False
+    D_after_clear_lock     = False
+    D_after_clear_live     = 0
+    D_after_clear_regrab_kind = letter
+    rig_err                = None
+    pageerrors             = []
+
+================================================================================================
+读数汇总
+================================================================================================
+{
+ "A_hole_live": 1,
+ "A_hole_stage": [
+  1
+ ],
+ "A_vacuous": false,
+ "A_trash_dx": 0,
+ "A_trash_dy": 0,
+ "A_trashDrag_active": false,
+ "A_grab_kind_during_drag": null,
+ "A2_nbody": 0,
+ "A2_live_hole": false,
+ "A2_cleared": true,
+ "B_vacuous": false,
+ "B_hole": [
+  700,
+  450,
+  105
+ ],
+ "B_grab_kind": "letter",
+ "B_grab_obj_is_A": true,
+ "B_A_state_at_grab": "free",
+ "B_A_dist_to_hole": 60,
+ "B_A_dead": false,
+ "B_A_inFree": true,
+ "B_A_fade": 1,
+ "B_A_elOpacity": 1,
+ "B_A_speed": 0,
+ "B_A_disp": 390,
+ "B_B_dead": true,
+ "B_B_disp": 364,
+ "C_grab_kind": "letter",
+ "C_grab_obj_is_A": true,
+ "C_A_state_at_grab": "free",
+ "C_vacuous": false,
+ "C_A_dead": false,
+ "C_A_inFree": true,
+ "C_B_dead": true,
+ "D_vacuous": false,
+ "D_grab_kind": "letter",
+ "D_grab_obj_is_A": true,
+ "D_A_inFree": true,
+ "D_fin_at_frame": 900,
+ "D_trace_tail": [
+  [
+   700,
+   false,
+   2,
+   1,
+   0,
+   1
+  ],
+  [
+   800,
+   false,
+   1,
+   1,
+   0,
+   1
+  ],
+  [
+   900,
+   true,
+   0,
+   1,
+   0,
+   1
+  ]
+ ],
+ "D_end_nfree": 0,
+ "D_end_nbody": 1,
+ "D_end_docked": 0,
+ "D_end_gk": null,
+ "D_end_lock": true,
+ "D_regrab_kind": null,
+ "D_regrab_same": false,
+ "D_regrab_lock": true,
+ "D_fin_after_release": true,
+ "D_after_release_live": 0,
+ "D_after_release_nbody": 0,
+ "D_after_fin": false,
+ "D_after_lock": false,
+ "D_after_clear_lock": false,
+ "D_after_clear_live": 0,
+ "D_after_clear_regrab_kind": "letter",
+ "rig_err": null,
+ "pageerrors": []
+}

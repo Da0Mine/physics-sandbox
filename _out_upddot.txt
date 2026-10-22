@@ -1,0 +1,14 @@
+首访 = {'unread': True, 'gCls': 'tbtn upddot', 'hCls': 'rbtn wbtn uphdot', 'gDot': {'w': 8, 'h': 8, 'bg': 'rgb(178, 58, 46)', 'right': '3px', 'top': '3px'}, 'hDot': {'w': 8, 'h': 8, 'bg': 'rgb(178, 58, 46)', 'right': '3px', 'top': '3px'}, 'lsOk': True, 'n': 2, 'v0': 'R140', 'items0': ['合并了高中和大学模式', '重构优化了 bug 反馈通道']}
+PASS  R1a localStorage 可用（否则「看过一次」无法持久化）   True
+PASS  R1b 新条目已在 UPDATE_LOG 最前（v=R140 + 两条文案）   R140 / ['合并了高中和大学模式', '重构优化了 bug 反馈通道']
+PASS  R1c 首访未读 = 真、齿轮带 upddot、历史记录带 uphdot   unread=True gCls=tbtn upddot hCls=rbtn wbtn uphdot
+PASS  R2 工具行展开后齿轮红点已画出（::after 有尺寸，截图 E_dot_tools.png）   {'w': 8, 'h': 8, 'bg': 'rgb(178, 58, 46)', 'right': '3px', 'top': '3px'}
+PASS  R3 打开设置后历史记录按钮红点已画出（截图 F_dot_settings.png）   {'w': 8, 'h': 8, 'bg': 'rgb(178, 58, 46)', 'right': '3px', 'top': '3px'}
+PASS  R4a 打开历史记录后未读转假、两处 class 全摘   unread=False gCls=tbtn hCls=rbtn wbtn
+PASS  R4b 已读版本已写进 localStorage（= R140）   'R140'
+PASS  R5 重新加载后红点仍不出现（已读态持久化）   unread=False gCls=tbtn
+PASS  R6 已读版本回退到旧代后再加载 ⇒ 红点复现（「每次更新则出现」）   unread=True gCls=tbtn upddot hCls=rbtn wbtn uphdot
+PASS  R7 全程无 pageerror   []
+---- pass=10 fail=0 ----
+UPDDOT_ALL_OK: True
+SHOT_DIR = D:\Workbuddy 工作文件\2026-09-03-15-20-58\_tmp_dotshot

@@ -1,0 +1,20 @@
+{
+ "vw=1400/ramp": {
+  "n": 716,
+  "xEnd": 20.31,
+  "yEnd": 699.69,
+  "vEnd": -0.0,
+  "wallGap": 1379.7,
+  "partners": "GND",
+  "slept": 0,
+  "upDv": 1146.5,
+  "upIdx": 279,
+  "dnDv": -4.7,
+  "dnIdx": 210,
+  "dnX": 352.01,
+  "dnPartners": "RAMP",
+  "dropNoWall": -4.7,
+  "dropWall": 0.0,
+  "tailWorstDv": 0.0
+ }
+}

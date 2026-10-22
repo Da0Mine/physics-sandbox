@@ -1,0 +1,17 @@
+# Cloudflare Pages 项目配置 —— Bug 回收 API
+#
+# ★为什么用 Pages 而不是 Workers：本机 DNS 对 *.workers.dev 有污染
+#   （实测解析到 Facebook/Twitter 的 IP、HTTPS 21 秒超时），而 *.pages.dev 正常
+#   （实测 HTTP 200 / 1.4s）。部署在 Pages 上，浏览器才真的连得上。
+#
+# 部署：cd bug_backend/pages && ../../..(cf 包装器) pages deploy
+
+name = "sandbox-bug-api"
+pages_build_output_dir = "public"
+compatibility_date = "2025-01-01"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "76049cf3f21a4d44a4be97fa81758951"
+
+# ADMIN_TOKEN 用 `wrangler pages secret put ADMIN_TOKEN --project-name=sandbox-bug-api`

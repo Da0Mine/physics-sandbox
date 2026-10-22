@@ -1,0 +1,15 @@
+TAG = pre | panelToggle = {"x": 356, "y": 56}
+GEO = {"cv": [0, 0, 412, 915], "panel": [172, 24, 216, 266], "pts": [{"pt": [120, 470], "inCanvas": true, "inPanel": false, "inTrash": false}, {"pt": [340, 620], "inCanvas": true, "inPanel": false, "inTrash": false}, {"pt": [90, 790], "inCanvas": true, "inPanel": false, "inTrash": false}]}
+  [PASS] D0z 前提：三个落点都在画布内且不被面板/垃圾桶遮挡  [{"pt": [120, 470], "inCanvas": true, "inPanel": false, "inTrash": false}, {"pt": [340, 620], "inCanvas": true, "inPanel": false, "inTrash": false}, {"pt": [90, 790], "inCanvas": true, "inPanel": false, "inTrash": false}]
+ARM = {"mode": "device", "device": "hinge", "cont": true, "key": "device:hinge"}
+  [PASS] D0a 前提：器件工具已武装且处于连续模式（放完不自解除）  {"mode": "device", "device": "hinge", "cont": true, "key": "device:hinge"}
+[TAP1] 新器件=[356, 56]  本次点击=(120, 470)  d=476.5px   (pointer 读数={'x': 120, 'y': 470})
+  [FAIL] D0b 前提：第 1 个器件确实落在 P1（否则后面全是空转）  新=[356, 56] d=476.5
+[TAP2] 新器件=[120, 470]  本次点击=(340, 620)  d=266.3px   (pointer 读数={'x': 340, 'y': 620})
+  [FAIL] D1 第 2 个器件落在**本次**点击 P2（不是上一次的 P1）  新=[120, 470] d(P2)=266.3 d(P1)=0.0
+[TAP3] 新器件=[340, 620]  本次点击=(90, 790)  d=302.3px   (pointer 读数={'x': 90, 'y': 790})
+  [FAIL] D2 第 3 个器件同样落在本次点击 P3（独立复现）  新=[340, 620] d=302.3
+  [PASS] D3 护栏：三次点击共放下 3 个器件（没有丢放/多放）  n=3 all=[[356, 56], [120, 470], [340, 620]]
+
+RESULT: 3 PASS / 3 FAIL
+ALL_OK: False

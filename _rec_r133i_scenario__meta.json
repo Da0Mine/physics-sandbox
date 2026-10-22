@@ -1,0 +1,58 @@
+{
+ "steps": {
+  "recStart": {
+   "how": "eval",
+   "on": true
+  },
+  "trail_on": {
+   "clicked": true,
+   "trail": {
+    "drawn": 0,
+    "nb": 1,
+    "nfl": 0,
+    "retN": 0
+   }
+  },
+  "D3_shatter": {
+   "ok": true,
+   "trail": {
+    "drawn": 20,
+    "nb": 0,
+    "nfl": 1,
+    "retN": 1
+   }
+  },
+  "D4_before_up": {
+   "trail": {
+    "drawn": 28,
+    "nb": 0,
+    "nfl": 1,
+    "retN": 0
+   }
+  },
+  "D4_after_up": {
+   "trail": {
+    "drawn": 28,
+    "nb": 1,
+    "nfl": 0,
+    "retN": 0
+   }
+  },
+  "recState": {
+   "on": false,
+   "ready": true,
+   "nFrames": 475,
+   "nEvents": 45,
+   "lastN": 1,
+   "lastNom": 1,
+   "lastT": 7902.3,
+   "iniN": 0,
+   "iniNom": 0,
+   "framesWithBs": 307
+  }
+ },
+ "saved": {
+  "file": "_diag_r133i_scenario_rec.json",
+  "bytes": 73118
+ }
+}

@@ -1,0 +1,36 @@
+====================================================================================================
+_diag_r361_qhole —— R132-9y/z：q 赋予（空心形状命中 + 孤儿宿主）
+====================================================================================================
+[setup ring] {'ok': True, 'shape': 'ring', 'pts': 48, 'closed': True, 'Tx': 610, 'Ty': 400, 'cx': 610, 'cy': 400}
+  OK   H1 圆环**不在**电荷白名单 ⇒ q 不赋给它（用户 2026-03 收窄范围的要求）  charge=undef kinds=W,q（白名单 = rect/circle/tri）
+  OK   H2 圆环场景下 q 走场源体兜底（不静默消失、也不并进物体）  kinds=W,q nBodies=2
+[setup rect] {'ok': True, 'shape': 'rect', 'pts': 4, 'closed': True, 'Tx': 610, 'Ty': 400, 'cx': 610, 'cy': 400}
+  OK   H3 面板 q 被右键后 `qO.body` 不残留孤儿宿主  state=dock hasBody=False（改前 true ⇒ 下次右键会复用已摘除的宿主）
+[setup rect] {'ok': True, 'shape': 'rect', 'pts': 4, 'closed': True, 'Tx': 610, 'Ty': 400, 'cx': 610, 'cy': 400}
+  OK   H4a 零回归：实心方块中心丢 q ⇒ charge=1、场上只有它  charge=1 kinds=W
+[setup circle] {'ok': True, 'shape': 'circle', 'pts': 32, 'closed': True, 'Tx': 610, 'Ty': 400, 'cx': 610, 'cy': 400}
+  OK   H4b 白名单内的**圆**：中心丢 q ⇒ charge=1、场上只有它  charge=1 kinds=W
+[setup loop] {'ok': True, 'shape': 'rect', 'pts': 5, 'closed': False, 'Tx': 610.6, 'Ty': 400.6, 'cx': 610.6, 'cy': 400.6}
+  OK   H4c 手动画一圈（首尾重合、**没标 closed**）的框：中心丢 q 也能赋上  charge=1 kinds=W
+  OK   H5 右键面板 q ⇒ 菜单**不盖住**这个字符（重叠 0px²、字符中心仍是它自己）  重叠=0 字符中心命中=char 菜单=[1264, 225, 130, 39]
+  OK   H5 右键面板 m ⇒ 菜单**不盖住**这个字符（重叠 0px²、字符中心仍是它自己）  重叠=0 字符中心命中=char 菜单=[1171, 75, 130, 39]
+  OK   H5 右键面板 E ⇒ 菜单**不盖住**这个字符（重叠 0px²、字符中心仍是它自己）  重叠=0 字符中心命中=char 菜单=[1221, 225, 130, 39]
+  OK   H7 手绘 V形 开放笔画：**不**接受电荷（白名单外 ⇒ 走场源体兜底）  体心=(560,366) charge=undef kinds=W,q
+  OK   H7 手绘 C形 开放笔画：**不**接受电荷（白名单外 ⇒ 走场源体兜底）  体心=(563,386) charge=undef kinds=W,q
+  OK   H4d 电荷白名单：矩形 被赋予电荷  charge=1 kinds=W
+  OK   H4d 电荷白名单：圆形 被赋予电荷  charge=1 kinds=W
+  OK   H4d 电荷白名单：三角形 被赋予电荷  charge=1 kinds=W
+  OK   H4d 电荷白名单：手绘笔画 不被赋予电荷  charge=undef kinds=W,q
+  OK   H10a 预设矩形器件：赋电荷成功且参数面板出现 `wcharge` 行  charge=1
+  OK   H10b 带电预设矩形在 E 场里的**加速度 ≈ 场给的值**（0.5×~1.5×；去摩擦 + eacc=0.05 小倍率）  实测 a=75 px/s² vs E_FIELD_ACC=75（比值 1.00；x 610.7→622.0，墙在 1380——未撞墙才算）
+[setup 空处] {'at': [1106, 376]}
+  OK   H8 场源体**停在松手点**不漂移（45 帧后总位移 ≤2px）  松手点=[1106, 376] 建体={'x': 1106, 'y': 376} 45帧后={'x': 1106, 'y': 376} 总位移=0.0px
+  OK   H9 抓**场源体**丢到物体上 ⇒ 真的赋予（并清掉场源体）  charge=1 kinds=W nBodies=1
+[setup rect] {'ok': True, 'shape': 'rect', 'pts': 4, 'closed': True, 'Tx': 610, 'Ty': 400, 'cx': 610, 'cy': 400}
+  OK   H6 菜单**开着**就把 q 拖到 rect 上 ⇒ 仍能赋予（改前：拖拽没启动）  charge=1 kinds=W
+[setup circle] {'ok': True, 'shape': 'circle', 'pts': 32, 'closed': True, 'Tx': 610, 'Ty': 400, 'cx': 610, 'cy': 400}
+  OK   H6 菜单**开着**就把 q 拖到 circle 上 ⇒ 仍能赋予（改前：拖拽没启动）  charge=1 kinds=W
+----------------------------------------------------------------------------------------------------
+小计：OK=21  FAIL=0
+R361_ALL_OK: True
+DIAG_R361_DONE

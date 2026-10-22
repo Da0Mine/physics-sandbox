@@ -1,0 +1,21 @@
+
+===== mobile_375 ｜ 触屏 ｜ vp=(667, 375) =====
+  窗 667x375
+  面板 top=6.0 bottom=369.0 (h=363.0) ｜ 距顶 6.0 距底 6.0
+  列表 top=132.0 h=157.0 bottom=289.0 ｜ scrollH=527 clientH=157
+  底部按钮 top=317.0 bottom=348.0
+
+===== desktop_751 ｜ 桌面 ｜ vp=(1432, 751) =====
+  窗 1432x751
+  面板 top=229.0 bottom=522.0 (h=293.0) ｜ 距顶 229.0 距底 229.0
+  列表 top=355.0 h=87.0 bottom=442.0 ｜ scrollH=87 clientH=87
+  底部按钮 top=470.0 bottom=501.0
+
+---- 判定 ----
+  OK    A1 矮窗：面板距顶≤8 且 距底≤8（贴边）
+  OK    A2 矮窗：列表高 >100px（没被压没）
+  OK    A3 矮窗：底部按钮完全在视口内（bottom≤窗高）
+  OK    A4 矮窗：列表可滚动（scrollH>clientH）
+  OK    B1 高窗：内容短时面板不硬撑（h < 窗高-100）
+  OK    B2 高窗：列表高 >0
+R143Z11_SCNBOX_ALL_OK: True

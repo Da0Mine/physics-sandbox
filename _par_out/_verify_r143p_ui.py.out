@@ -1,0 +1,51 @@
+
+══ ② 更新记录 ══
+   REC_APP_VER='R145' 条数=6 UPDATE_LOG[0]={'t': '2026-10-16 17:05', 'v': 'R145', 'items': ['增加了说明书']}
+  OK   B1 ★更新记录新增一条「增加了说明书」（最新一条）  v='R145' items=['增加了说明书']
+  OK   B2 ★REC_APP_VER == 最新一条版本号（红点判据的唯一真源）  REC_APP_VER='R145' 最新='R145'
+
+══ ① Bug 记录的问号说明 ══
+   recqbtn = {'cls': 'qbtn', 'w': 26, 'h': 26, 'radius': '50%', 'fs': '14px', 'ff': 'Georgia, "Times New Roman", serif', 'fw': '400', 'bg': 'rgba(255, 255, 255, 0.55)', 'bd': 'rgba(38, 34, 28, 0.34)', 'color': 'rgb(38, 34, 28)', 'pad': '0px', 'ml': '0px', 'mr': '121.594px', 'vis': True}
+   quitipbtn = {'cls': 'qbtn', 'w': 26, 'h': 26, 'radius': '50%', 'fs': '14px', 'ff': 'Georgia, "Times New Roman", serif', 'fw': '400', 'bg': 'rgba(255, 255, 255, 0.55)', 'bd': 'rgba(38, 34, 28, 0.34)', 'color': 'rgb(38, 34, 28)', 'pad': '0px', 'ml': '0px', 'mr': '0px', 'vis': True}
+   .srow 标签='Bug 记录'  子元素=[('', 'Bug 记录'), ('recqbtn', '?'), ('bugfixbtn', 'Bug 修复列表')]
+  OK   A1 ★Bug 记录那一行有 `#recqbtn` 问号按钮（`.qbtn` 正圆、可见）  {'cls': 'qbtn', 'w': 26, 'h': 26, 'radius': '50%', 'fs': '14px', 'ff': 'Georgia, "Times New Roman", serif', 'fw': '400', 'bg': 'rgba(255, 255, 255, 0.55)', 'bd': 'rgba(38, 34, 28, 0.34)', 'color': 'rgb(38, 34, 28)', 'pad': '0px', 'ml': '0px', 'mr': '121.594px', 'vis': True}
+  OK   A2 ★样式与「交互模式」那个问号**同源**（尺寸/圆角/字号/字色/底色… 逐项相等；唯一允许不同的是**一条 `auto` 外边距** —— 它只负责把按钮顶到该在的位置，不算样式差异）  差异=[] ｜ ml=0px mr=121.594px
+  OK   A3 ★与「Bug 记录」标签、`#bugfixbtn` 同属一个 `.srow`（标签最前）+ `?` **紧贴标签**、修复列表**仍在最右**（R143-q 用户拍板：「还是加在标题的旁边，不要把那个 bug 列表按钮给挤走了」）  标签='Bug 记录' 子=['', 'recqbtn', 'bugfixbtn'] ｜ ?右缘=626 修复列表=[761,879] 行右缘=879
+  OK   A4 ★文案登记在 `QPOP_TEXT.recqbtn`（同一条 `#qpop` 通路，不是另造气泡）  QPOP_TEXT.recqbtn='记录过程最好<b>完整复现整个bug</b>，最长时间不超过<b>30秒</b>，如果你有什么好想法的话也可以在这里提交awa'
+   hover 后 on=True btnOn=True 不出屏=True
+   气泡文本='记录过程最好完整复现整个bug，最长时间不超过30秒，如果你有什么好想法的话也可以在这里提交awa'
+  OK   A5 ★桌面**悬浮**即弹气泡（不是点击）且气泡不出屏  {'on': True, 'btnOn': True, 'html': '记录过程最好<b>完整复现整个bug</b>，最长时间不超过<b>30秒</b>，如果你有什么好想法的话也可以在这里提交awa', 'plain': '记录过程最好完整复现整个bug，最长时间不超过30秒，如果你有什么好想法的话也可以在这里提交a
+  OK   A6 ★弹的就是用户逐字给的那句话（与 `QPOP_TEXT.recqbtn` 一字不差 + 含三要点 ['完整复现整个bug', '30秒', '提交']）  html='记录过程最好<b>完整复现整个bug</b>，最长时间不超过<b>30秒</b>，如果你有什么好想法的话也可以在这里提交awa' tx='记录过程最好<b>完整复现整个bug</b>，最长时间不超过<b>30秒</b>，如果你有什么好想法的话也可以在这里提交awa'
+   气泡=[636, 395, 956, 488] ｜ 修复列表=[761, 357, 879, 391] ｜ 重叠=False ｜ 按钮中心命中自己=True
+  OK   A8 ★★气泡**不遮挡**同一行的「Bug 修复列表」（也不把它变成点不到）—— 同 R143-o S20 那类缺陷  {'overlap': False, 'hitBtn': True, 'pop': [636, 395, 956, 488], 'btn': [761, 357, 879, 391]}
+  OK   A7 ★鼠标移开 ⇒ 气泡与按钮态一起收起  {'on': False, 'b': False}
+
+══ ⑦a Bug 修复列表滚动条 ══
+   {'has': True, 'w': '8px', 'h': '8px', 'thumb': 'rgba(38, 34, 28, 0.38)', 'thumbBR': '99px', 'sbw': 2, 'ow': 878, 'cw': 876, 'ov': 'auto', 'vis': True}
+  OK   D1a ★Bug 修复列表的滚动条被换成 **8px 细条**（改前 `auto`=原生粗条）  {'has': True, 'w': '8px', 'h': '8px', 'thumb': 'rgba(38, 34, 28, 0.38)', 'thumbBR': '99px', 'sbw': 2, 'ow': 878, 'cw': 876, 'ov': 'auto', 'vis': True}
+  OK   D1b ★圆头 + 有可见的墨色 thumb（改前 thumb 是 `rgba(0,0,0,0)` 全透明）  rgba(38, 34, 28, 0.38)
+
+══ ⑦b 说明书滚动条 ══
+   {'has': True, 'w': '8px', 'h': '8px', 'thumb': 'rgba(38, 34, 28, 0.38)', 'thumbBR': '99px', 'sbw': 0, 'ow': 1400, 'cw': 1400, 'ov': 'auto', 'vis': True}
+  OK   D2 ★说明书的滚动条也被换成 **8px 细条**（改前 `auto`）  {'has': True, 'w': '8px', 'h': '8px', 'thumb': 'rgba(38, 34, 28, 0.38)', 'thumbBR': '99px', 'sbw': 0, 'ow': 1400, 'cw': 1400, 'ov': 'auto', 'vis': True}
+  OK   D2 自检（**无判别力**）：布局宽度差 —— 覆盖式滚动条两版都读 0，只作同基线自检  实测 sbw=0
+
+══ ⑥ 参数面板高 × 滚动条 ══
+  OK   C0 前置：刚打开参数面板时「物理参数」**收着**（基准才干净）  False
+   刚打开：DOM #pbox h=320 ｜ 像素画出来 h=320（rect={'top': 310, 'bottom': 629, 'h': 320}）
+   收起={'ow': 240, 'ch': 320, 'sh': 320}
+   展开={'ow': 240, 'ch': 320, 'sh': 320}
+   再收={'ow': 240, 'ch': 320, 'sh': 320}
+   #pbox 高：刚打开 320 → 展开 320（差 +0）｜改前 320 → 574（差 +254）
+   #prows ch：收起 248 → 展开 248 ｜sh 展开 502 ｜overflowY=auto ｜maxH='248px'
+  OK   C1 ★★展开「物理参数」后**面板高度 == 刚打开时**（差 ≤ 2px）——改前会撑高 254px  刚打开 320 → 展开 320（差 +0）
+   像素：刚打开 y=310..629 h=320 ｜ 展开 y=310..629 h=320（差 +0）｜改前 320 → 574
+  OK   C1b ★★**屏幕上画出来的**面板高度也不变（差 ≤ 3px）——DOM 与像素两条独立来源  像素 320 → 320（差 +0）
+  OK   C1c ★自检（**无判别力**）：像素量的面板高度与 DOM 的 `#pbox` 高度一致（±3px）—— 只是证明「尺子量的就是那块面板」，不当牙用  像素 320 vs DOM 320
+  OK   C2 ★★展开后 `#prows` 的 clientHeight 仍 == 收起态（差 ≤ 2px）——改前 248 → 502  收起 248 → 展开 248 ｜ maxHeight='248px'
+  OK   C3 ★★展开后**真的溢出**（`scrollHeight > clientHeight + 20`）且 `overflowY=='auto'`—— 这才是「靠滑动条上下滑动」  sh=502 ch=248 ov=auto
+   #prows 滚动条 = {'has': True, 'w': '8px', 'h': '8px', 'thumb': 'rgba(244, 241, 234, 0.36)', 'thumbBR': '99px', 'sbw': 0, 'ow': 204, 'cw': 204, 'ov': 'auto', 'vis': True}
+  OK   D3 ★参数面板（深底）的滚动条也是 8px 细条，且 thumb **换浅色**（深底上墨色 thumb 看不出来）  {'has': True, 'w': '8px', 'h': '8px', 'thumb': 'rgba(244, 241, 234, 0.36)', 'thumbBR': '99px', 'sbw': 0, 'ow': 204, 'cw': 204, 'ov': 'auto', 'vis': True}
+
+  OK   Z 全程无 JS 异常  []
+R143P_UI_ALL_OK: True

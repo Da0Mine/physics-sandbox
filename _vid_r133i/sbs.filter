@@ -1,0 +1,3 @@
+[0:v]drawtext=fontfile='C\:/Windows/Fonts/msyh.ttc':text='修复后 (R133h)':x=24:y=18:fontsize=34:fontcolor=0x1a7f4b:box=1:boxcolor=white@0.82:boxborderw=10[a];
+[1:v]drawtext=fontfile='C\:/Windows/Fonts/msyh.ttc':text='修复前 (R133g)':x=24:y=18:fontsize=34:fontcolor=0xb3341f:box=1:boxcolor=white@0.82:boxborderw=10[b];
+[a][b]hstack=inputs=2[out]
