@@ -26,6 +26,12 @@ L.wx = pointer.x - grab.gx;                             // 拖动：世界 − (
 
 用法：D:/python3.12.1/python.exe _gm_q_dragcam.py [--tag X --ch k --frames 120]
 """
+import sys
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
 import argparse
 import pathlib
 

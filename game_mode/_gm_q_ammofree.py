@@ -54,6 +54,10 @@ import argparse
 import json
 import pathlib
 import sys
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
 
 from playwright.sync_api import sync_playwright
 

@@ -10,6 +10,12 @@
   ② 读它的 `B.x`（世界）与 DOM 字形中心（屏幕）—— 两者相差 CAM.x 才对；
   ③ 再抓起来拖到**弹弓的屏幕位**，看 sl.load / kind / 终态 B.x。
 """
+import sys
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
 import json
 from playwright.sync_api import sync_playwright
 

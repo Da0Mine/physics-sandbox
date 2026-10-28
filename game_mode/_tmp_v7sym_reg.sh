@@ -5,6 +5,7 @@
 # ★纪律：串行；一份输出一个文件（并发写同一文件会插 NUL）。
 cd "$(dirname "$0")" || exit 1
 PY="D:/python3.12.1/python.exe"
+export PYTHONIOENCODING=utf-8
 OUT="$1"; shift
 U="$1"; shift
 mkdir -p "$OUT"

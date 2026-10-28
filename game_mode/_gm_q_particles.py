@@ -40,6 +40,12 @@
   D:/python3.12.1/python.exe _gm_q_particles.py --tag BAD --url <备份 file:// URI>
   … --ch M --drop --drop-x 1636 --drop-y 330 --drop-vx 0 --drop-vy 0
 """
+import sys
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
 import argparse
 import pathlib
 

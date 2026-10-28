@@ -27,6 +27,10 @@ K2 **松手回位**：松手后垃圾桶回到右下角（`right:24px; bottom:24
 import argparse
 import pathlib
 import sys
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
 
 from playwright.sync_api import sync_playwright
 

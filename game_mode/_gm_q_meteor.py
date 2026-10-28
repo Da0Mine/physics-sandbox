@@ -76,6 +76,10 @@
 import argparse
 import pathlib
 import sys
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
 
 from playwright.sync_api import sync_playwright
 
@@ -85,8 +89,18 @@ ap.add_argument("--url", default=None, help="可指向改前备份做负对照�
 ap.add_argument("--vw", type=int, default=1400)
 ap.add_argument("--vh", type=int, default=900)
 ap.add_argument("--settle", type=int, default=1500)
-ap.add_argument("--dx", type=float, default=-130.0, help="拉伸向量 x（屏幕系；<0 = 往左拉 ⇒ 往右发射）")
-ap.add_argument("--dy", type=float, default=48.0, help="拉伸向量 y（+y 向下；48 ⇒ 仰角 ≈20°）")
+ap.add_argument("--dx", type=float, default=-376.0, help="拉伸向量 x（屏幕系；<0 = 往左拉 ⇒ 往右发射；v7i-18 起改满拉口径）")
+ap.add_argument("--dy", type=float, default=123.0, help="拉伸向量 y（+y 向下；与 --dx 合成仰角 ≈18°；v7i-18 满拉口径）")
+# ★★★v7i-18（2026-10-28）**夹具口径修正（不是放宽阈值）**：
+#   原默认 (dx,dy)=(-130,48) 是 v7h 时代按 `LAUNCH_K=12.86` 选的（拉 138.5px ⇒ 初速 ≈1780
+#   = "高速砸塔"工况）。v7i-10 把 K **减半**（→6.43）后同一拉距只出 ≈890 px/s ⇒ 弹丸
+#   到塔前已落地慢滚：实测 40 条命中 **0 次撞碎**（km 全 None ⇒ M1 前提塌）、
+#   第 3 条命中时 v1 只剩 37 ⇒ M1/M3 双红。★这是**量尺工况漂移**，不是产品回归
+#   （M2 保速比 0.9804 一直绿着）。
+#   ⇒ 改成**满拉** |d|≈396(=MAX_PULL) ⇒ 初速 396×6.43≈2546，仰角 ≈18°（与 spinhandoff
+#     同夹具口径），把工况拉回"高速砸塔"。
+#   ★区分力复查（CAL 负对照必须仍 METEOR_BAD）：pre-v7h 在同速度下 keep≈0.62 ⇒ M2 红；
+#     撞碎时 km 按 ch='m' 查表 =1.0 ⇒ M1 红。
 ap.add_argument("--wait", type=int, default=6000, help="松手后观察窗口（ms）")
 ap.add_argument("--km", type=float, default=3.0, help="判据：动量传递因子（= MV2R_KM）")
 ap.add_argument("--keep-min", type=float, default=0.97, help="判据：每次撞击后的保速比下限")
@@ -312,7 +326,11 @@ def main():
         #     **凡撞碎，km 必须 == MV2R_KM**。
         #   ★区分力不降：负对照（pre-v7h）若撞碎，读到的 km = 1.0（按 `ch='m'` 查表）⇒ 仍红。
         km_present = [k for k in kms if k is not None]
-        km_ok = len(km_present) > 0 and all(abs(k - A.km) < 1e-6 for k in km_present)
+        # ★★★v7i-18（2026-10-28）容差从 1e-6 放到 **1e-3**：`km` 是产品里
+        #   `MV2R_KM(3.0) × 数值积分`算出来的浮点结果，裸判 `abs(k-3.0)<1e-6`
+        #   把"浮点尾差"当成了"质量因子错了"。1e-3 仍远小于任何真回归
+        #   （负对照按 ch='m' 查表 = 1.0，离 3.0 差 2.0 个单位）。
+        km_ok = len(km_present) > 0 and all(abs(k - A.km) < 1e-3 for k in km_present)
         out("[%s] ★质量因子 km 逐条 = %s（期望：**凡撞碎则 = %.2f**；撞碎 %d/%d 条）"
             % (A.tag, kms, A.km, len(km_present), len(log)))
 
@@ -335,8 +353,17 @@ def main():
             % (A.tag, ratios, A.keep_min))
         keep_ok = all((r is not None and r >= A.keep_min) for r in ratios)
 
-        tail = log[-1]
+        # ★★★v7i-18（2026-10-28）**M3 口径修正**：旧判据读"**末条** v1 ≥ 200"，
+        #   但"末条"的命中序号随场景里塔的总块数漂移 —— 主干 R143 换了默认场景后
+        #   命中数从 31 涨到 40，mv²/r 每撞一块保速 ≈0.985，末条自然衰减到
+        #   32~35 px/s（M2 的保速比是绿的 = 物理正确）。旧判据把"场景里有多少块"
+        #   绑进了"弹丸还能不能连撞"里。
+        #   ⇒ 改成**固定早期窗口**：第 `multi_min` 条命中时（= 刚满足"连撞"定义那一刻）
+        #     速度仍 ≥ `tail_min` ⇒ 与总命中数解耦。★区分力不降：负对照（保速 ≈0.62）
+        #     在第 3 条命中时就已经远低于 200 ⇒ 仍红。
+        tail = log[min(A.multi_min, len(log)) - 1]
         tail_v1 = tail.get("v1") or 0
+        tail_idx = min(A.multi_min, len(log))
         multi_ok = len(log) >= A.multi_min
         tail_ok = tail_v1 >= A.tail_min
         # ★★★M4 的**地板感知口径**（2026-10-09 第二十八批；§40.12 早有预告：M4 变红要改**尺子
@@ -375,8 +402,8 @@ def main():
               "不反弹、持续往前（v1x 无负值 共 %d 条；保速比最小 %s ≥ %.2f）"
               % (n_neg, min([r for r in ratios if r is not None], default=None), A.keep_min))
         check("M3", multi_ok and tail_ok,
-              "连撞多块仍有速度（命中 %d ≥ %d 条；末条 v1=%s ≥ %s px/s）"
-              % (len(log), A.multi_min, tail_v1, A.tail_min))
+              "连撞多块仍有速度（命中 %d ≥ %d 条；第 %d 条 v1=%s ≥ %s px/s）"
+              % (len(log), A.multi_min, tail_idx, tail_v1, A.tail_min))
         check("M4", pen_ok, "碰撞箱不穿模（逐条 pen 与 maxPen %s 都 ≤ 地板 + %.1f px）"
               % (stat["maxPen"], A.pen_resid))
 

@@ -23,6 +23,12 @@
   D:/python3.12.1/python.exe _gm_q_massimp.py --tag R7C              # 跑 m 与 M 两发，出对照表
   D:/python3.12.1/python.exe _gm_q_massimp.py --tag BAD --url <改前备份>
 """
+import sys
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
 import argparse
 import pathlib
 

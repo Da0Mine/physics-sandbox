@@ -28,6 +28,12 @@ P.gy=C.cy+ny*(rad+0.5);
 
 用法：D:/python3.12.1/python.exe _gm_q_jitter.py [--tag X] [--settle 2500] [--frames 150]
 """
+import sys
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
 import argparse
 import pathlib
 

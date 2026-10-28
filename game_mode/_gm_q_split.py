@@ -49,6 +49,12 @@
   D:/python3.12.1/python.exe _gm_q_split.py --tag NEG   --ch m
   D:/python3.12.1/python.exe _gm_q_split.py --tag CAL   --ch M --url <备份 file:// URI>
 """
+import sys
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
 import argparse
 import math
 import pathlib

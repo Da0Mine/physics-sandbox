@@ -11,6 +11,12 @@
   ③ 拖到屏幕 x = sl.x（= 探针当前用的世界坐标当屏幕用）时 loaded/pull。
 ②③ 的差就是"探针假绿"的幅度。
 """
+import sys
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
 import json
 from playwright.sync_api import sync_playwright
 

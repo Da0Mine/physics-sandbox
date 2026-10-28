@@ -51,6 +51,12 @@
 用法：
   D:/python3.12.1/python.exe _gm_q_shotpos.py --tag BASE --url <file:// URI>
 """
+import sys
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
 import argparse
 import pathlib
 
