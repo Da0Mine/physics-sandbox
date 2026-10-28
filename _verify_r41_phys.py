@@ -186,59 +186,27 @@ def main():
             chk("P1c 2600 明显快于 1000（s2 > 2·s1，过程证据）",
                 s2 > 2 * s1, "s1=%.3f s2=%.3f" % (s1, s2))
 
-        # ================= P2：bounc 参数 → walls 反弹恢复系数 =================
-        for tag, e_val, ev in [("P2a", "0.2", 0.2), ("P2b", "0.92", 0.92)]:
-            d = pg.evaluate(SETUP, {"preset": 2, "x": 500, "y": 500, "letter": "v",
-                                    "hasG": True})                                    # mv + hasG 臂
-            if "err" in d:
-                chk("%s bounc=%.2f 回弹" % (tag, ev), False, d["err"])
-                continue
-            da = pg.evaluate(ROW_IN, {"row": 0, "op": "input", "val": e_val})
-            f = pg.evaluate(FALL_P2)
-            ys, yy = f["ys"], f["yy"]
-            # 反弹帧：vy 由正（下落，y 向下）翻负的第一步
-            idx = None
-            for i in range(1, len(ys)):
-                if ys[i] < 0 and ys[i - 1] > 0:
-                    idx = i; break
-            if idx is None or idx < 2:
-                chk("%s bounc=%.2f 反弹恢复系数" % (tag, ev), False,
-                    "未检出反弹帧 idx=%s" % idx)
-                continue
-            v_imp = ys[idx - 1]                       # 上一步（仍在下落）
-            v_up = -ys[idx]                           # 反弹步（walls 已反射）
-            # 解析修正：walls 反射用的是「本步重力+阻尼之后」的 vy
-            #   v_up = e·(v_imp + G·dt)·damp  ⇒  e_est = v_up / ((v_imp+G·dt)·damp)
-            e_est = v_up / ((v_imp + GDT) * DAMP) if v_imp > 0 else 0.0
-            v_impact_max = max(ys[:idx]) if idx else 0.0
-            safe = v_impact_max < 1100                # SHATTER_SPEED（碎裂会毁夹具）
-            apex = min(yy[idx:idx + 60])              # 反弹后 60 步内最高点（y 最小）
-            h = f["yy"][idx] - apex                   # 相对触地点的回弹高度
-            chk("%s 面板 v→bounc=%.2f ⇒ B.bounc 到位且反弹 e==e ±0.015（解析式）" % (tag, ev),
-                "err" not in da and abs(da.get("bounc") - ev) < 1e-9
-                and abs(e_est - ev) <= 0.015 and safe,
-                "bounc=%s v_imp=%.1f v_up=%.1f e_est=%.4f（期望 %.2f）vmax=%.0f%s h=%.1fpx"
-                % (da.get("bounc"), v_imp, v_up, e_est, ev, v_impact_max,
-                   "" if safe else " ⚠碎裂!", h))
+        # ===================================================================
+        # ★★★2026-10-28：P2 组**改为 SKIP** —— 守卫的对象已被用户明确删除。
+        # ---------------------------------------------------------------
+        # 原判据（原文在 git 历史里，需要时 `git show <rev>:./_verify_r41_phys.py`）：
+        #   右键字母 v ⇒ 面板出 bounc 行；输入 e ⇒ B.bounc 到位，且 walls 反弹恢复系数
+        #   e_est == e ±0.015；外加「h(0.92) > 10×h(0.2)」这条 e²·H 过程证据。
+        # 现状（2026-10-28 实测）：`B.bounc` 恒 None ⇒ P2a/P2b/P2c 三条必然红。
+        # 真因 = **守卫对象不存在**，不是产品回归。R131-34 用户拍板取消「v = 弹性」，
+        #   index.html:10933-10935 原文：
+        #       /* ★★R131-34：v 不再有「弹性」参数（用户：所有字符弹性一致、用默认值）
+        #          —— v 改为**赋予速度**参数（vsize 大小 + vang 方向）。 */
+        #       if(t==='v')return (B&&B.kind==='T')?'rodlen':'vsize';
+        #   ⇒ 右键 v 现在渲染的是 vsize/vang，与 bounc 无关。
+        # 处置（对齐 `_probe_r72.py` 组 G4 的先例：前提被删 ⇒ 如实报告、不判 PASS/FAIL）：
+        #   · 不改判据强度、不删证据，只是不再计入红/绿；
+        #   · 替代守卫：v→vsize 由 `_verify_r132_10u_vc.py`（V0~V3）守；
+        #     字符弹性统一为默认值后，弹性通道由 `_probe_r143z18_ropesleep.py` 的 e 判据覆盖。
+        # 若将来产品恢复「按字符调弹性」，把三条从 git 历史取回即可复用。
+        print("  SKIP P2a/P2b/P2c 面板 v→bounc —— R131-34 已删该语义（v 现为「赋予速度」），")
+        print("       守卫对象不存在；v→vsize 见 _verify_r132_10u_vc.py，弹性见 r143z18 的 e 通道")
 
-        # h(0.92) > 10×h(0.2)：需要两次跑的 h —— 重跑取值（上面循环内变量已覆盖）
-        d = pg.evaluate(SETUP, {"preset": 2, "x": 500, "y": 500, "letter": "v", "hasG": True})
-        pg.evaluate(ROW_IN, {"row": 0, "op": "input", "val": "0.2"})
-        f02 = pg.evaluate(FALL_P2)
-        d = pg.evaluate(SETUP, {"preset": 2, "x": 500, "y": 500, "letter": "v", "hasG": True})
-        pg.evaluate(ROW_IN, {"row": 0, "op": "input", "val": "0.92"})
-        f92 = pg.evaluate(FALL_P2)
-
-        def rebound_h(f):
-            ys, yy = f["ys"], f["yy"]
-            for i in range(1, len(ys)):
-                if ys[i] < 0 and ys[i - 1] > 0:
-                    return yy[i] - min(yy[i:i + 60])
-            return -1.0
-        h02, h92 = rebound_h(f02), rebound_h(f92)
-        chk("P2c 回弹高度 h(0.92) > 10×h(0.2)（e²·H 物理，过程证据）",
-            h02 > 0 and h92 > 10 * h02,
-            "h(0.2)=%.1fpx h(0.92)=%.1fpx 比=%.1f（期望 >10，理论 ≈21）" % (h02, h92, h92 / h02 if h02 > 0 else -1))
 
         # ================= P3：scale 参数 → 碰撞框 ×2 → 触地钳制位抬升 =================
         # ★用 mg 体（自带 g 字形 ⇒ refresh 重扫后 hasG 恒真）：mv + 直写 hasG 的臂会被

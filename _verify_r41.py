@@ -100,8 +100,18 @@ OPEN_P = r"""(arg)=>{
   }
   if(arg.viaMenu){openMenu(B,arg.x,arg.y,d);}    // 走菜单显隐路径（M13）
   else{openParams(B,d);}
-  var rows=document.querySelectorAll('#prows > .prow');
-  var out={ok:true,nb:bodies.length,nrows:rows.length,
+  /* ★★★2026-10-28：**只数参数行**。R133（2026-10-06，用户要求「新增物体运动轨迹显示」）
+     在参数面板末尾追加了一块非参数区块（.plab=「运动轨迹」、无 .pown 归属），
+     本探针 2026-09-24 定型时还没有它 ⇒ M2/M3/M8/M9 因"多一行"假红。
+     判据语义不变（仍是"右键哪个字母只调那个字母"），只把非参数行排除在计数外。
+     ⚠ 不能按 .pown 为空来筛：PARAM_OWNER 缺映射时**真参数行**也会是空串。 */
+  var rows=(function(){var all=document.querySelectorAll('#prows > .prow'),o=[];
+    for(var i=0;i<all.length;i++){
+      var lb=(all[i].querySelector('.plab')||{}).textContent||'';
+      if(lb.indexOf('运动轨迹')>=0)continue;
+      o.push(all[i]);
+    }
+    return o;})();  var out={ok:true,nb:bodies.length,nrows:rows.length,
            owns:[],labels:[],hw:B.hw,           // hw 供 M14 判 scale（B 无法跨 evaluate 序列化）
            on:document.getElementById('pbox').classList.contains('on')};
   for(var j=0;j<rows.length;j++){
@@ -116,7 +126,7 @@ OPEN_P = r"""(arg)=>{
 
 # 面板行操作：滑条/输入框/默认按钮（evaluate 内 set + dispatch）
 ROW_OP = r"""(arg)=>{
-  var rows=document.querySelectorAll('#prows > .prow');
+  var rows=(function(){var all=document.querySelectorAll('#prows > .prow'),o=[];for(var i=0;i<all.length;i++){var lb=(all[i].querySelector('.plab')||{}).textContent||'';if(lb.indexOf('运动轨迹')>=0)continue;o.push(all[i]);}return o;})();  /* R133 运动轨迹块不算参数行 */
   var row=rows[arg.row];
   if(!row)return {err:'no-row'};
   if(arg.op==='slider'){
@@ -262,7 +272,7 @@ def main():
           var B=spawnField('B',arg.x,arg.y,0,0);
           if(!B)return {err:'no-B'};
           openParams(B,null);
-          var rows=document.querySelectorAll('#prows > .prow');
+          var rows=(function(){var all=document.querySelectorAll('#prows > .prow'),o=[];for(var i=0;i<all.length;i++){var lb=(all[i].querySelector('.plab')||{}).textContent||'';if(lb.indexOf('运动轨迹')>=0)continue;o.push(all[i]);}return o;})();  /* R133 运动轨迹块不算参数行 */
           window.__B=B;
           return {ok:true,nrows:rows.length,owns:[(rows[0].querySelector('.pown')||{}).textContent]};
         }""", {"x": 500, "y": 300})

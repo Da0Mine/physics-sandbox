@@ -268,7 +268,7 @@ CORE="_verify_r130_rec.py _verify_r129.py _verify_r128_tub.py _verify_r50_blocks
       _verify_r138_e3.py _verify_r138_e2.py _verify_r139_e1.py \
       _verify_r142_pmdrag.py _verify_r143_scenes.py _verify_r143e_sizeedit.py _verify_r143g_rot90.py _verify_r143h.py _verify_r143h2.py _verify_r143i.py _verify_r143k_ideal.py _verify_r143k_envrest.py _verify_r143l_hit.py _verify_r143l_brushrot.py \
       _verify_r143m_iu.py _verify_r143m_trisnap.py _verify_r143m_ui.py _verify_r143m_physdd.py _verify_r143m_manual.py \
-      _verify_r143n_ui.py _verify_r143n_rope.py _verify_r143o_arc.py _verify_r143o_ui.py _verify_r143p_ui.py _verify_r143q_anchor.py _verify_r143q_tray.py _verify_r143r_rectcorner.py _probe_r143u_springload.py _probe_r143u_chain123.py _probe_r143v_delasm.py _probe_r143w_loadlimit.py _probe_r143y_copyparams.py _probe_r143y_hingefix.py _probe_r143z_weld.py _probe_r143z6_egate.py _probe_r143z8_carry.py _probe_r143z9_still.py _probe_r143z11_scnbox.py _probe_r143z18_ropesleep.py"
+      _verify_r143n_ui.py _verify_r143n_rope.py _verify_r143o_arc.py _verify_r143o_ui.py _verify_r143p_ui.py _verify_r143q_anchor.py _verify_r143q_tray.py _verify_r143r_rectcorner.py _probe_r143u_springload.py _probe_r143u_chain123.py _probe_r143v_delasm.py _probe_r143w_loadlimit.py _probe_r143y_copyparams.py _probe_r143y_hingefix.py _probe_r143z_weld.py _probe_r143z6_egate.py _probe_r143z8_carry.py _probe_r143z9_still.py _probe_r143z11_scnbox.py _probe_r143z18_ropesleep.py _verify_r41.py _verify_r41_phys.py"
 # ★★2026-10-08 **R138 入册** —— 用户同一条消息里的三件事（E②/E③/E④），另加一条只登记待查（E①）：
 #   · **E②** `1791275665251`「禁止弹簧连接到轻绳 / 杆 / 光滑铰链 / 传送带 / 弹簧本身」
 #     ⇒ 守卫 `_verify_r138_e2.py`（**16 条**，实跑 ≈25s，输出 `R138E2_ALL_OK`）＋牙 `_mut_r138_e2.py`（4 条）。
@@ -2131,6 +2131,25 @@ CORE="_verify_r130_rec.py _verify_r129.py _verify_r128_tub.py _verify_r50_blocks
 #       MISC       9      0     9
 #       并集     100     51    49   ⇒ 49 套不在磁盘上（R120 记的是 50）
 #   `legacy` / `all` 模式会把这 38 套一起大声报出来，`core` 模式看不到。
+#
+# ★★★2026-10-28 盘点（上表的数字是 R123 时点，保留原样作历史；现状见下）：
+#   · LEGACY 30 → **2**：27 条文件已永久丢失（R17~R45 全代 + round20~26 + grav_e2e +
+#     r41 的 fields/fixes/resize/superpos），且 `_verify_r41.py` 在名单里**重复了两次**。
+#     丢失的 23 条已并入 MISSING_HISTORICAL（11 → 34）统一记账，本档只留盘上真有的 2 支。
+#     ⇒ `legacy` 从此跑出**真结果**（2026-10-28 实测 pass=2 fail=0），不再是 27 行 MISSING 噪声。
+#   · 那 2 支已**并入 CORE**（参数面板是用户天天点的面，却只在没人跑的 legacy 档里）：
+#     `_verify_r41.py` 15 条（字母→spec 映射/applyParam/默认值/per-body 隔离/复制继承）+
+#     `_verify_r41_phys.py` 7 条（g→GRAV 解析链、scale→碰撞框）。
+#   · ★`_verify_r41.py` 修了 4 条**假红**：R133（2026-10-06）在参数面板末尾追加了「运动轨迹」
+#     非参数区块，探针 2026-09-24 定型时还没有 ⇒ 按「多一行」误判。改为只数参数行（按标签排除），
+#     判据语义与强度一字未动；牙谱四具复跑仍全中（MC⇒M2/M7、MB⇒M10、MD⇒M8）。
+#   · ★`_verify_r41_phys.py` 的 P2 三组改 **SKIP**：守的是 R131-34 用户**明确删除**的
+#     「v=弹性」语义（index.html:10933 原文在案）⇒ 守卫对象不存在；v→vsize 已由
+#     `_verify_r132_10u_vc.py` 守。
+#   · 另移除 2 条**从未存在过**的条目：`_verify_r65.py` / `_probe_r73.py`（git 历史、备份目录、
+#     全盘皆无同名，也不在 MISSING_HISTORICAL）。QUICK 100→98。
+#   · 新增 `KNOWNLOST` 输出：MISSING_HISTORICAL 在案的单列一行，MISSING 只留意外的
+#     （混着喊会让真缺失被噪声淹没）。
 #   ⇒ 「core 全绿 ≠ 项目全绿」现在是**量化**的：core 全绿 = 50/100 绿。
 #   ⚠ 不许拿「LEGACY 是 R17~R45 老时代、没人动过」当免罪符：R85-C/D + R88 把**真弧渲染**
 #     重做过（R68 死代码就在这条通道上）、R69 又加了正圆/SI/q·I ⇒ 老时代的**弧/圆/公式**
@@ -2562,21 +2581,23 @@ CORE="_verify_r130_rec.py _verify_r129.py _verify_r128_tub.py _verify_r50_blocks
 #   · 终态：产品 10/10 绿（P1×3+P2×3+P3×3+Z9）；在册 LEGACY；MISSING_HISTORICAL 14→**13** 套。
 #   · ★收尾：用户拍板「选择B」——本套为台账重建最后一套，其余 13 套冻结等未来大改再说。
 #
-MISSING_HISTORICAL="_verify_r56.py _smoke_r57.py \
-      _probe_r57_tooltap.py _probe_r57_jitter.py _verify_r59.py \
-      _verify_r60c.py \
-      _verify_r68_sym.py \
-      _verify_r41_fields.py _verify_r41_resize.py \
-      _verify_r41_superpos.py _verify_r41_fixes.py"
+MISSING_HISTORICAL="_probe_r57_jitter.py _probe_r57_tooltap.py _smoke_r57.py _verify_grav_e2e.py \
+_verify_r17.py _verify_r28.py _verify_r29.py _verify_r30.py \
+_verify_r31.py _verify_r32.py _verify_r35.py _verify_r36.py \
+_verify_r37.py _verify_r39.py _verify_r40.py _verify_r41_fields.py \
+_verify_r41_fixes.py _verify_r41_resize.py _verify_r41_superpos.py _verify_r42.py \
+_verify_r43.py _verify_r44.py _verify_r45.py _verify_r56.py \
+_verify_r59.py _verify_r60c.py _verify_r68_sym.py _verify_round20.py \
+_verify_round21b.py _verify_round22.py _verify_round23.py _verify_round24.py \
+_verify_round25.py _verify_round26.py"
 # R17..R45 era: typography / formulas / fields / arcs / gravity. Untouched by recent
 # W-body+spring work -- run them every few rounds, not on every single iteration.
-LEGACY="_verify_r41.py _verify_r17.py _verify_r28.py _verify_r29.py _verify_r30.py _verify_r31.py \
-        _verify_r32.py _verify_r35.py _verify_r36.py _verify_r37.py _verify_r39.py \
-        _verify_r40.py _verify_r41.py _verify_r41_fields.py _verify_r41_fixes.py \
-        _verify_r41_phys.py _verify_r41_resize.py _verify_r41_superpos.py _verify_r42.py \
-        _verify_r43.py _verify_r44.py _verify_r45.py _verify_round20.py _verify_round21b.py \
-        _verify_round22.py _verify_round23.py _verify_round24.py _verify_round25.py \
-        _verify_round26.py _verify_grav_e2e.py"
+LEGACY="_verify_r41.py _verify_r41_phys.py"
+# ★★★2026-10-28 瘦身：原来 30 条里 **27 条文件已永久丢失**（R17~R45 全代 + round20~26 +
+#   grav_e2e + r41 的 fields/fixes/resize/superpos），且 `_verify_r41.py` 还被**重复列了两次**。
+#   丢失的 23 条（不在 MISSING_HISTORICAL 里的那批）已**移入 MISSING_HISTORICAL** 统一记账，
+#   本档只留真正在盘上的 2 支。这样 `legacy` 跑出来是**真结果**，而不是 27 行 MISSING 噪声。
+#   ⚠ 台账④「r41 弧族是接力面最窄的老通道」的结论不变 —— 弧/圆/公式仍由 R82/R83/R88-H + r69 守着。
 MISC="_verify_r47.py _verify_r48.py _verify_r49_well.py _verify_r52.py \
       _smoke_r53.py _smoke_r54.py _probe_r54.py _check_r55.py _sweep_gap.py"
 

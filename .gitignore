@@ -66,3 +66,7 @@ _diag_r10*.json
 _diag_r11*.json
 _shot_*.raw
 _*.raw
+
+# 探针临时变异体（_mk_mut_*.py 每次生成，不是源码）
+_mut_r4*.html
+_mut_r1*.html
