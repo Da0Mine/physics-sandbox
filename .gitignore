@@ -39,6 +39,8 @@ _an_bugs*.log
 # ==== 临时构建 / 变异体 / 扫描页 / 调试页：不是源码，不进 git（2026-10-22）====
 _tmp_*/
 _tmp_*.html
+# _tmp_*.py 故意**不**忽略：其中 102 支被 OPS/INVARIANTS 当取证脚本引用（删了断链）
+# 新建的临时脚本请用 _tmp_ 前缀且不入库（git add 时手动排除）
 _dbg_*/
 _dbg_*
 _mut_*/
@@ -53,3 +55,14 @@ _m_*/
 boss_tune.html
 _share/index.html
 _par_out
+
+# 回归自己写的耗时表（每次跑都变，属运行产物）
+_reg_times.tsv
+_reg_*.log
+_o_*.txt
+
+# 探针自己写的采样 JSON / 截图原始数据（每跑一次就变）
+_diag_r10*.json
+_diag_r11*.json
+_shot_*.raw
+_*.raw

@@ -61,6 +61,12 @@
 #        ⇒ 通则：**凡是靠「时间平均」得到的量（平衡位置/稳态值），窗口必须按被测系统自己的时间取，
 #          且 ≥ 相关最慢模态的 1 个周期。**
 cd "$(dirname "$0")"
+# ★★★2026-10-28：**编码兜底**。探针里大量用 ⇒/→/中文到 stdout，而 Git-bash 默认 locale 是 GBK
+#   ⇒ print() 抛 UnicodeEncodeError，**套件挂在第一支就在那儿不动**（实测：不设这个变量时
+#   quick 回归零输出挂死；设了立刻正常）。pwsh/Direct 跑没事是因为继承了 UTF-8。
+#   两行都留着：PYTHONIOENCODING 管 Python 的 stdio，PYTHONUTF8 管文件 IO 的默认编码。
+export PYTHONIOENCODING=utf-8
+export PYTHONUTF8=1
 MODE="${1:-all}"
 PASS=0; FAIL=0; FLAKY=0; STALE=0; FAILED=""; FLAKYLIST=""; STALELIST=""
 # ★★2026-09-21 / R107 新增的第四种结果：**KNOWN_STALE**。
