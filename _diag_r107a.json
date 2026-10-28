@@ -8,7 +8,7 @@
    "lenTailRange": 0,
    "maxD": 0,
    "tailMaxD": 0,
-   "n": 304,
+   "n": 299,
    "ancEnd": [
     true,
     true
@@ -27,7 +27,7 @@
    "lenTailRange": 0,
    "maxD": 0,
    "tailMaxD": 0,
-   "n": 759,
+   "n": 709,
    "ancEnd": [
     true,
     true
@@ -44,14 +44,14 @@
    "lenTailRange": 0,
    "maxD": 0.02,
    "tailMaxD": 0.02,
-   "n": 316,
+   "n": 312,
    "ancEnd": [
     true,
     true
    ],
    "ancLost": 0,
-   "By": 217.8,
-   "Ay": 227.7
+   "By": 159.9,
+   "Ay": 223
   }
  },
  "P3": {
@@ -63,7 +63,7 @@
    "lenTailRange": 0,
    "maxD": 0,
    "tailMaxD": 0,
-   "n": 244,
+   "n": 248,
    "ancEnd": [
     true,
     true
@@ -82,7 +82,7 @@
    "lenTailRange": 0,
    "maxD": 0,
    "tailMaxD": 0,
-   "n": 400,
+   "n": 392,
    "ancEnd": [
     true,
     true
@@ -118,7 +118,7 @@
    "lenTailRange": 0,
    "maxD": 0,
    "tailMaxD": 0,
-   "n": 549,
+   "n": 494,
    "ancEnd": [
     true,
     true
@@ -133,15 +133,15 @@
    "rw": 0,
    "maxLen": 0,
    "lenTailRange": 0,
-   "maxD": 0,
-   "tailMaxD": 0,
-   "n": 312,
+   "maxD": 0.01,
+   "tailMaxD": 0.01,
+   "n": 316,
    "ancEnd": [
     true,
     true
    ],
    "ancLost": 0,
-   "By": 283.8,
+   "By": 287.5,
    "Ay": 400
   }
  }
