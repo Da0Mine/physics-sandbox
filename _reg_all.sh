@@ -205,7 +205,7 @@ KNOWN_STALE=""   # ★★2026-10-07 **清空**：唯一的成员 `_probe_r105.py
 #      A5 排除负载假说 / Z9），7/7 绿；留一条**报告**矩阵（旧口径在 r×窗偏移 全枚举下的取值
 #      范围 0.97~1.03）—— 明确写成报告而不是断言，因为单条 trace 上瞬态幅度本身会变。
 # ---------------------------------------------------------------------------------------
-QUICK="_verify_r130_rec.py _verify_r129.py _verify_r128_tub.py _verify_r69.py _verify_r51_matter.py _verify_r57.py _verify_r58.py _verify_r61.py _verify_r62.py _verify_r63.py _verify_r64.py _verify_r65.py _verify_r66.py _probe_r72.py _probe_r73.py _probe_r74.py _probe_r75.py _probe_r76.py _probe_r77.py _probe_r78.py _probe_r79.py _probe_r80.py _probe_r82.py _probe_r83.py _probe_r84.py _probe_r88.py _probe_r89.py _probe_r91.py _probe_r92.py _probe_r93.py _probe_r94.py _probe_r96.py _probe_r97.py _probe_r98.py _probe_r99.py _probe_r100.py _probe_r101.py _probe_r102.py _probe_r103.py _probe_r104.py _probe_r105.py _diag_r106c.py _diag_r106e.py _diag_r106f.py _diag_r106g.py _diag_r106h.py _diag_r107a.py _diag_r107b.py _diag_r107c.py _diag_r108.py _diag_r109.py _diag_r110.py _diag_r114c_ramp.py _diag_r119.py _diag_r119d.py _diag_r119h.py _verify_r60b.py _diag_r120a.py _diag_r121a.py _diag_r122c.py _diag_r122b.py _verify_r138_e3.py _verify_r138_e2.py _verify_r139_e1.py _verify_r142_pmdrag.py _verify_r143_scenes.py _verify_r143e_sizeedit.py _verify_r143g_rot90.py _verify_r143h.py _verify_r143h2.py _verify_r143i.py _verify_r143k_ideal.py _verify_r143k_envrest.py _verify_r143l_hit.py _verify_r143l_brushrot.py _verify_r143m_iu.py _verify_r143m_trisnap.py _verify_r143m_ui.py _verify_r143m_physdd.py _verify_r143m_manual.py _verify_r143n_ui.py _verify_r143n_rope.py _verify_r143o_arc.py _verify_r143o_ui.py _verify_r143p_ui.py _verify_r143q_anchor.py _verify_r143q_tray.py _verify_r143r_rectcorner.py _probe_r143u_springload.py _probe_r143u_chain123.py _probe_r143v_delasm.py _probe_r143w_loadlimit.py _probe_r143y_copyparams.py _probe_r143y_hingefix.py _probe_r143z_weld.py _probe_r143z6_egate.py _probe_r143z8_carry.py _probe_r143z9_still.py _probe_r143z11_scnbox.py _probe_r143z18_ropesleep.py"
+QUICK="_verify_r130_rec.py _verify_r129.py _verify_r128_tub.py _verify_r69.py _verify_r51_matter.py _verify_r57.py _verify_r58.py _verify_r61.py _verify_r62.py _verify_r63.py _verify_r64.py _verify_r66.py _probe_r72.py _probe_r74.py _probe_r75.py _probe_r76.py _probe_r77.py _probe_r78.py _probe_r79.py _probe_r80.py _probe_r82.py _probe_r83.py _probe_r84.py _probe_r88.py _probe_r89.py _probe_r91.py _probe_r92.py _probe_r93.py _probe_r94.py _probe_r96.py _probe_r97.py _probe_r98.py _probe_r99.py _probe_r100.py _probe_r101.py _probe_r102.py _probe_r103.py _probe_r104.py _probe_r105.py _diag_r106c.py _diag_r106e.py _diag_r106f.py _diag_r106g.py _diag_r106h.py _diag_r107a.py _diag_r107b.py _diag_r107c.py _diag_r108.py _diag_r109.py _diag_r110.py _diag_r114c_ramp.py _diag_r119.py _diag_r119d.py _diag_r119h.py _verify_r60b.py _diag_r120a.py _diag_r121a.py _diag_r122c.py _diag_r122b.py _verify_r138_e3.py _verify_r138_e2.py _verify_r139_e1.py _verify_r142_pmdrag.py _verify_r143_scenes.py _verify_r143e_sizeedit.py _verify_r143g_rot90.py _verify_r143h.py _verify_r143h2.py _verify_r143i.py _verify_r143k_ideal.py _verify_r143k_envrest.py _verify_r143l_hit.py _verify_r143l_brushrot.py _verify_r143m_iu.py _verify_r143m_trisnap.py _verify_r143m_ui.py _verify_r143m_physdd.py _verify_r143m_manual.py _verify_r143n_ui.py _verify_r143n_rope.py _verify_r143o_arc.py _verify_r143o_ui.py _verify_r143p_ui.py _verify_r143q_anchor.py _verify_r143q_tray.py _verify_r143r_rectcorner.py _probe_r143u_springload.py _probe_r143u_chain123.py _probe_r143v_delasm.py _probe_r143w_loadlimit.py _probe_r143y_copyparams.py _probe_r143y_hingefix.py _probe_r143z_weld.py _probe_r143z6_egate.py _probe_r143z8_carry.py _probe_r143z9_still.py _probe_r143z11_scnbox.py _probe_r143z18_ropesleep.py"
 # ★2026-09-22 R114：`_diag_r113_life.py` 已**移出名单** —— 它守的是 R113 的杆真约束
 #   （`rodConstraintSync/_rcon`），而用户 12:20 决定**保持回退后的状态**（基线里没有这些符号）
 #   ⇒ 守卫对象不存在，「还红的尺子不许留在套件里」。文件保留备查（R113 实现存
@@ -245,8 +245,8 @@ QUICK="_verify_r130_rec.py _verify_r129.py _verify_r128_tub.py _verify_r69.py _v
 CORE="_verify_r130_rec.py _verify_r129.py _verify_r128_tub.py _verify_r50_blocks.py _verify_r51_matter.py _verify_r56.py _smoke_r57.py \
       _probe_r57_tooltap.py _probe_r57_jitter.py _verify_r57.py _verify_r58.py \
       _verify_r59.py _verify_r60b.py _verify_r60c.py _verify_r61.py _verify_r62.py \
-      _verify_r63.py _verify_r64.py _verify_r65.py _verify_r66.py _verify_r68_sym.py \
-      _verify_r69.py _probe_r72.py _probe_r73.py _probe_r74.py _probe_r75.py _probe_r76.py \
+      _verify_r63.py _verify_r64.py _verify_r66.py _verify_r68_sym.py \
+      _verify_r69.py _probe_r72.py _probe_r74.py _probe_r75.py _probe_r76.py \
       _probe_r77.py _probe_r78.py _probe_r79.py _probe_r80.py _probe_r82.py _probe_r83.py \
       _probe_r84.py _probe_r88.py _probe_r89.py _probe_r91.py _probe_r92.py _probe_r93.py \
       _probe_r94.py _probe_r96.py _probe_r97.py _probe_r98.py _probe_r99.py _probe_r100.py _probe_r101.py \
@@ -2564,8 +2564,8 @@ CORE="_verify_r130_rec.py _verify_r129.py _verify_r128_tub.py _verify_r50_blocks
 #
 MISSING_HISTORICAL="_verify_r56.py _smoke_r57.py \
       _probe_r57_tooltap.py _probe_r57_jitter.py _verify_r59.py \
-      _verify_r60c.py _verify_r65.py \
-      _verify_r68_sym.py _probe_r73.py \
+      _verify_r60c.py \
+      _verify_r68_sym.py \
       _verify_r41_fields.py _verify_r41_resize.py \
       _verify_r41_superpos.py _verify_r41_fixes.py"
 # R17..R45 era: typography / formulas / fields / arcs / gravity. Untouched by recent
@@ -2661,8 +2661,19 @@ echo "== mode: $MODE =="
 #   先把「谁在盘上」钉死，否则 xargs 会把不存在的文件也派下去（白起一堆空进程）。
 MISSING=""
 LIST_OK=""
+# ★★★2026-10-28：把「已知永久丢失」与「意外缺失」分开报。
+#   为什么分开：MISSING_HISTORICAL 里那批（R41/R56/R57/R59/r60c/r68）早就不在盘上、契约已另建，
+#   若每轮都混进 MISSING 一起喊 ⇒ **真正的意外缺失被噪声淹没**（game_mode 那边就这么漏了 19 轮沉默红）。
+#   已知的单独列 KNOWN-LOST，MISSING 只留意外的。
+MISSING=""
+KNOWNLOST=""
 for f in $LIST; do
-  [ -f "$f" ] || { MISSING="$MISSING $f"; echo "MISS  $f  (not on disk -- NOT covered by this run)"; continue; }
+  if [ ! -f "$f" ]; then
+    case " $MISSING_HISTORICAL " in
+      *" $f "*) KNOWNLOST="$KNOWNLOST $f"; continue ;;
+    esac
+    MISSING="$MISSING $f"; echo "MISS  $f  (not on disk -- NOT covered by this run)"; continue
+  fi
   LIST_OK="$LIST_OK $f"
 done
 
@@ -2724,6 +2735,9 @@ echo "mode=$MODE  TOTAL pass=$PASS flaky=$FLAKY fail=$FAIL stale=$STALE"
 [ -n "$FLAKYLIST" ] && echo "FLAKY (fix these):$FLAKYLIST"
 [ -n "$FAILED" ] && echo "FAILED:$FAILED"
 # ⚠ 关键：把「绿的范围」讲清楚。缺失套件不参与统计，所以 pass 数**不是**全覆盖的证据。
+if [ -n "$KNOWNLOST" ]; then
+echo "ℹ KNOWN-LOST (MISSING_HISTORICAL 在案、文件已永久丢失；不计入统计、不算回归失败):$KNOWNLOST"
+fi
 if [ -n "$MISSING" ]; then
   echo "⚠ MISSING (not run, NOT covered):$MISSING"
   echo "⚠ 上面的 pass 数**不含**这些套件 —— 全绿只证明「在跑的这些都绿」，"
