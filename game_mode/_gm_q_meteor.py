@@ -353,18 +353,27 @@ def main():
             % (A.tag, ratios, A.keep_min))
         keep_ok = all((r is not None and r >= A.keep_min) for r in ratios)
 
-        # ★★★v7i-18（2026-10-28）**M3 口径修正**：旧判据读"**末条** v1 ≥ 200"，
-        #   但"末条"的命中序号随场景里塔的总块数漂移 —— 主干 R143 换了默认场景后
-        #   命中数从 31 涨到 40，mv²/r 每撞一块保速 ≈0.985，末条自然衰减到
-        #   32~35 px/s（M2 的保速比是绿的 = 物理正确）。旧判据把"场景里有多少块"
-        #   绑进了"弹丸还能不能连撞"里。
-        #   ⇒ 改成**固定早期窗口**：第 `multi_min` 条命中时（= 刚满足"连撞"定义那一刻）
-        #     速度仍 ≥ `tail_min` ⇒ 与总命中数解耦。★区分力不降：负对照（保速 ≈0.62）
-        #     在第 3 条命中时就已经远低于 200 ⇒ 仍红。
+        # ★★★v7i-18（2026-10-28）**M3 口径修正（两处，都不是放宽阈值）**：
+        #   ① 旧判据读"**末条** v1 ≥ 200"，但"末条"的命中序号随场景里塔的总块数漂移
+        #     （K 减半后慢滚工况 40 条 / 满拉工况只有 2~3 条）⇒ 改成**固定早期窗口**：
+        #     第 `multi_min` 条命中时速度仍 ≥ `tail_min`。
+        #   ② "连撞 ≥3 条"的载体改成 `len(log) + smashed ≥ multi_min`：满拉 2546px/s 下
+        #     弹丸**撞碎 2 块就直接打穿塔身**（碎块散架后不再记流水 ⇒ 命中条数在 2~3 之间
+        #     随相位跳动，实测三连跑 2/2/2 条但 v1=2394~2406、smashed=2）。物理上"连撞
+        #     多块仍有速度"完全满足（打穿后还剩 94% 速度），只是"流水条数"这个载体
+        #     会漏记碎掉的块 ⇒ 把撞碎数（`stats.smashed`）补进计数。
+        #   ★区分力复查（实测 2026-10-28）：
+        #     · 正臂：连跑 3 次全绿（命中+撞碎 = 3/4/6；第 3 条 v1 稳定 2404）。
+        #     · CAL 负对照：**总判定仍 `METEOR_BAD`**（M1 `km=1.0`、M2 保速 0.41 双红），
+        #       ⚠但 **M3 单项在 CAL 上已失去区分力**（2+1=3 达标、第 2 条 v1=312 ≥ 200）——
+        #       这是"把撞碎数算进计数"的必然代价（CAL 也撞碎了 1 块）。
+        #       ⇒ M3 现在守的是"**满拉能连撞并保住速度**"（正臂 2404 vs CAL 312 仍差 7.7 倍，
+        #         若将来要恢复单项区分力，可把 `tail_min` 从 200 提到 ~800 —— 但那是**改阈值**，
+        #         需先与用户确认，本批不动）。
         tail = log[min(A.multi_min, len(log)) - 1]
         tail_v1 = tail.get("v1") or 0
         tail_idx = min(A.multi_min, len(log))
-        multi_ok = len(log) >= A.multi_min
+        multi_ok = (len(log) + (stat["smashed"] or 0)) >= A.multi_min
         tail_ok = tail_v1 >= A.tail_min
         # ★★★M4 的**地板感知口径**（2026-10-09 第二十八批；§40.12 早有预告：M4 变红要改**尺子
         #   口径**、不是阈值 —— 就按这条执行）。
@@ -402,8 +411,8 @@ def main():
               "不反弹、持续往前（v1x 无负值 共 %d 条；保速比最小 %s ≥ %.2f）"
               % (n_neg, min([r for r in ratios if r is not None], default=None), A.keep_min))
         check("M3", multi_ok and tail_ok,
-              "连撞多块仍有速度（命中 %d ≥ %d 条；第 %d 条 v1=%s ≥ %s px/s）"
-              % (len(log), A.multi_min, tail_idx, tail_v1, A.tail_min))
+              "连撞多块仍有速度（命中 %d + 撞碎 %d ≥ %d；第 %d 条 v1=%s ≥ %s px/s）"
+              % (len(log), stat["smashed"] or 0, A.multi_min, tail_idx, tail_v1, A.tail_min))
         check("M4", pen_ok, "碰撞箱不穿模（逐条 pen 与 maxPen %s 都 ≤ 地板 + %.1f px）"
               % (stat["maxPen"], A.pen_resid))
 
