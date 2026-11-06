@@ -247,3 +247,68 @@
 2026-09-29 00:21	1.05MB	index_2026-09-29_R131-34_post.html
 2026-09-29 00:33	1.05MB	index_2026-09-29_R131-34b_post.html
 2026-09-29 07:15	1.05MB	index_2026-09-29_R131-35_post.html
+
+===== 2026-11-06 10:00 定时清理（主干 backups，保护校准臂）=====
+规则：文件名或 md5 前缀被任一 *.md/*.py/*.sh 引用 = 受保护，不删。
+受保护 132 个 / 待删 60 个。
+
+2026-10-06	2.23MB	bug_repro_2026-10-06_pre-10q.html
+2026-10-06	2.27MB	bug_repro_20261006_post-pend6554.html
+2026-10-06	2.27MB	bug_repro_20261006_pre-pend6554.html
+2026-09-29	1.06MB	index_2026-09-29_R131-36_post.html
+2026-09-29	1.06MB	index_2026-09-29_R131-38_post.html
+2026-09-29	1.06MB	index_2026-09-29_R131-39_post.html
+2026-09-29	1.07MB	index_2026-09-29_R131-39b_post.html
+2026-09-29	1.07MB	index_2026-09-29_R131-42_post.html
+2026-09-29	1.07MB	index_2026-09-29_R131-43_post.html
+2026-09-29	1.08MB	index_2026-09-29_R131-44_post.html
+2026-09-29	1.08MB	index_2026-09-29_R131-45_post.html
+2026-09-29	1.08MB	index_2026-09-29_R131-46_post.html
+2026-09-29	1.08MB	index_2026-09-29_R131-48_post.html
+2026-09-29	1.08MB	index_2026-09-29_R131-49_post.html
+2026-09-29	1.09MB	index_2026-09-29_R131-51_post.html
+2026-09-29	1.09MB	index_2026-09-30_R131-51b_post.html
+2026-09-29	1.09MB	index_2026-09-30_R131-52_post.html
+2026-09-29	1.09MB	index_2026-09-30_R131-53_post.html
+2026-09-29	1.09MB	index_2026-09-30_R131-53b_post.html
+2026-09-29	1.10MB	index_2026-09-30_R131-54_post.html
+2026-09-29	1.09MB	index_2026-09-30_R131-55_post.html
+2026-09-29	1.10MB	index_2026-09-30_R131-55b_post.html
+2026-09-29	1.10MB	index_2026-09-30_R131-57_post.html
+2026-09-29	1.11MB	index_2026-09-30_R131-59_post.html
+2026-09-30	1.13MB	index_2026-09-30_R131-63_post.html
+2026-09-30	1.13MB	index_2026-09-30_R131-63d_pre.html
+2026-09-30	1.13MB	index_2026-09-30_R131-63d_pre_chainfix.html
+2026-09-30	1.12MB	index_2026-09-30_R131-63e_pre_ropefix.html
+2026-09-30	1.13MB	index_2026-09-30_R131-63f_pre_chaincollapse.html
+2026-09-30	1.13MB	index_2026-09-30_R131-63f_pre_unify.html
+2026-09-30	1.14MB	index_2026-09-30_R131-63g_pre_r244.html
+2026-10-01	1.19MB	index_2026-10-01_R132-3_pre_portal.html
+2026-10-01	1.21MB	index_2026-10-01_R132-8_pre_spring.html
+2026-10-02	1.26MB	index_2026-10-01_R132-9g_post.html
+2026-10-01	1.19MB	index_2026-10-01_R132_post_boss.html
+2026-10-02	1.26MB	index_2026-10-02_R132-9j_post.html
+2026-10-02	1.27MB	index_2026-10-02_R132-9m_post.html
+2026-10-02	1.28MB	index_2026-10-02_R132-9n_post.html
+2026-10-02	1.29MB	index_2026-10-02_R132-9p_post.html
+2026-10-02	1.29MB	index_2026-10-02_R132-9q_post.html
+2026-10-02	1.29MB	index_2026-10-02_R132-9s_post.html
+2026-10-02	1.30MB	index_2026-10-02_R132-9w_post.html
+2026-10-05	1.35MB	index_2026-10-05_R132-10o_pre.html
+2026-10-06	1.37MB	index_20261006_R132-10u_pre.html
+2026-10-06	1.38MB	index_20261006_R132-10v-pre-remark.html
+2026-10-06	1.38MB	index_20261006_R132-10v_pre.html
+2026-10-08	1.48MB	index_20261008_R137_final.html
+2026-10-08	1.48MB	index_20261008_R137_post-mergegate.html
+2026-10-08	1.51MB	index_20261008_R138_pre.html
+2026-10-08	1.51MB	index_20261008_R138_pre_list.html
+2026-10-09	1.52MB	index_20261009_R140_pre.html
+2026-10-14	1.60MB	index_20261014_R143_pre-swapsave.html
+2026-10-14	1.61MB	index_20261014_R143b_pre-notes.html
+2026-10-14	1.60MB	index_20261014_R143c_pre-clearnotes.html
+2026-10-20	1.94MB	index_20261019_R143z10_0b53a75e_stillband_scnbox.html
+2026-10-19	1.92MB	index_20261019_R143z4_56217b3b_rollres_off.html
+2026-10-19	1.91MB	index_20261019_R143z5_ff1440d6_rollfix_norotguard.html
+2026-10-19	1.93MB	index_20261019_R143z9_ca9b4f4b_still.html
+2026-10-20	1.94MB	index_20261020_R143z13c_1acaaeb2_ropegate.html
+2026-10-21	1.95MB	index_20261021_R143z18_cec6acd3_ropesleep.html
