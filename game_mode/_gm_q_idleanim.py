@@ -68,6 +68,7 @@ def main():
         ctx = br.new_context(viewport={"width": 1400, "height": 900}, device_scale_factor=1)
         # ★发射/装填类尺子的前置条件（v7i-18 教训）：不设它页面落在 touch-ui，拖拽不生效
         ctx.add_init_script("try{localStorage['sandbox_ui_mode']='desktop';}catch(e){}")
+        ctx.add_init_script("try{window.__gmQueueBypass=true;}catch(e){}")  # v7i-20 测试钩子：绕过待发队列闸门
         pg = ctx.new_page()
         pg.goto(URL)
         t = 0

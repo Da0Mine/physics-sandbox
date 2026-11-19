@@ -92,6 +92,7 @@ def main():
         #   第一版漏了它 ⇒ 页面落在 **touch-ui 模式**（`body.class` 含 `touch-ui touch-panel-folded`），
         #   物品栏的拖拽交互与桌面模式不同 ⇒ **发射完全不生效**（连"装填"都没发生，`shots` 恒 0）。
         ctx.add_init_script("try{localStorage['sandbox_ui_mode']='desktop';}catch(e){}")
+        ctx.add_init_script("try{window.__gmQueueBypass=true;}catch(e){}")  # v7i-20 测试钩子：绕过待发队列闸门
         pg = ctx.new_page()
         pg.goto(URL)
         t = 0

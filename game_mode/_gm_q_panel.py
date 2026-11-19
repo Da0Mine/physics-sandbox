@@ -143,6 +143,7 @@ def run(mod=None, tag_suffix=""):
         ctx = br.new_context(viewport={"width": A.vw, "height": A.vh}, device_scale_factor=1)
         if mod:
             ctx.add_init_script("try{localStorage['sandbox_ui_mode']='%s';}catch(e){}" % mod)
+            ctx.add_init_script("try{window.__gmQueueBypass=true;}catch(e){}")  # v7i-20 测试钩子
         pg = ctx.new_page()
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))

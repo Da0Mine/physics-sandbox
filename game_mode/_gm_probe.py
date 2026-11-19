@@ -218,6 +218,7 @@ with sync_playwright() as p:
     ctx = br.new_context(viewport={"width": VW, "height": VH})
     # ① 把 UI 模式钉成 desktop（file:// 下 localStorage 可能不可用 ⇒ 后面还有兜底）
     ctx.add_init_script("try{localStorage.setItem('sandbox_ui_mode','desktop');}catch(e){}")
+    ctx.add_init_script("try{window.__gmQueueBypass=true;}catch(e){}")  # v7i-20 测试钩子
     pg = ctx.new_page()
     errs = []
     pg.on("pageerror", lambda e: errs.append("pageerror:" + str(e)))

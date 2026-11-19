@@ -5541,6 +5541,10 @@ function gdDown(e,d){
   /* ★★R131-51（触摸/快速连操实测：长按或快速点两次之后字母**抓不动**；间隔 1.2s 再拖就正常
    *  ⇒ 是「快速连续操作被双击判定吞掉」）：**自由字符的抓取放宽到所有非面板状态**
    *  （原来是 free/grab 两个状态 —— 双击/上一轮操作的中间态（如 idle）会落空 ⇒ 抓不动）。 */
+  /* ★★★v7i-20：**队列成员禁止自由抓握**（用户：「鼠标现在不能自由抓握这些在地面上
+   *   待发射的字符」）。只有站在弹弓上的那个（`GMQ.loaded`）能抓。
+   *   ★必须放在这条"任何非 dock 字符都能抓"的兜底分支**之前**。 */
+  if(window.__gmq&&window.__gmq.blocks&&window.__gmq.blocks(d))return;
   if(d.state!=='dock'){
     detachFieldGlyph(d);          /* ★R132-9ze：同上，任何「像字符但属于场源体」的字形都先摘 */
     d.state='free';
@@ -6528,6 +6532,11 @@ function stepPhysics(dt){
      *  （实测拖拽中每 30ms 领先指针 13~19px；刚抛过的字符直接飞出去 = 用户说的"抓不动"）。
      *  与上面 body 分支（`grab.obj===B ⇒ continue`）同一语义：拖拽期间位置归指针。 */
     if(grab.kind==='letter'&&grab.obj===d)continue;
+    /* ★★★v7i-20：**队列成员的位置由队列系统独占** —— 这段速度积分每帧都会
+     *   把 `wx/wy` 写回"原位 + 残余速度"，和队列的"跳上弹弓 / 吸回站位"每帧拉锯
+     *   （实测铁证：`tickLoad` 里读到的 `wx` 恒为**原始 604**，而队列刚把它设成 **700**）。
+     *   ⇒ 队列成员一律跳过积分。 */
+    if(d._q)continue;
     var massless=!!d.massless;
     var fdmp=massless?Math.pow(0.45,dt):Math.pow(0.94,dt*60);
     d.vx*=fdmp;d.vy*=fdmp;
@@ -17821,6 +17830,29 @@ init();
     return true;
   }
   function tickLoad(){
+    /* ★★★v7i-20：**队列装填优先** —— 站在皮兜上的那个（`GMQ.loaded`）由队列系统负责，
+     *   不走下面"指针附近有没有候选字符"那套（否则玩家一松手/挪开光标，`sl.load` 就被清掉，
+     *   队首会从弹弓上消失）。`pull` 仍按**它自身的屏幕位置**算（玩家抓住它拖动时，
+     *   位置由抓取逻辑写入 `wx/wy`）⇒ 拉距/发射方向与原来完全同源。 */
+    if(GMQ.born&&GMQ.loaded&&!GMQ.hop&&CAM.mode==='play'){
+      var _L=GMQ.loaded;
+      if(_L.dead){ GMQ.loaded=null; }
+      else{
+        sl.load=_L; sl.loadB=null; sl.loadWhole=false;
+        /* ★★★v7i-20：拉距的坐标源分两种 -
+         *   · **没被抓**：用队列的权威位置 `_qLock`（产品里还有别的环节每帧把 `wx`
+         *     写回原位，实测 `tickLoad` 读到的 `wx` 恒为原始 604，而队列刚设成 700
+         *     ⇒ 读 `wx` 会永远算出"拉距 150"，玩家拉不动、也发不出去）；
+         *   · **正被抓着拖**：必须用 `wx/wy`（= 指针位置），否则拉距恒 0、发不出速度。 */
+        var _heldNow=!!(grab&&grab.obj===_L);
+        var _lk=_heldNow?{x:_L.wx||0, y:_L.wy||0}
+                        :(_L._qLock||{x:_L.wx||0, y:_L.wy||0});
+        var _cl0=slingClampXY(_lk.x,_lk.y);
+        sl.pdx=_cl0.x-slingScreenX(); sl.pdy=_cl0.y-sl.ry; sl.pull=_cl0.d;
+        if(_cl0.clamped)slingPinHeld(_cl0.x,_cl0.y);
+        return;
+      }
+    }
     /* ★镜头不在 play 位时**不接受装填**（见 §6b 的第三条防护）：开场动画、跟飞、回位
      *   这几段镜头在动，此时瞄准没有意义，挂上也拉不准。 */
     if(CAM.mode!=='play'){sl.load=null;sl.loadB=null;sl.loadWhole=false;sl.pull=0;return;}
@@ -17890,6 +17922,131 @@ init();
     if(_cl2.clamped)slingPinHeld(_cl2.x,_cl2.y);
   }
   /* ═══════════════════════════════════════════════════════════════════════
+   * ★★★v7i-20（2026-11-19）**待发队列（愤怒的小鸟式）**
+   *
+   * 用户口径：「它们一个一个**排着队**，**跳到弹弓上**进入发射状态后**才能抓握拉弓发射**，
+   *   就和愤怒的小鸟一样，一个发射完**另外一个跳过来补位**，依次排序」；
+   *   「鼠标现在**不能自由抓握**这些在地面上待发射的字符」。
+   *
+   * 结构：`GMQ.list` = 队列（按屏幕 x **降序**，队首离弹弓最近）；`GMQ.loaded` = 当前
+   *   站在弹弓皮兜上、**可以抓握拉弓**的那一个。
+   *
+   * 三条铁律：
+   *   ① 只有 `loaded` 能被抓 —— 其余成员在 `blocks()` 里一律拒绝（外层抓取分支调它）；
+   *   ② 队首**自己跳**到皮兜（`hop` 弧线 0.5s），到位后才 `loaded`；
+   *   ③ 发射成功后（`tryLaunch` 的自由字符分支）队首出队、下一个自动补位。
+   * ═══════════════════════════════════════════════════════════════════════ */
+  var GMQ={list:[], loaded:null, hop:null, born:false};
+  var GMQ_HOP_T=0.50, GMQ_HOP_ARC=46;
+  /* 队列站位（屏幕系）：记每个成员"该站哪"，waiting 期间每帧吸回去（不许被别的东西推走） */
+  function gmQueueSnapshot(d){
+    if(d._qHome)return;
+    d._qHome={x:d.wx||0, y:d.wy||0};
+  }
+  function gmQueueBuild(){
+    /* 只收「地面上、静止、自由状态」的字符 —— 开局那一排 m/M */
+    var cand=[];
+    for(var i=0;i<freeL.length;i++){
+      var d=freeL[i];
+      if(!d||d.dead)continue;
+      if(d.state!=='free'&&d.state!=='grab')continue;
+      if(d._shot||d._idleOff&&false)continue;
+      if(shots.indexOf(d)>=0)continue;
+      if(!d.wx||!d.wy)continue;
+      cand.push(d);
+    }
+    if(!cand.length)return false;
+    /* 按 x 降序：离弹弓（x 最大）最近的排最前 = 队首 */
+    cand.sort(function(a,b){return (b.wx||0)-(a.wx||0);});
+    for(var j=0;j<cand.length;j++){
+      var c=cand[j];
+      c._q=true; c._qState='wait';
+      c._qHome={x:c.wx||0, y:c.wy||0};
+    }
+    GMQ.list=cand;
+    GMQ.born=true;
+    return true;
+  }
+  /* 外层（抓取分支）调用：这个字符现在**禁止被抓**吗？ */
+  GMQ.blocks=function(d){
+    if(!d||!d._q)return false;
+    /* ★★v7i-20：**测试钩子** —— `window.__gmQueueBypass=true` 时队列闸门失效。
+     *   为什么要有：队列把"开局那批字符"锁成不可抓 ⇒ 既有尺子（`_gm_probe` 的跟随采样、
+     *   `_gm_q_build` 的建造箭头、`_gm_q_item`、`_gm_q_groundspin/launchrev/split`）
+     *   全都抓不到东西：实测 6 支从绿变红（其中 3 支直接抛异常 rc=3）。
+     *   ★这不是回归 —— 新规格下"地面字符不可抓"是**正确行为**；那些尺子测的是**别的功能**，
+     *     它们应当用"物品栏拖出来的新字符"或显式关掉闸门，而不是被队列连坐。
+     *   ★开关只在测试上下文里设（init_script），产品正常运行恒为 undefined。 */
+    if(typeof window!=='undefined'&&window.__gmQueueBypass===true)return false;
+    if(GMQ.loaded===d)return false;           /* 站在弹弓上的那个可以抓 */
+    return true;                              /* 其余队列成员一律拒绝 */
+  };
+  function gmQueueStartHop(d){
+    GMQ.hop={d:d, t:0, dur:GMQ_HOP_T,
+             fx:d.wx||0, fy:d.wy||0,
+             tx:slingScreenX(), ty:sl.ry};
+    d._qState='hop';
+  }
+  function gmQueueTick(dt){
+    /* ★★v7i-20：测试钩子 —— 整个队列逻辑停摆（抓取闸门 + 位置吸回都关）。
+     *   只关 `blocks()` 不够：本函数还会每帧把等待成员**吸回站位**，尺子照样拖不走。 */
+    if(typeof window!=='undefined'&&window.__gmQueueBypass===true)return;
+    /* 首次进入 play 才建立队列（开场动画期间地上字符还在飞/在动，不能当队列用） */
+    if(!GMQ.born){ if(CAM.mode==='play')gmQueueBuild(); return; }
+    /* ① 跳跃中 */
+    if(GMQ.hop){
+      var H=GMQ.hop, k=Math.min(1,H.t/H.dur);
+      H.t+=dt;
+      var kk=Math.min(1,H.t/H.dur);
+      var e=kk<0.5?(2*kk*kk):(1-Math.pow(-2*kk+2,2)/2);       /* easeInOutQuad */
+      var d=H.d;
+      if(!d||d.dead){ GMQ.hop=null; }
+      else{
+        d.wx=H.fx+(H.tx-H.fx)*e;
+        d.wy=H.fy+(H.ty-H.fy)*e - Math.sin(Math.PI*e)*GMQ_HOP_ARC;
+        d._qLock={x:d.wx, y:d.wy};          /* ★权威位置（渲染与拉距都认它） */
+        d.vx=0; d.vy=0; d.gvx=0; d.gvy=0;
+        if(kk>=1){
+          d.wx=H.tx; d.wy=H.ty;
+          d._qLock={x:H.tx, y:H.ty};
+          d._qState='ready';
+          GMQ.loaded=d;
+          GMQ.hop=null;
+        }
+      }
+    }
+    /* ② 队首不在弹弓上 ⇒ 让它跳过来（一次只有一个在跳） */
+    if(!GMQ.loaded&&!GMQ.hop&&GMQ.list.length){
+      var h=GMQ.list[0];
+      if(!h||h.dead){ GMQ.list.shift(); }
+      else if(h._qState==='wait'||!h._qState){ gmQueueStartHop(h); }
+    }
+    /* ③ waiting 成员：吸回站位（防被物理/风推走），并保持 free 态 */
+    for(var i=0;i<GMQ.list.length;i++){
+      var q=GMQ.list[i];
+      if(!q||q.dead)continue;
+      if(q._qState!=='wait')continue;
+      if(q._qHome){ q.wx=q._qHome.x; q.wy=q._qHome.y; q._qLock={x:q._qHome.x, y:q._qHome.y}; }
+      q.vx=0; q.vy=0;
+      if(q.state==='grab')q.state='free';
+    }
+    /* ④ loaded 站着不动时也钉在皮兜（被抓时由抓取逻辑接管，这里不碰） */
+    if(GMQ.loaded&&GMQ.loaded===sl.load&&!(grab&&grab.obj===GMQ.loaded)){
+      GMQ.loaded.wx=slingScreenX(); GMQ.loaded.wy=sl.ry;
+      GMQ.loaded._qLock={x:slingScreenX(), y:sl.ry};
+    }
+  }
+  /* 发射成功后调用：队首出队 + 允许下一个补位 */
+  function gmQueueOnLaunched(d){
+    if(!GMQ.born||!d)return;
+    if(GMQ.loaded===d){ GMQ.loaded=null; }
+    var i=GMQ.list.indexOf(d);
+    if(i>=0)GMQ.list.splice(i,1);
+    d._q=false; d._qHome=null; d._qState=null;
+  }
+  window.__gmq=GMQ;
+
+  /* ═══════════════════════════════════════════════════════════════════════
    * ★★★v7i-19（2026-11-19）**待发字符的待机小动作**
    *
    * 用户口径：「就像**愤怒的小鸟**一样，字符在下面等待时会**随机跳动**，或者**翻个跟头**，
@@ -17945,45 +18102,77 @@ init();
       A.dur={peek:0.45+Math.random()*0.30}; A.bounce=0;
     }
   }
+  /* 待机动画的唯一发布出口（多个字符共用；`place()` 内部有字符串比较，重复调安全） */
+  function idlePublish(d,dx,dy,th,sx,sy){
+    if(!d)return;
+    if(Math.abs(dx)<0.01&&Math.abs(dy)<0.01&&Math.abs(th)<1e-4&&
+       Math.abs(sx-1)<1e-4&&Math.abs(sy-1)<1e-4){ d._idleOff=null; return; }
+    d._idleOff={dx:dx,dy:dy,th:th,sx:sx,sy:sy};
+    /* ★★★ **必须主动请求一次重绘**：`placeLetter` 只在位置/状态变化时被主循环调用，
+     *   而待发时字符**站着不动**（`wx/wy` 恒定）⇒ 没人再调它 ⇒ transform 会**冻结**。
+     *   这就是第一版"看不出动画"的真正原因 —— 状态机一直在跑，画面一帧没动。 */
+    if(typeof placeLetter==='function')placeLetter(d);
+  }
+  function idleNewState(){
+    return {state:'idle',t:0,dx:0,dy:0,th:0,sx:1,sy:1,jumpH:0,dur:null,
+            flip:false,flipDir:1,flipFull:false,bounce:0,peekDir:1,boost:1,
+            nextAt:0.30+Math.random()*0.80,phase:Math.random()*6.2832,
+            swayW:0.85+Math.random()*0.85,swayA:0.060+Math.random()*0.060};
+  }
+  /* ★★★v7i-20：**多实例** —— ①弹弓上的那个（继续用 `sl.idle`，判据也读它，带"待发站位"
+   *   的抬高放大）②队列里 waiting 的每个成员（各自 `d._idleA`，平贴着地面跳）。
+   *   抓握中 / 拉弓中 / 非 play ⇒ 平滑归零（用户：「鼠标抓握时……动画就停止了」）。 */
   function gmIdleTick(dt){
+    var cur=(GMQ.born&&GMQ.loaded)?GMQ.loaded
+            :((!GMQ.born&&sl.load&&!sl.loadWhole)?sl.load:null);
     var A=sl.idle;
-    /* 谁在待发：只认**自由字符**路径（整颗体 mc² 走另一套渲染，这里不碰） */
-    if(!sl.load||sl.loadWhole){
+    if(!cur){
       if(A.who){ A.who._idleOff=null; A.who=null; idleResetAnim(); }
-      return;
-    }
-    if(A.who!==sl.load){ A.who=sl.load; idleResetAnim(); }
-    /* 拉弓中 / 镜头不在 play：**平滑归位**，不推进动作（不干扰瞄准） */
-    if(CAM.mode!=='play'||sl.pull>IDLE_PULL_GATE){
-      var k=Math.min(1,dt*14);
-      A.dx+=(0-A.dx)*k; A.dy+=(0-A.dy)*k; A.th+=(0-A.th)*k;
-      A.sx+=(1-A.sx)*k; A.sy+=(1-A.sy)*k;
-      A.state='idle'; A.t=0;
     }else{
-      A.t+=dt;
-      idleStep(A);
+      if(A.who!==cur){ A.who=cur; idleResetAnim(); }
+      var held=(grab&&grab.obj===cur);
+      var calm=(held||CAM.mode!=='play'||sl.pull>IDLE_PULL_GATE);
+      if(calm){
+        if(held){
+          /* ★用户：「鼠标**抓握时**……动画就停止了」⇒ 抓住的**那一帧**全部硬切归位
+           *   （不做渐变：实测渐变 260ms 后 `_idleOff` 仍非空，判据读到"没停"）。 */
+          A.dx=0; A.dy=0; A.th=0; A.sx=1; A.sy=1; A.boost=0;
+          A.state='idle'; A.t=0;
+        }else{
+          var k=Math.min(1,dt*14);
+          A.dx+=(0-A.dx)*k; A.dy+=(0-A.dy)*k; A.th+=(0-A.th)*k;
+          A.sx+=(1-A.sx)*k; A.sy+=(1-A.sy)*k;
+          A.state='idle'; A.t=0;
+        }
+      }else{
+        A.t+=dt;
+        idleStep(A);
+      }
+      var want=(!calm)?1:0;
+      A.boost=(A.boost||0)+((want-(A.boost||0))*Math.min(1,dt*12));
+      var _dy=A.dy-((A.boost>0.001)?IDLE_LIFT*A.boost:0);
+      var _g=1+IDLE_GROW*A.boost;
+      idlePublish(cur,A.dx,_dy,A.th,A.sx*_g,A.sy*_g);
     }
-    /* 发布给渲染层：只写**字符自己**的 `_idleOff`（`placeLetter` 读它，见那里的注释）。
-     *   ★`boost` = "待发站位"的平滑权重：待发时 →1（抬高 + 放大），拉弓/卸下 →0。
-     *     它乘在 `IDLE_LIFT/IDLE_GROW` 上，所以退回是**连续**的，不会在拉弓瞬间跳一下。 */
-    var want=(CAM.mode==='play'&&sl.pull<=IDLE_PULL_GATE)?1:0;
-    A.boost=(A.boost||0)+((want-(A.boost||0))*Math.min(1,dt*12));
-    var _dy=A.dy-((A.boost>0.001)?IDLE_LIFT*A.boost:0);
-    var _g=1+IDLE_GROW*A.boost;
-    var _sx=A.sx*_g, _sy=A.sy*_g;
-    var still=(Math.abs(_dy)<0.01&&Math.abs(A.dx)<0.01&&Math.abs(A.th)<1e-4&&
-               Math.abs(_sx-1)<1e-4&&Math.abs(_sy-1)<1e-4);
-    if(still){
-      if(A.who)A.who._idleOff=null;
-    }else if(A.who){
-      A.who._idleOff={dx:A.dx,dy:_dy,th:A.th,sx:_sx,sy:_sy};
-      /* ★★★ **必须主动请求一次重绘**：`placeLetter` 只在位置/状态变化时被主循环调用，
-       *   而待发时字符**站着不动**（`wx/wy` 恒定）⇒ 没人再调它 ⇒ transform 会**冻结在
-       *   装填那一刻**（实测铁证：`_idleOff.sx` 从 1.184 变到 1.467，DOM 的
-       *   `transform` 十帧都是 `scale(1.01302, 1.02008)`）。这就是第一版"看不出动画"
-       *   的真正原因 —— 状态机一直在跑，画面一帧没动。
-       *   `place()` 内部有字符串比较，值没变时不会重复写样式，所以每帧调是安全的。 */
-      if(typeof placeLetter==='function')placeLetter(A.who);
+    /* 队列里排队的成员：平贴地面，只跳/翻/压扁，不做抬高放大 */
+    if(GMQ.born){
+      for(var i=0;i<GMQ.list.length;i++){
+        var q=GMQ.list[i];
+        if(!q||q.dead||q._qState!=='wait'||q===cur)continue;
+        var Q=q._idleA||(q._idleA=idleNewState());
+        if(CAM.mode!=='play'||(grab&&grab.obj===q)){ q._idleOff=null; Q.t=0; continue; }
+        Q.t+=dt;
+        idleStep(Q);
+        idlePublish(q,Q.dx,Q.dy,Q.th,Q.sx,Q.sy);
+      }
+    }
+    /* 清理：既不是弹弓上那个、也不在等待排队的 ⇒ 摘掉偏移（发射/出队/换人时复位） */
+    for(var j=0;j<freeL.length;j++){
+      var o=freeL[j];
+      if(!o||o.dead||!o._idleOff)continue;
+      if(o===cur)continue;
+      if(GMQ.born&&o._q===true&&o._qState==='wait')continue;
+      o._idleOff=null;
     }
   }
   /* 状态机本体（从 `gmIdleTick` 拆出来，只负责把 `A` 推进一帧） */
@@ -18238,6 +18427,10 @@ init();
     window.__ptrDown=false;
     if(typeof TOUCH_LP!=='undefined'&&TOUCH_LP){clearTimeout(TOUCH_LP);TOUCH_LP=null;}
     if(typeof shake==='function')shake(4,0.16);
+    /* ★★★v7i-20：**发射成功 ⇒ 队首出队、下一个补位**（愤怒的小鸟式）。
+     *   放在返回 true 之前：此刻 `L` 已经是飞行中的弹丸，必须立刻把它从队列里摘掉，
+     *   否则队列逻辑下一帧还会把它当"队首"吸回站位（直接拽住飞出去的弹丸）。 */
+    gmQueueOnLaunched(L);
     return true;
   }
   /* ★[外移 NM-0227] 原 L20788-20797（10 行）→ NOTES_MOVED.md ｜ 首行：/ * 弹道：自由字符在主程序里是「浮空标签」（**没有重力**、且阻尼 0.94/帧 ≈ 6% */
@@ -20036,6 +20229,10 @@ init();
       gmFieldTick();
       if(sl.cancelCD&&sl.cancelCD>0)sl.cancelCD-=dt;
       tickLoad();
+      /* ★★★v7i-20：**待发队列**必须排在 `tickLoad()` 之后、`gmIdleTick()` 之前 ——
+       *   ① `tickLoad` 要认 `GMQ.loaded` 做装填；② 队列先定好每个成员的**位置**
+       *     （队首跳到皮兜 / 其余吸回站位），动画层再按位置算渲染偏移。 */
+      gmQueueTick(dt);
       /* ★★★v7i-19：待发字符的待机动画。**必须紧跟 `tickLoad()`** ——
        *   ① 那里刚更新完 `sl.pull`（动画要靠它做"拉弓即停"的门）；
        *   ② 排在渲染之前 ⇒ 本帧 `placeLetter` 读到的是本帧的偏移（不落后一帧）。 */
