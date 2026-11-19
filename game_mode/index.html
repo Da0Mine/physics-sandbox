@@ -17945,9 +17945,14 @@ init();
    *   ③ 发射成功后（`tryLaunch` 的自由字符分支）队首出队、下一个自动补位。
    * ═══════════════════════════════════════════════════════════════════════ */
   var GMQ={list:[], loaded:null, hop:null, born:false};
-  /* ★★v7i-21：补位的"跳过来"要**看得见** —— 0.5s/46px 太快太矮（用户：「补位的动画呢？
-   *   他**要跳过来**啊」）⇒ 0.85s + 弧高 92px，配合起跳压扁/落地回弹。 */
-  var GMQ_HOP_T=0.85, GMQ_HOP_ARC=92;
+  /* ★★★v7i-24（2026-11-20）用户：「补位跳动的效果还是**不够真实**，要**像真正起跳**，
+   *   然后**运动轨迹符合物理**」。
+   *   旧实现是"easeInOutQuad 插值 + sin 弧线"，那是**美术曲线**不是物理。
+   *   ⇒ 改成真正的抛体：**水平匀速**、**竖直匀加速（只受重力）**、**翻滚角速度恒定**。
+   *   峰高 = g·T²/8 = 3 个自身高度（144px）⇒ g = 8·144/0.72² ≈ 2222 px/s²，
+   *   起跳竖速 vy0 = −g·T/2 = −800 px/s。
+   *   三段：下蹲蓄力 `WIND` → 抛体飞行 `AIR` → 落地压扁回弹 `LAND`。 */
+  var GMQ_HOP_WIND=0.12, GMQ_HOP_AIR=0.72, GMQ_HOP_LAND=0.20, GMQ_G=1330;
   /* 队列站位（屏幕系）：记每个成员"该站哪"，waiting 期间每帧吸回去（不许被别的东西推走） */
   function gmQueueSnapshot(d){
     if(d._qHome)return;
@@ -18000,9 +18005,13 @@ init();
     /* ★v7i-23：起点按**世界坐标**换算成当前屏幕位（镜头若已移开也不会从错的地方起跳） */
     var _hx=(d._qHome?d._qHome.x-(CAM.x||0):(d.wx||0));
     var _hy=(d._qHome?d._qHome.y:(d.wy||0));
-    GMQ.hop={d:d, t:0, dur:GMQ_HOP_T,
-             fx:_hx, fy:_hy,
-             tx:slingScreenX(), ty:sl.ry};
+    var _tx=slingScreenX(), _ty=sl.ry;
+    var _T=GMQ_HOP_AIR;
+    GMQ.hop={d:d, t:0, dur:GMQ_HOP_WIND+_T+GMQ_HOP_LAND,
+             fx:_hx, fy:_hy, tx:_tx, ty:_ty,
+             /* 物理参数：竖直只受重力；翻滚方向跟水平方向一致（往右跳就顺时针） */
+             g:GMQ_G, vy0:-GMQ_G*_T/2,
+             dir:(_tx>_hx)?1:-1};
     d._qState='hop';
   }
   function gmQueueTick(dt){
@@ -18013,35 +18022,46 @@ init();
     if(!GMQ.born){ if(CAM.mode==='play')gmQueueBuild(); return; }
     /* ① 跳跃中 */
     if(GMQ.hop){
-      var H=GMQ.hop, k=Math.min(1,H.t/H.dur);
-      H.t+=dt;
-      var kk=Math.min(1,H.t/H.dur);
-      var e=kk<0.5?(2*kk*kk):(1-Math.pow(-2*kk+2,2)/2);       /* easeInOutQuad */
-      var d=H.d;
-      /* ★v7i-23：镜头可能正在跟飞（`CAM.x` 每帧变）⇒ 起点/终点都按**本帧**重算，
-       *   否则补位会在"旧屏幕位"和"新弹弓位"之间乱跳。 */
+      var H=GMQ.hop, d=H.d;
+      var W=GMQ_HOP_WIND, AIR=GMQ_HOP_AIR, LAND=GMQ_HOP_LAND;
+      /* ★v7i-23：镜头可能正在跟飞（`CAM.x` 每帧变）⇒ 起点/终点都按**本帧**重算 */
       H.tx=slingScreenX(); H.ty=sl.ry;
       if(d&&d._qHome){ H.fx=d._qHome.x-(CAM.x||0); H.fy=d._qHome.y; }
       if(!d||d.dead){ GMQ.hop=null; }
       else{
-        d.wx=H.fx+(H.tx-H.fx)*e;
-        d.wy=H.fy+(H.ty-H.fy)*e - Math.sin(Math.PI*e)*GMQ_HOP_ARC;
-        d._qLock={x:d.wx, y:d.wy};          /* ★权威位置（渲染与拉距都认它） */
-        /* ★v7i-21：起跳压扁 / 空中拉长 / 落地回弹 —— 让它看起来是"**跳**过来"而不是滑过来 */
-        var _sq=0;
-        if(kk<0.18)_sq=Math.sin(Math.PI*(kk/0.18));
-        else if(kk>0.82)_sq=Math.sin(Math.PI*((kk-0.82)/0.18));
-        var _hsy=(kk>0.18&&kk<0.82)?(1+0.13*Math.sin(Math.PI*kk)):(1-0.24*_sq);
-        d._idleOff={dx:0, dy:0, th:-0.14*Math.sin(Math.PI*kk)*(H.tx>H.fx?1:-1),
-                    sx:1/_hsy, sy:_hsy};
+        H.t+=dt;
+        var tt=H.t, wx, wy, th=0, sy=1, sx=1;
+        if(tt<W){
+          /* ① **下蹲蓄力**：压扁到 0.70，人还没离地 */
+          var k1=Math.min(1,tt/W);
+          sy=1-0.30*Math.sin(Math.PI*k1*0.5);
+          sx=1/sy; wx=H.fx; wy=H.fy;
+        }else if(tt<W+AIR){
+          /* ② **抛体飞行**：水平匀速 + 竖直匀加速（只受重力）+ 翻滚角速度恒定 */
+          var t2=tt-W, k2=t2/AIR;
+          wx=H.fx+(H.tx-H.fx)*k2;                                   /* 水平：匀速 */
+          wy=H.fy+(H.ty-H.fy)*k2 + (H.vy0*t2+0.5*H.g*t2*t2);       /* 竖直：抛物线 */
+          th=H.dir*Math.PI*2*k2;                                    /* 翻滚：匀速一圈 */
+          var st=Math.exp(-t2*7);                                   /* 起跳伸展 → 收身 */
+          sy=1+0.20*st; sx=1/sy;
+        }else{
+          /* ③ **落地**：压扁 → 弹性回弹（指数衰减的余弦振荡） */
+          var t3=tt-W-AIR, k3=Math.min(1,t3/LAND);
+          wx=H.tx; wy=H.ty; th=0;
+          var osc=Math.exp(-k3*6)*Math.cos(k3*9.5);
+          sy=1-0.30*osc; sx=1/sy;
+        }
+        d.wx=wx; d.wy=wy; d._qLock={x:wx, y:wy};
         d.vx=0; d.vy=0; d.gvx=0; d.gvy=0;
-        if(kk>=1){
+        if(tt>=W+AIR+LAND){
           d.wx=H.tx; d.wy=H.ty;
           d._qLock={x:H.tx, y:H.ty};
-          d._idleOff=null;                  /* 落地：交给常态摇摆 */
+          d._idleOff=null;                                            /* 落地：交给常态（静止） */
           d._qState='ready';
           GMQ.loaded=d;
           GMQ.hop=null;
+        }else{
+          d._idleOff={dx:0, dy:0, th:th, sx:sx, sy:sy};
         }
       }
     }
@@ -18189,12 +18209,14 @@ init();
         idlePublish(q,Q.dx,Q.dy,Q.th,Q.sx,Q.sy);
       }
     }
-    /* 清理：既不是弹弓上那个、也不在等待排队的 ⇒ 摘掉偏移（发射/出队/换人时复位） */
+    /* 清理：既不是弹弓上那个、也不在等待排队的 ⇒ 摘掉偏移（发射/出队/换人时复位）
+     *   ★★v7i-24：**正在跳过来的那个（`_qState==='hop'`）必须放过** —— 它带着
+     *     翻滚/拉长偏移，被这里每帧清掉的话翻滚就**完全不显示**（实测 `th` 恒为 0）。 */
     for(var j=0;j<freeL.length;j++){
       var o=freeL[j];
       if(!o||o.dead||!o._idleOff)continue;
       if(o===cur)continue;
-      if(GMQ.born&&o._q===true&&o._qState==='wait')continue;
+      if(GMQ.born&&o._q===true&&(o._qState==='wait'||o._qState==='hop'))continue;
       o._idleOff=null;
     }
   }

@@ -156,12 +156,37 @@ def main():
         # ---- Q6/Q7 发射 + 补位 ----
         n_before = st2["n"]
         if LL:
+            # ★发射前**重新读队首的实时位置**再点：镜头可能已经移动过，
+            #   用上一轮快照的坐标会点空 ⇒ 抓不住 ⇒ 拉不动 ⇒ 发不出去（本批实测 Q6 假红）。
             c = pg.evaluate("()=>({rx:__game.sl.rx,ry:__game.sl.ry,camx:__game.CAM.x})")
             SX, SY = c["rx"] - c["camx"], c["ry"]
+            Lx, Ly = pg.evaluate(
+                "()=>{const L=window.__gmq.loaded;return L?[Math.round(L.wx),Math.round(L.wy)]:null;}")
+            if Lx is None:
+                Lx, Ly = int(SX), int(SY)
+            pg.mouse.move(Lx, Ly); pg.wait_for_timeout(180)
+            pg.mouse.down(); pg.wait_for_timeout(220)
+            pg.mouse.move(SX, SY, steps=6); pg.wait_for_timeout(200)
             for i in range(1, 9):
-                pg.mouse.move(SX - 11 * i, SY + 5 * i); pg.wait_for_timeout(40)
-            pg.wait_for_timeout(150)
-            pg.mouse.up(); pg.wait_for_timeout(900)
+                pg.mouse.move(SX - 11 * i, SY + 5 * i); pg.wait_for_timeout(45)
+            pg.wait_for_timeout(180)
+            pg.mouse.up()
+            # ★Q9 必须**在松手后立刻**采样：hop 只有约 1.0s，先等 900ms 就只剩空值。
+            HOPJS = """()=>{const H=window.__gmq.hop;
+              return H?{t:+H.t.toFixed(3), y:+H.d.wy.toFixed(1),
+                        fy:+H.fy.toFixed(1), ty:+H.ty.toFixed(1),
+                        vy0:+H.vy0.toFixed(1), g:+H.g.toFixed(1),
+                        th:+(H.d._idleOff?H.d._idleOff.th:0).toFixed(2)}:null;}"""
+            hops = []
+            for _ in range(70):
+                s = pg.evaluate(HOPJS)
+                if s:
+                    hops.append(s)
+                elif len(hops) > 10:
+                    break
+                pg.wait_for_timeout(26)
+            thmax = max((h["th"] for h in hops), default=0.0)
+            pg.wait_for_timeout(900)
         st3 = pg.evaluate(SNAP)
         print("[%s] Q6 读数：发射前 n=%d → 发射后 n=%d、shots=%d、loaded=%s"
               % (A.tag, n_before, st3["n"], st3["shots"],
@@ -200,6 +225,30 @@ def main():
               % (A.tag, a["camx"], b["camx"], b["wx"], b["home"]))
         check("Q8", okQ8,
               "★**地面成员跟着世界走**（wx 应等于 世界−camx；粘屏幕的实现下这条必红）")
+
+        # ---- Q9 补位跳跃必须是**物理抛物线** ----
+        #   用户口径（v7i-24）：「要像真正起跳，然后**运动轨迹符合物理**」。
+        #   ★做法：从产品里读出物理参数（fy/ty/vy0/g），用公式
+        #     `y = fy + (ty−fy)·(t/AIR) + vy0·t + ½·g·t²` 算**理论位置**，
+        #     与实测逐点比对。这是"实测 == 物理公式"的直接验证，不受采样间隔抖动影响。
+        WIND, AIR = 0.12, 0.72
+        air = [h for h in hops if WIND <= h["t"] <= WIND + AIR]
+        okQ9, resid_max = False, None
+        if len(air) >= 8:
+            errs = []
+            for h in air:
+                t2 = h["t"] - WIND
+                k = t2 / AIR
+                expect = h["fy"] + (h["ty"] - h["fy"]) * k + h["vy0"] * t2 + 0.5 * h["g"] * t2 * t2
+                errs.append(abs(h["y"] - expect))
+            resid_max = max(errs)
+            okQ9 = resid_max < 2.0 and air[0]["g"] > 0
+        print("[%s] Q9 读数：飞行段 %d 帧 ｜ 与物理公式最大偏差 %s px（须 <2）｜ g=%s vy0=%s"
+              % (A.tag, len(air), "%.2f" % resid_max if resid_max is not None else "n/a",
+                 air[0]["g"] if air else "-", air[0]["vy0"] if air else "-"))
+        check("Q9", okQ9, "★**补位跳跃符合物理**（实测位置 == 抛物线公式，偏差 <2px）")
+        check("Q9b", thmax > 4.0,
+              "★**跳跃全程翻滚**（th 峰值 %.2f，须 >4.0，即至少转过大半圈）" % thmax)
 
         print("[%s] 未过项：%s" % (A.tag, FAILS if FAILS else "无"))
         print("[%s] VERDICT: %s" % (A.tag, "GMQUEUE_OK" if not FAILS else "GMQUEUE_BAD"))
