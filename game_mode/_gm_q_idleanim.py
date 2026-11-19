@@ -1,18 +1,19 @@
 # -*- coding: utf-8 -*-
-"""_gm_q_idleanim.py —— 待发字符的**待机动画**（纯观察，v7i-21 起）。
+"""_gm_q_idleanim.py —— 待发字符的**待机动画**（纯观察，v7i-22 起是"静止 + 偶发跳"）。
 
-★历史：v7i-19 时这条尺子自己把 `m` 拖到弹弓再观察；v7i-20 加了待发队列后，
-  弹弓上那个由**队列**接管（`GMQ.loaded`），自己拖的字符不在队列里 ⇒ 读到"没动"（假红）。
-  ⇒ 现在改成**纯观察**：等队列建立后，直接采样"队首 + 排队成员"的姿态变化。
+★历史：
+  v7i-19 自己拖 `m` 到弹弓再观察；v7i-20 加队列后弹弓那个归队列管 ⇒ 改成纯观察；
+  v7i-22 用户要求「不要跳舞，隔几秒其中一个跳一下（翻滚一次，3 身位）」⇒ 常态**静止**，
+    所以判据不能再要求"th 连续变化"，而要量**偶发跳跃确实发生**。
 
 ## 判据（三条）
 
-- **I1**：队首的姿态确实在连续变化 —— `th` 出现 ≥3 种取值（用户口径「摆动太慢/太僵硬」
-  的回归守卫：常态必须是**连续大幅摇摆**，不是静止）。
-- **I2**：排队成员同样在动（≥3 种取值）—— 地面上那排也要有动画。
-- **I3**：**渲染真的在更新**（队首 DOM `transform` ≥3 种）—— 防「状态在跑、画面不动」假绿。
+- **I1**：采样窗口内，队列里至少有一个成员**真的跳起来过**（`th` 出现非零值 ≥2 种，
+  或状态出现 `air/land`）—— 用户要的"隔几秒跳一下"确实在发生。
+- **I2**：**跳跃高度 ≈ 3 个自身高度**（观测到的 `|dy|` 峰值落在 [2.2h, 3.4h]）。
+- **I3**：**渲染真的在更新**（被跳的那个字符 DOM `transform` 出现 ≥2 种不同取值）。
 
-★物理零污染 / 抓握即停 / 发射补位由 `_gm_q_gmqueue.py` 的 Q3/Q5/Q6 覆盖（不重复计分）。
+★物理零污染 / 抓握即停 / 发射补位 / 镜头跟随由 `_gm_q_gmqueue.py` 覆盖（不重复计分）。
 """
 import argparse
 import pathlib
@@ -28,20 +29,21 @@ except Exception:
 ap = argparse.ArgumentParser()
 ap.add_argument("--tag", default="IDLEANIM")
 ap.add_argument("--url", default=None, help="可指向改前备份做负对照")
-ap.add_argument("--frames", type=int, default=30)
-ap.add_argument("--interval", type=int, default=110)
+ap.add_argument("--frames", type=int, default=95)
+ap.add_argument("--interval", type=int, default=150)
 A = ap.parse_args()
 URL = A.url or (pathlib.Path(__file__).parent / "index.html").resolve().as_uri()
 
 MODE = "()=>{const g=window.__game;return g&&g.CAM?g.CAM.mode:null;}"
 SNAP = """()=>{const G=window.__gmq;
   if(!G||!G.born)return {noQ:true};
-  const L=G.loaded;
+  const w=G.list.filter(d=>d._qState==='wait');
   return {n:G.list.length,
-    lth:L&&L._idleOff?+L._idleOff.th.toFixed(3):null,
-    ltr:L&&L.el?L.el.style.transform:null,
-    wth:G.list.filter(d=>d._qState==='wait'&&d._idleOff).map(d=>+d._idleOff.th.toFixed(3)),
-    wtr:G.list.filter(d=>d._qState==='wait'&&d.el).map(d=>d.el.style.transform)};}"""
+    st:w.map(d=>d._idleA?d._idleA.state:null),
+    th:w.map(d=>d._idleOff?+d._idleOff.th.toFixed(3):null),
+    dy:w.map(d=>d._idleOff?+d._idleOff.dy.toFixed(1):null),
+    h:w.map(d=>Math.round(d.h||48)),
+    tr:w.map(d=>d.el?d.el.style.transform:null)};}"""
 
 FAILS = []
 
@@ -64,7 +66,6 @@ def main():
             pg.wait_for_timeout(300); t += 300
         if (pg.evaluate(MODE) or "") != "play":
             print("[%s] INCONCLUSIVE：进不了 play" % A.tag); br.close(); return
-        # 等队列建立
         ok_q = False
         for _ in range(30):
             pg.wait_for_timeout(200)
@@ -75,21 +76,30 @@ def main():
             check("I1", False, "产品里没有待发队列（`__gmq.born/loaded` 均为空）—— 负对照应红")
             print("[%s] VERDICT: %s" % (A.tag, "IDLEANIM_BAD")); br.close(); return
 
-        rows = []
+        rows, trs, hh = [], set(), 48
         for _ in range(A.frames):
-            rows.append(pg.evaluate(SNAP))
+            s = pg.evaluate(SNAP)
+            rows.append(s)
+            if s.get("h"):
+                hh = s["h"][0]
+            for tr in (s.get("tr") or []):
+                if tr:
+                    trs.add(tr)
             pg.wait_for_timeout(A.interval)
 
-        lths = {r["lth"] for r in rows if r["lth"] is not None}
-        wths = {v for r in rows for v in r["wth"]}
-        ltrs = {r["ltr"] for r in rows if r["ltr"]}
-        print("[%s] 采样 %d 帧 ｜ 队首 th 取值 %d 种 ｜ 排队成员 th 取值 %d 种 ｜ transform %d 种"
-              % (A.tag, len(rows), len(lths), len(wths), len(ltrs)))
-        check("I1", len(lths) >= 3, "★**队首在连续摇摆**（th 取值 %d ≥ 3）" % len(lths))
-        check("I2", len(wths) >= 3, "★**排队成员在动**（th 取值 %d ≥ 3）" % len(wths))
-        check("I3", len(ltrs) >= 3,
-              "★**渲染真的在更新**（DOM transform %d 种 ≥ 3）—— 防「状态在跑、画面不动」的假绿"
-              % len(ltrs))
+        ths = {v for r in rows for v in (r["th"] or []) if v is not None}
+        dytop = max([abs(v) for r in rows for v in (r["dy"] or []) if v is not None] + [0])
+        sts = {v for r in rows for v in (r["st"] or []) if v}
+        jumped = any(v != 0 for v in ths) or bool(sts & {"air", "land", "wind"})
+        print("[%s] 采样 %d 帧(~%.1fs) ｜ 状态集 %s ｜ th 种类 %d ｜ |dy| 峰值 %.1f ｜ 字高 %d ｜ transform %d 种"
+              % (A.tag, len(rows), len(rows) * A.interval / 1000.0, sorted(sts),
+                 len(ths), dytop, hh, len(trs)))
+        check("I1", jumped, "★**真的跳了**（状态 %s / th 非零取值 %d 种）"
+              % (sorted(sts & {"air", "land", "wind"}) or "-", len([v for v in ths if v])))
+        check("I2", 2.2 * hh <= dytop <= 3.4 * hh,
+              "★**跳约 3 个自身高度**（峰值 %.1fpx，允许 %.1f~%.1f）"
+              % (dytop, 2.2 * hh, 3.4 * hh))
+        check("I3", len(trs) >= 2, "★**渲染真的在更新**（DOM transform %d 种 ≥2）" % len(trs))
 
         print("[%s] 未过项：%s" % (A.tag, FAILS if FAILS else "无"))
         print("[%s] VERDICT: %s" % (A.tag, "IDLEANIM_OK" if not FAILS else "IDLEANIM_BAD"))

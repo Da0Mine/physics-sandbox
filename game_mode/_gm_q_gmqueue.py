@@ -45,6 +45,7 @@ SNAP = """()=>{const g=window.__game,G=window.__gmq;
                      st:G.loaded._qState,off:!!G.loaded._idleOff,tr:G.loaded.el?G.loaded.el.style.transform:null}:null,
     held:(function(){try{return !!(grab&&G.loaded&&grab.obj===G.loaded);}catch(e){return 'nograb';}})(),
     list:G.list.map(d=>({ch:d.ch,st:d._qState,x:Math.round(d.wx),y:Math.round(d.wy),
+                         ast:d._idleA?d._idleA.state:null,
                          off:!!d._idleOff,tr:d.el?d.el.style.transform:null})),
     pull:Math.round(g.sl.pull||0), shots:(g.shots||[]).length,
     slingX:Math.round(g.sl.rx-g.CAM.x), slingY:Math.round(g.sl.ry),
@@ -120,16 +121,23 @@ def main():
         check("Q3", blocked is True,
               "★**地面成员不可抓**（拖 60px 纹丝不动、也不会被误装填）")
 
-        # ---- Q4 队列成员有待机动画 ----
-        trs = set()
+        # ---- Q4 队列成员**常态静止**（v7i-22 用户口径：不要跳舞，隔几秒跳一下就行）----
+        #   硬断言：凡是 `idle` 态的那一帧，`_idleOff` 必须为空（= 完全不摇摆）；
+        #   `air/wind/land` 期间才允许有偏移。★这条能把"又在跳舞"钉住。
+        bad_frames, jump_seen = 0, 0
         for _ in range(A.frames):
             st = pg.evaluate(SNAP)
             for r in st["list"]:
-                if r["st"] == "wait" and r["tr"]:
-                    trs.add(r["tr"])
+                if r["st"] != "wait":
+                    continue
+                if r["ast"] == "idle" and r["off"]:
+                    bad_frames += 1
+                if r["ast"] in ("air", "wind", "land"):
+                    jump_seen += 1
             pg.wait_for_timeout(90)
-        check("Q4", len(trs) >= 3,
-              "★**队列成员有动画**：DOM transform 出现 %d 种取值（≥3）" % len(trs))
+        check("Q4", bad_frames == 0,
+              "★**常态静止**（idle 帧带偏移的次数 = %d，须 0；采样期跳跃帧 %d）"
+              % (bad_frames, jump_seen))
 
         # ---- Q5 抓握即停 ----
         st2 = pg.evaluate(SNAP)
@@ -170,6 +178,28 @@ def main():
         check("Q7", not leftover,
               "★**发射后无残留**：队列里没有被误吸回的位置异常项（实测 %d 个）"
               % len(leftover))
+
+        # ---- Q8 镜头跟随时，地面成员必须"跟着世界走"（不能粘在画面上）----
+        #   用户实测 bug（v7i-23）：「视角跟随发射体移动时，那几个待在地上的符号
+        #   **也跟着视角运动**」。根因是站位存的是屏幕坐标、每帧又硬钉回屏幕。
+        #   正确关系：`屏幕 wx = 世界 _qHome.x − CAM.x`。
+        CAMJS = """()=>{const g=window.__game,G=window.__gmq;
+          const w=G.list.filter(d=>d._qState==='wait');
+          return {camx:Math.round(g.CAM.x),
+                  wx:w.map(d=>Math.round(d.wx)),
+                  home:w.map(d=>Math.round(d._qHome?d._qHome.x:0))};}"""
+        a = pg.evaluate(CAMJS)
+        pg.wait_for_timeout(700)
+        b = pg.evaluate(CAMJS)
+        # ★不要求"镜头必须在 700ms 内移动"（跟飞会停在落点）——
+        #   要验的是**关系式**：屏幕 wx 必须等于 世界 − camx。这只在"粘屏幕"的实现下不成立。
+        okQ8 = bool(b["wx"]) and all(
+            abs((h - b["camx"]) - wx) <= 3
+            for h, wx in zip(b["home"], b["wx"]))
+        print("[%s] Q8 读数：camx %d → %d ｜ wx %s ｜ 世界 %s（应满足 wx = 世界 − camx）"
+              % (A.tag, a["camx"], b["camx"], b["wx"], b["home"]))
+        check("Q8", okQ8,
+              "★**地面成员跟着世界走**（wx 应等于 世界−camx；粘屏幕的实现下这条必红）")
 
         print("[%s] 未过项：%s" % (A.tag, FAILS if FAILS else "无"))
         print("[%s] VERDICT: %s" % (A.tag, "GMQUEUE_OK" if not FAILS else "GMQUEUE_BAD"))

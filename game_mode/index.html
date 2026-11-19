@@ -17971,7 +17971,12 @@ init();
     for(var j=0;j<cand.length;j++){
       var c=cand[j];
       c._q=true; c._qState='wait';
-      c._qHome={x:c.wx||0, y:c.wy||0};
+      /* ★★★v7i-23（2026-11-20）**站位必须存世界坐标** —— 用户实测 bug：
+       *   「视角跟随发射体移动时，那几个待在地上的符号**也跟着视角运动**」。
+       *   原因是这里原先存的是**屏幕** `wx`，而每帧又硬把它钉回这个屏幕值 ⇒
+       *   镜头一移，它们就粘在画面上不动（等价于"跟着镜头走"）。
+       *   ⇒ 存世界 x（屏幕 x + CAM.x），每帧再换算回屏幕。`wy` 相机只横移，同值。 */
+      c._qHome={x:(c.wx||0)+(CAM.x||0), y:c.wy||0};
     }
     GMQ.list=cand;
     GMQ.born=true;
@@ -17992,8 +17997,11 @@ init();
     return true;                              /* 其余队列成员一律拒绝 */
   };
   function gmQueueStartHop(d){
+    /* ★v7i-23：起点按**世界坐标**换算成当前屏幕位（镜头若已移开也不会从错的地方起跳） */
+    var _hx=(d._qHome?d._qHome.x-(CAM.x||0):(d.wx||0));
+    var _hy=(d._qHome?d._qHome.y:(d.wy||0));
     GMQ.hop={d:d, t:0, dur:GMQ_HOP_T,
-             fx:d.wx||0, fy:d.wy||0,
+             fx:_hx, fy:_hy,
              tx:slingScreenX(), ty:sl.ry};
     d._qState='hop';
   }
@@ -18010,6 +18018,10 @@ init();
       var kk=Math.min(1,H.t/H.dur);
       var e=kk<0.5?(2*kk*kk):(1-Math.pow(-2*kk+2,2)/2);       /* easeInOutQuad */
       var d=H.d;
+      /* ★v7i-23：镜头可能正在跟飞（`CAM.x` 每帧变）⇒ 起点/终点都按**本帧**重算，
+       *   否则补位会在"旧屏幕位"和"新弹弓位"之间乱跳。 */
+      H.tx=slingScreenX(); H.ty=sl.ry;
+      if(d&&d._qHome){ H.fx=d._qHome.x-(CAM.x||0); H.fy=d._qHome.y; }
       if(!d||d.dead){ GMQ.hop=null; }
       else{
         d.wx=H.fx+(H.tx-H.fx)*e;
@@ -18044,7 +18056,12 @@ init();
       var q=GMQ.list[i];
       if(!q||q.dead)continue;
       if(q._qState!=='wait')continue;
-      if(q._qHome){ q.wx=q._qHome.x; q.wy=q._qHome.y; q._qLock={x:q._qHome.x, y:q._qHome.y}; }
+      if(q._qHome){
+        /* ★v7i-23：**世界 → 屏幕**（镜头动时跟着世界走，而不是粘在画面上） */
+        q.wx=q._qHome.x-(CAM.x||0);
+        q.wy=q._qHome.y;
+        q._qLock={x:q.wx, y:q.wy};
+      }
       q.vx=0; q.vy=0;
       if(q.state==='grab')q.state='free';
     }
@@ -18128,7 +18145,7 @@ init();
     /* ★v7i-21：摇摆幅度/频率对齐录屏（±17°、周期 ~2.4s），大动作降频作点缀 */
     return {state:'idle',t:0,dx:0,dy:0,th:0,sx:1,sy:1,jumpH:0,dur:null,
             flip:false,flipDir:1,flipFull:false,bounce:0,peekDir:1,boost:1,
-            nextAt:2.0+Math.random()*3.0,phase:Math.random()*6.2832,
+            nextAt:4.0+Math.random()*6.0,phase:Math.random()*6.2832,
             swayW:2.0+Math.random()*1.1,swayA:0.26+Math.random()*0.14};
   }
   /* ★★★v7i-20：**多实例** —— ①弹弓上的那个（继续用 `sl.idle`，判据也读它，带"待发站位"
@@ -18223,19 +18240,19 @@ init();
             A.dur={wind:0.09,air:0.24+Math.random()*0.10,land:0.18};
             A.state='wind'; A.t=0;
           }else{
-            A.state='idle'; A.t=0; A.nextAt=2.0+Math.random()*3.0;
+            A.state='idle'; A.t=0; A.nextAt=4.0+Math.random()*6.0;
           }
         }
         break;
       case 'squash':
         kk=Math.min(1,A.t/A.dur.squash); s=Math.sin(Math.PI*kk);
         A.sy=1-0.36*s; A.sx=1+0.30*s; A.dy=-8*s;
-        if(kk>=1){A.sy=1;A.sx=1;A.dy=0;A.state='idle';A.t=0;A.nextAt=2.0+Math.random()*3.0;}
+        if(kk>=1){A.sy=1;A.sx=1;A.dy=0;A.state='idle';A.t=0;A.nextAt=4.0+Math.random()*6.0;}
         break;
       case 'peek':
         kk=Math.min(1,A.t/A.dur.peek); s=Math.sin(Math.PI*kk);
         A.th=A.peekDir*0.14*s; A.dx=A.peekDir*9*s; A.dy=-4*s;
-        if(kk>=1){A.th=0;A.dx=0;A.dy=0;A.state='idle';A.t=0;A.nextAt=2.0+Math.random()*3.0;}
+        if(kk>=1){A.th=0;A.dx=0;A.dy=0;A.state='idle';A.t=0;A.nextAt=4.0+Math.random()*6.0;}
         break;
     }
   }
