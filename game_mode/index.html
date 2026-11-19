@@ -4659,13 +4659,17 @@ function tokList(B){
   for(var i=0;i<t.length;i++){if(t[i]&&!t[i].body)t[i].body=B;}
   return t;
 }
-function place(g,x,y,rot,sc,show){
+function place(g,x,y,rot,sc,show,scy){
   var e=g.el;
   if(!show){e.style.display='none';return;}
   e.style.display='';
   e.style.left=(x-g.w/2)+'px';
   e.style.top=(y-g.h/2)+'px';
-  var t='rotate('+(rot||0)+'rad) scale('+(sc==null?1:sc)+')';
+  /* ★★★v7i-19（2026-11-19）：多一个**可选的纵向缩放** `scy` —— 待机动画的「压扁/拉长」
+   *   需要 `scale(sx,sy)` 两个轴不同，而原来只能等比 `scale(sc)`。
+   *   ★不传 `scy` 时行为与改前**逐字等价**（`_sy=_sx`），全部既有调用点不受影响。 */
+  var _sx=(sc==null?1:sc), _sy=(scy==null?_sx:scy);
+  var t='rotate('+(rot||0)+'rad) scale('+_sx+','+_sy+')';
   if(e.style.transform!==t)e.style.transform=t;
 }
 function placeLetter(d){
@@ -4682,7 +4686,19 @@ function placeLetter(d){
     var s=slot(d.body,d);
     place(d,s.x,s.y,d.body.th||0,1,true);
   }else if(d.state==='free'||d.state==='grab'){
-    place(d,d.wx||0,d.wy||0,0,1,true);
+    /* ★★★v7i-19：待发字符的**渲染偏移**（动画只改这里，物理量一个不碰）。
+     *   命中条件：`d._idleOff` 由 `gmIdleTick()` 每帧写到"弹弓上挂着的那一个字符"身上
+     *   （偏移全为 0 时它被置 null）。
+     *   ★★**为什么不在这里直接读 `sl`**：`placeLetter`（L4671）在**外层作用域**，
+     *     而 `sl` 定义在 L17001 的 IIFE 里 ⇒ 直接引用会抛 `sl is not defined`
+     *     把页面初始化打断（实测：永远停在 `intro`、物品栏不建、`[data-gmitem]` 数 0）。
+     *     ⇒ 改由字符自己携带偏移（`_idleOff`），两个作用域零耦合。 */
+    var _A=d._idleOff||null;
+    if(_A){
+      place(d,(d.wx||0)+_A.dx,(d.wy||0)+_A.dy,_A.th,_A.sx,true,_A.sy);
+    }else{
+      place(d,d.wx||0,d.wy||0,0,1,true);
+    }
   }
   // progressive fade while a free letter is being consumed by the black hole
   d.el.style.opacity=(d.fade!=null)?d.fade:'';
@@ -16998,7 +17014,12 @@ init();
   var firstBuild=true;      // 首帧建塔的标志（§9 不在启动时建，见那里的注释）
   /* ★★第十四批 ④：`loadWhole` = 挂在弹弓上的这一发是**整体**（mc² 公式体），
    *   而不是"某一个被摘出来的字形"。有了它，`sl.load` 为 null 就不再等于"没挂上"。 */
-  var sl={x:0,base:0,hip:0,restY:0,rx:0,ry:0,tl:0,tr:0,load:null,loadB:null,loadWhole:false,pull:0,pdx:0,pdy:0,cancelCD:0,disarm:false};
+  var sl={x:0,base:0,hip:0,restY:0,rx:0,ry:0,tl:0,tr:0,load:null,loadB:null,loadWhole:false,pull:0,pdx:0,pdy:0,cancelCD:0,disarm:false,
+    /* ★★★v7i-19（2026-11-19）：待发字符的**待机小动作**状态（纯渲染，见 `gmIdleTick`）。
+     *   `who` = 这份动画绑在哪个字符上（换人即复位），其余字段是当前帧的偏移量。 */
+    idle:{who:null,t:0,state:'idle',dx:0,dy:0,th:0,sx:1,sy:1,nextAt:0.6,phase:0,
+          swayW:1.2,swayA:0.06,jumpH:0,dur:null,flip:false,flipDir:1,flipFull:false,
+          bounce:0,peekDir:1}};
   function relayout(){
     /* ★固定 x，**不乘 W**（见 §1 的 SLING_X/TOWER_GAP 注释）。 */
     sl.x=SLING_X;
@@ -17867,6 +17888,162 @@ init();
     sl.pdx=_cl2.x-slingScreenX(); sl.pdy=_cl2.y-sl.ry;
     sl.pull=_cl2.d;
     if(_cl2.clamped)slingPinHeld(_cl2.x,_cl2.y);
+  }
+  /* ═══════════════════════════════════════════════════════════════════════
+   * ★★★v7i-19（2026-11-19）**待发字符的待机小动作**
+   *
+   * 用户口径：「就像**愤怒的小鸟**一样，字符在下面等待时会**随机跳动**，或者**翻个跟头**，
+   *   动作要**灵动**」；参考 `jianjimi.cn/static/desktop-bounce/`（桌面蹦迪，**闭源**：
+   *   单文件 EXE，GitHub 上只有无关的 `IconRave`）的「律动 / 自由 / 海浪」那一组动效。
+   *
+   * ★**铁律：只改渲染。** 动画产出的是 `place()` 的位置偏移 / 旋转 / 双轴缩放，
+   *   `d.wx/wy`、`d.gx/gy/`、`d.gvx/gvy`、`sl.pull/pdx/pdy` **一个都不写**
+   *   ⇒ 物理、弹道、判据全部零污染（这正是不去碰 `stepShots` 的原因）。
+   *
+   * ★**只在"待发"时播放**：已挂上弹弓（`sl.load`）+ 自由字符路径（整颗体不参与）
+   *   + `pull < IDLE_PULL_GATE`（没在拉弓）+ `CAM.mode==='play'`。
+   *   一拉弓立即**平滑归零**（不让跳动干扰瞄准手感），换人/卸下/出 play 立即复位。
+   *
+   * ★节奏是**错峰随机**的：每轮 0.4~1.6s 随机挑一个动作，避免像机器循环。
+   * ═══════════════════════════════════════════════════════════════════════ */
+  /* ★★v7i-19 实测修正：阈值原先定 8，但**装填本身就有约 7px 的固有偏差**
+   *   （实测装填到锚点后 `sl.pull=7`）⇒ 两个分支每帧交替、"拉弓即停"把 `A.t` 一路清零，
+   *   动作永远触发不了（`t` 在 0~0.03 之间抖）。改为 26：既盖住装填偏差，
+   *   又远小于玩家真拉弓的位移（一次拖动 ≥40px）。 */
+  var IDLE_PULL_GATE=26;
+  /* ★★v7i-19 实测调参（`_lab_idle_preview.png` 第一版）：字符**埋在 60px 宽的叉口里**，
+   *   木叉把左右挡住 ⇒ 16~38px 的跳动几乎看不出来（"灵动"出不来）。
+   *   ⇒ 待发时给它一个**站位提升**：抬高 `IDLE_LIFT`、放大 `IDLE_GROW`，
+   *     让它坐在叉口上沿；`boost` 做 0→1 平滑，**拉弓时平滑退回**（见 `gmIdleTick`），
+   *     不会在松手瞬间"弹一下"。 */
+  var IDLE_LIFT=13, IDLE_GROW=0.20;
+  function idleResetAnim(){
+    var A=sl.idle;
+    A.t=0; A.state='idle'; A.dx=0; A.dy=0; A.th=0; A.sx=1; A.sy=1; A.jumpH=0; A.flip=false; A.bounce=0;
+    A.boost=1;   /* ★首次就位：装填瞬间就抬起+放大，不要"慢慢浮上来"（实测 0.3s 的爬升很别扭） */
+    A.nextAt=0.30+Math.random()*0.80;
+    A.phase=Math.random()*6.2832;
+    A.swayW=0.85+Math.random()*0.85;
+    A.swayA=0.060+Math.random()*0.060;
+  }
+  function idlePick(){
+    var A=sl.idle, r=Math.random();
+    if(r<0.36){                                    /* 小跳（可能连跳） */
+      A.state='wind'; A.t=0; A.jumpH=34+Math.random()*34; A.flip=false;
+      A.dur={wind:0.12,air:0.30+Math.random()*0.16,land:0.20};
+      A.bounce=(Math.random()<0.28)?1:0;
+    }else if(r<0.60){                              /* 翻跟头（整圈 / 半翻回弹） */
+      A.state='wind'; A.t=0; A.jumpH=52+Math.random()*36; A.flip=true;
+      A.flipFull=(Math.random()<0.65);
+      A.flipDir=(Math.random()<0.5)?1:-1;
+      A.dur={wind:0.13,air:0.46+Math.random()*0.20,land:0.22};
+      A.bounce=0;
+    }else if(r<0.82){                              /* 原地压扁回弹 */
+      A.state='squash'; A.t=0; A.dur={squash:0.30+Math.random()*0.16}; A.bounce=0;
+    }else{                                         /* 左右张望 */
+      A.state='peek'; A.t=0; A.peekDir=(Math.random()<0.5)?-1:1;
+      A.dur={peek:0.45+Math.random()*0.30}; A.bounce=0;
+    }
+  }
+  function gmIdleTick(dt){
+    var A=sl.idle;
+    /* 谁在待发：只认**自由字符**路径（整颗体 mc² 走另一套渲染，这里不碰） */
+    if(!sl.load||sl.loadWhole){
+      if(A.who){ A.who._idleOff=null; A.who=null; idleResetAnim(); }
+      return;
+    }
+    if(A.who!==sl.load){ A.who=sl.load; idleResetAnim(); }
+    /* 拉弓中 / 镜头不在 play：**平滑归位**，不推进动作（不干扰瞄准） */
+    if(CAM.mode!=='play'||sl.pull>IDLE_PULL_GATE){
+      var k=Math.min(1,dt*14);
+      A.dx+=(0-A.dx)*k; A.dy+=(0-A.dy)*k; A.th+=(0-A.th)*k;
+      A.sx+=(1-A.sx)*k; A.sy+=(1-A.sy)*k;
+      A.state='idle'; A.t=0;
+    }else{
+      A.t+=dt;
+      idleStep(A);
+    }
+    /* 发布给渲染层：只写**字符自己**的 `_idleOff`（`placeLetter` 读它，见那里的注释）。
+     *   ★`boost` = "待发站位"的平滑权重：待发时 →1（抬高 + 放大），拉弓/卸下 →0。
+     *     它乘在 `IDLE_LIFT/IDLE_GROW` 上，所以退回是**连续**的，不会在拉弓瞬间跳一下。 */
+    var want=(CAM.mode==='play'&&sl.pull<=IDLE_PULL_GATE)?1:0;
+    A.boost=(A.boost||0)+((want-(A.boost||0))*Math.min(1,dt*12));
+    var _dy=A.dy-((A.boost>0.001)?IDLE_LIFT*A.boost:0);
+    var _g=1+IDLE_GROW*A.boost;
+    var _sx=A.sx*_g, _sy=A.sy*_g;
+    var still=(Math.abs(_dy)<0.01&&Math.abs(A.dx)<0.01&&Math.abs(A.th)<1e-4&&
+               Math.abs(_sx-1)<1e-4&&Math.abs(_sy-1)<1e-4);
+    if(still){
+      if(A.who)A.who._idleOff=null;
+    }else if(A.who){
+      A.who._idleOff={dx:A.dx,dy:_dy,th:A.th,sx:_sx,sy:_sy};
+      /* ★★★ **必须主动请求一次重绘**：`placeLetter` 只在位置/状态变化时被主循环调用，
+       *   而待发时字符**站着不动**（`wx/wy` 恒定）⇒ 没人再调它 ⇒ transform 会**冻结在
+       *   装填那一刻**（实测铁证：`_idleOff.sx` 从 1.184 变到 1.467，DOM 的
+       *   `transform` 十帧都是 `scale(1.01302, 1.02008)`）。这就是第一版"看不出动画"
+       *   的真正原因 —— 状态机一直在跑，画面一帧没动。
+       *   `place()` 内部有字符串比较，值没变时不会重复写样式，所以每帧调是安全的。 */
+      if(typeof placeLetter==='function')placeLetter(A.who);
+    }
+  }
+  /* 状态机本体（从 `gmIdleTick` 拆出来，只负责把 `A` 推进一帧） */
+  function idleStep(A){
+    var kk,e,s;
+    switch(A.state){
+      case 'idle':
+        A.th=A.swayA*Math.sin(A.t*A.swayW+A.phase);
+        A.sy=1+0.030*Math.sin(A.t*1.5+A.phase);
+        A.sx=1/A.sy;
+        A.dx=0; A.dy=0;
+        if(A.t>=A.nextAt)idlePick();
+        break;
+      case 'wind':                                  /* 起跳前下蹲压扁（预备动作） */
+        kk=Math.min(1,A.t/A.dur.wind); e=Math.sin(Math.PI*kk);
+        A.sy=1-0.30*e; A.sx=1+0.26*e; A.dy=4*e; A.th*=0.88;
+        if(kk>=1){A.state='air';A.t=0;}
+        break;
+      case 'air':                                   /* 抛物线 + 空中拉长 (+可选翻转) */
+        kk=Math.min(1,A.t/A.dur.air);
+        A.dy=-A.jumpH*4*kk*(1-kk)+4*(1-kk);
+        s=0.24*Math.sin(Math.PI*kk);
+        A.sy=1+s; A.sx=1-s*0.6;
+        if(A.flip){
+          e=(kk<0.5)?(2*kk*kk):(1-Math.pow(-2*kk+2,2)/2);
+          A.th=A.flipDir*(A.flipFull?6.2831853:3.1415927)*e;
+        }
+        if(kk>=1){
+          A.state='land'; A.t=0; A.dy=0;
+          A.th=(A.flip&&!A.flipFull)?(A.flipDir*3.1415927):0;
+        }
+        break;
+      case 'land':                                  /* 落地压扁 → 弹回（可连跳） */
+        kk=Math.min(1,A.t/A.dur.land); s=Math.sin(Math.PI*kk);
+        var amp=(A.jumpH>40)?0.34:0.26;
+        A.sy=1-amp*s*(1-kk*0.45);
+        A.sx=1+amp*0.78*s*(1-kk*0.45);
+        if(A.flip&&!A.flipFull)A.th=A.flipDir*3.1415927*Math.max(0,1-kk*2.2);
+        if(kk>=1){
+          A.sy=1; A.sx=1;
+          if(A.bounce>0){
+            A.bounce--; A.jumpH=12+Math.random()*12; A.flip=false;
+            A.dur={wind:0.09,air:0.24+Math.random()*0.10,land:0.18};
+            A.state='wind'; A.t=0;
+          }else{
+            A.state='idle'; A.t=0; A.nextAt=0.30+Math.random()*0.85;
+          }
+        }
+        break;
+      case 'squash':
+        kk=Math.min(1,A.t/A.dur.squash); s=Math.sin(Math.PI*kk);
+        A.sy=1-0.36*s; A.sx=1+0.30*s; A.dy=-8*s;
+        if(kk>=1){A.sy=1;A.sx=1;A.dy=0;A.state='idle';A.t=0;A.nextAt=0.30+Math.random()*0.85;}
+        break;
+      case 'peek':
+        kk=Math.min(1,A.t/A.dur.peek); s=Math.sin(Math.PI*kk);
+        A.th=A.peekDir*0.14*s; A.dx=A.peekDir*9*s; A.dy=-4*s;
+        if(kk>=1){A.th=0;A.dx=0;A.dy=0;A.state='idle';A.t=0;A.nextAt=0.30+Math.random()*0.85;}
+        break;
+    }
   }
   /* 松手发射。★在**捕获阶段**监听 pointerup：抢在主程序那条（document 冒泡阶段）之前，
    * 成功发射就吞掉本次事件 —— 否则主程序会把弹丸当成「丢在空白处的 m」而 spawn 成一个
@@ -19859,6 +20036,10 @@ init();
       gmFieldTick();
       if(sl.cancelCD&&sl.cancelCD>0)sl.cancelCD-=dt;
       tickLoad();
+      /* ★★★v7i-19：待发字符的待机动画。**必须紧跟 `tickLoad()`** ——
+       *   ① 那里刚更新完 `sl.pull`（动画要靠它做"拉弓即停"的门）；
+       *   ② 排在渲染之前 ⇒ 本帧 `placeLetter` 读到的是本帧的偏移（不落后一帧）。 */
+      gmIdleTick(dt);
       /* 玩法层的绘制必须与主程序 `render()` 用**同一套相机变换**，
        * 否则镜头一移开，弹弓与碎块就留在原地、与场景错位。 */
       camTransform(true);

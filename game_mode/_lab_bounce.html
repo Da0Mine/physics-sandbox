@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>m 待机动画实验 · bounce lab v2</title>
+<style>
+  html,body{margin:0;background:#0e1116;color:#8b95a6;font:13px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}
+  #wrap{padding:18px}
+  canvas{display:block;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+  .hint{margin:10px 2px 0}
+  code{color:#c9d4e6}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="cv" width="1180" height="460"></canvas>
+  <div class="hint">实验页 v2：影子 / 二次回弹 / 大幅度翻跟头。<b>只动这里，不影响产品。</b></div>
+</div>
+<script>
+(() => {
+  const cv = document.getElementById('cv');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const BASE_Y = H - 88;
+  const FONT = 'italic 700 80px Georgia,"Times New Roman",serif';
+  const INK = '#26221c';
+  const PAPER = '#f4f1ea';
+
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const sine01 = t => Math.sin(Math.PI * t);
+
+  class MLetter {
+    constructor(i, n) {
+      this.i = i;
+      this.x0 = 112 + i * ((W - 224) / (n - 1)) + rnd(-5, 5);   // 位置微差，破掉队列感
+      this.baseShift = rnd(-4, 4);                                // 基线微差
+      this.phase = rnd(0, Math.PI * 2);
+      this.swayAmp = rnd(0.04, 0.085);
+      this.swayW = rnd(0.9, 1.7);
+      this.t = 0;
+      this.state = 'idle';
+      this.dy = 0; this.th = 0; this.sx = 1; this.sy = 1; this.dx = 0;
+      this.nextAt = rnd(0.15 + i * 0.15, 0.55 + i * 0.26);
+      this.bounceQueue = 0;    // 连跳剩余次数
+    }
+
+    startAction() {
+      const r = Math.random();
+      if (r < 0.34) {
+        // 小跳
+        this.state = 'wind'; this.t = 0;
+        this.jumpH = rnd(46, 92);
+        this.doFlip = false;
+        this.dur = { wind: 0.14, air: rnd(0.36, 0.50), land: 0.26 };
+        this.bounceQueue = Math.random() < 0.30 ? 1 : 0;   // 30% 连跳
+      } else if (r < 0.60) {
+        // 翻跟头（抛更高）
+        this.state = 'wind'; this.t = 0;
+        this.jumpH = rnd(96, 148);
+        this.doFlip = true;
+        this.flipFull = Math.random() < 0.70;
+        this.flipDir = Math.random() < 0.5 ? 1 : -1;
+        this.dur = { wind: 0.15, air: rnd(0.52, 0.72), land: 0.28 };
+        this.bounceQueue = 0;
+      } else if (r < 0.80) {
+        // 原地压扁回弹
+        this.state = 'squash'; this.t = 0;
+        this.dur = { squash: rnd(0.34, 0.48) };
+        this.bounceQueue = 0;
+      } else {
+        // 左右张望
+        this.state = 'peek'; this.t = 0;
+        this.dur = { peek: rnd(0.55, 0.85) };
+        this.peekDir = Math.random() < 0.5 ? -1 : 1;
+        this.bounceQueue = 0;
+      }
+      // 8% 概率插一个“抖一抖”，让整体更像活物而不是循环机器
+      if (Math.random() < 0.08) {
+        this.state = 'shake'; this.t = 0;
+        this.dur = { shake: 0.16 };
+      }
+    }
+
+    step(dt) {
+      this.t += dt;
+      switch (this.state) {
+        case 'idle': {
+          this.th = this.swayAmp * Math.sin(this.t * this.swayW + this.phase);
+          this.sy = 1 + 0.014 * Math.sin(this.t * 1.6 + this.phase);
+          this.sx = 1 / this.sy;
+          this.dy = 0; this.dx = 0;
+          if (this.t >= this.nextAt) this.startAction();
+          break;
+        }
+        case 'wind': {
+          const k = Math.min(1, this.t / this.dur.wind);
+          const e = sine01(k);
+          this.sy = 1 - 0.34 * e;         // 压得更狠
+          this.sx = 1 + 0.28 * e;
+          this.dy = 6 * e;                 // 下蹲
+          this.th *= 0.88;
+          this.dx *= 0.9;
+          if (k >= 1) { this.state = 'air'; this.t = 0; }
+          break;
+        }
+        case 'air': {
+          const k = Math.min(1, this.t / this.dur.air);
+          this.dy = -this.jumpH * 4 * k * (1 - k) + 6 * (1 - k);   // 从下蹲位起跳
+          const stretch = 0.28 * Math.sin(Math.PI * k);            // 空中拉长更明显
+          this.sy = 1 + stretch;
+          this.sx = 1 - stretch * 0.62;
+          if (this.doFlip) {
+            const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+            const span = this.flipFull ? Math.PI * 2 : Math.PI;
+            this.th = this.flipDir * span * e;
+            this.dx = this.flipDir * 10 * Math.sin(Math.PI * k);    // 翻转带一点横向漂移
+          } else {
+            this.th = this.swayAmp * 1.4 * Math.sin(k * Math.PI * 2 + this.phase);
+          }
+          if (k >= 1) {
+            this.state = 'land'; this.t = 0;
+            this.th = (this.doFlip && !this.flipFull) ? this.flipDir * Math.PI : 0;
+            this.dx = 0; this.dy = 0;
+          }
+          break;
+        }
+        case 'land': {
+          const k = Math.min(1, this.t / this.dur.land);
+          const s = Math.sin(Math.PI * k);
+          const amp = this.jumpH > 90 ? 0.40 : 0.30;
+          this.sy = 1 - amp * s * (1 - k * 0.45);
+          this.sx = 1 + amp * 0.8 * s * (1 - k * 0.45);
+          if (this.doFlip && !this.flipFull) {
+            this.th = this.flipDir * Math.PI * Math.max(0, 1 - k * 2.2);   // 倒着落地迅速翻回
+          }
+          if (k >= 1) {
+            this.sy = this.sx = 1;
+            this.state = 'idle'; this.t = 0;
+            if (this.bounceQueue > 0) {
+              // 连跳：立刻再来一个小跳
+              this.bounceQueue--;
+              this.jumpH = rnd(26, 46);
+              this.doFlip = false;
+              this.dur = { wind: 0.10, air: rnd(0.26, 0.36), land: 0.22 };
+              this.state = 'wind'; this.t = 0;
+            } else {
+              this.nextAt = rnd(0.4, 1.6);
+            }
+          }
+          break;
+        }
+        case 'squash': {
+          const k = Math.min(1, this.t / this.dur.squash);
+          const s = Math.sin(Math.PI * k);
+          this.sy = 1 - 0.32 * s;
+          this.sx = 1 + 0.26 * s;
+          this.dy = -8 * s;
+          if (k >= 1) {
+            this.sy = this.sx = 1; this.dy = 0;
+            this.state = 'idle'; this.t = 0; this.nextAt = rnd(0.38, 1.5);
+          }
+          break;
+        }
+        case 'peek': {
+          const k = Math.min(1, this.t / this.dur.peek);
+          const s = sine01(k);
+          this.th = this.peekDir * 0.15 * s;
+          this.dx = this.peekDir * 11 * s;
+          this.dy = -6 * s;
+          this.sy = 1 + 0.025 * s; this.sx = 1 - 0.025 * s;
+          if (k >= 1) {
+            this.th = 0; this.dx = 0; this.dy = 0;
+            this.state = 'idle'; this.t = 0; this.nextAt = rnd(0.5, 1.8);
+          }
+          break;
+        }
+        case 'shake': {
+          const k = Math.min(1, this.t / this.dur.shake);
+          const decay = (1 - k);
+          this.dx = Math.sin(k * Math.PI * 8) * 5 * decay;
+          this.th = Math.sin(k * Math.PI * 8 + 1.1) * 0.05 * decay;
+          this.sy = 1 - 0.05 * decay; this.sx = 1 + 0.04 * decay;
+          if (k >= 1) {
+            this.dx = 0; this.th = 0; this.sy = this.sx = 1;
+            this.state = 'idle'; this.t = 0; this.nextAt = rnd(0.4, 1.5);
+          }
+          break;
+        }
+      }
+    }
+
+    draw() {
+      // ── 影子：随离地高度变化（这一条是“有生命感”的关键）
+      const lift = Math.max(0, -this.dy);
+      const shadowScale = 1 - Math.min(0.55, lift / 260);
+      const shadowAlpha = 0.20 * shadowScale;
+      cx.save();
+      cx.translate(this.x0 + (this.dx || 0), BASE_Y + 14 + this.baseShift);
+      cx.scale(1, 0.24);
+      cx.beginPath();
+      cx.arc(0, 0, 30 * shadowScale + 8, 0, Math.PI * 2);
+      cx.fillStyle = `rgba(38,34,28,${shadowAlpha.toFixed(3)})`;
+      cx.fill();
+      cx.restore();
+
+      // ── 字符本体
+      cx.save();
+      cx.translate(this.x0 + (this.dx || 0), BASE_Y + this.dy + this.baseShift);
+      cx.rotate(this.th || 0);
+      cx.scale(this.sx, this.sy);
+      cx.font = FONT;
+      cx.textAlign = 'center';
+      cx.textBaseline = 'alphabetic';
+      cx.fillStyle = INK;
+      cx.fillText('m', 0, 0);
+      cx.globalAlpha = 0.14;
+      cx.fillStyle = '#ffffff';
+      cx.fillText('m', -1.5, -2);
+      cx.restore();
+    }
+  }
+
+  const N = 8;
+  const letters = Array.from({ length: N }, (_, i) => new MLetter(i, N));
+
+  function drawGround() {
+    cx.fillStyle = PAPER;
+    cx.fillRect(0, 0, W, H);
+    cx.strokeStyle = 'rgba(38,34,28,.14)';
+    cx.lineWidth = 2;
+    cx.beginPath();
+    cx.moveTo(40, BASE_Y + 16); cx.lineTo(W - 40, BASE_Y + 16);
+    cx.stroke();
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    drawGround();
+    for (const L of letters) { L.step(dt); L.draw(); }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  window.__lab = { letters };
+})();
+</script>
+</body>
+</html>
