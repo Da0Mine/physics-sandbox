@@ -17937,7 +17937,9 @@ init();
    *   ③ 发射成功后（`tryLaunch` 的自由字符分支）队首出队、下一个自动补位。
    * ═══════════════════════════════════════════════════════════════════════ */
   var GMQ={list:[], loaded:null, hop:null, born:false};
-  var GMQ_HOP_T=0.50, GMQ_HOP_ARC=46;
+  /* ★★v7i-21：补位的"跳过来"要**看得见** —— 0.5s/46px 太快太矮（用户：「补位的动画呢？
+   *   他**要跳过来**啊」）⇒ 0.85s + 弧高 92px，配合起跳压扁/落地回弹。 */
+  var GMQ_HOP_T=0.85, GMQ_HOP_ARC=92;
   /* 队列站位（屏幕系）：记每个成员"该站哪"，waiting 期间每帧吸回去（不许被别的东西推走） */
   function gmQueueSnapshot(d){
     if(d._qHome)return;
@@ -18005,10 +18007,18 @@ init();
         d.wx=H.fx+(H.tx-H.fx)*e;
         d.wy=H.fy+(H.ty-H.fy)*e - Math.sin(Math.PI*e)*GMQ_HOP_ARC;
         d._qLock={x:d.wx, y:d.wy};          /* ★权威位置（渲染与拉距都认它） */
+        /* ★v7i-21：起跳压扁 / 空中拉长 / 落地回弹 —— 让它看起来是"**跳**过来"而不是滑过来 */
+        var _sq=0;
+        if(kk<0.18)_sq=Math.sin(Math.PI*(kk/0.18));
+        else if(kk>0.82)_sq=Math.sin(Math.PI*((kk-0.82)/0.18));
+        var _hsy=(kk>0.18&&kk<0.82)?(1+0.13*Math.sin(Math.PI*kk)):(1-0.24*_sq);
+        d._idleOff={dx:0, dy:0, th:-0.14*Math.sin(Math.PI*kk)*(H.tx>H.fx?1:-1),
+                    sx:1/_hsy, sy:_hsy};
         d.vx=0; d.vy=0; d.gvx=0; d.gvy=0;
         if(kk>=1){
           d.wx=H.tx; d.wy=H.ty;
           d._qLock={x:H.tx, y:H.ty};
+          d._idleOff=null;                  /* 落地：交给常态摇摆 */
           d._qState='ready';
           GMQ.loaded=d;
           GMQ.hop=null;
@@ -18078,10 +18088,10 @@ init();
     var A=sl.idle;
     A.t=0; A.state='idle'; A.dx=0; A.dy=0; A.th=0; A.sx=1; A.sy=1; A.jumpH=0; A.flip=false; A.bounce=0;
     A.boost=1;   /* ★首次就位：装填瞬间就抬起+放大，不要"慢慢浮上来"（实测 0.3s 的爬升很别扭） */
-    A.nextAt=0.30+Math.random()*0.80;
+    A.nextAt=2.2+Math.random()*2.3;
     A.phase=Math.random()*6.2832;
-    A.swayW=0.85+Math.random()*0.85;
-    A.swayA=0.060+Math.random()*0.060;
+    A.swayW=2.0+Math.random()*1.1;
+    A.swayA=0.26+Math.random()*0.14;
   }
   function idlePick(){
     var A=sl.idle, r=Math.random();
@@ -18114,10 +18124,11 @@ init();
     if(typeof placeLetter==='function')placeLetter(d);
   }
   function idleNewState(){
+    /* ★v7i-21：摇摆幅度/频率对齐录屏（±17°、周期 ~2.4s），大动作降频作点缀 */
     return {state:'idle',t:0,dx:0,dy:0,th:0,sx:1,sy:1,jumpH:0,dur:null,
             flip:false,flipDir:1,flipFull:false,bounce:0,peekDir:1,boost:1,
-            nextAt:0.30+Math.random()*0.80,phase:Math.random()*6.2832,
-            swayW:0.85+Math.random()*0.85,swayA:0.060+Math.random()*0.060};
+            nextAt:2.2+Math.random()*2.3,phase:Math.random()*6.2832,
+            swayW:2.0+Math.random()*1.1,swayA:0.26+Math.random()*0.14};
   }
   /* ★★★v7i-20：**多实例** —— ①弹弓上的那个（继续用 `sl.idle`，判据也读它，带"待发站位"
    *   的抬高放大）②队列里 waiting 的每个成员（各自 `d._idleA`，平贴着地面跳）。
@@ -18125,17 +18136,22 @@ init();
   function gmIdleTick(dt){
     var cur=(GMQ.born&&GMQ.loaded)?GMQ.loaded
             :((!GMQ.born&&sl.load&&!sl.loadWhole)?sl.load:null);
-    var A=sl.idle;
     if(!cur){
-      if(A.who){ A.who._idleOff=null; A.who=null; idleResetAnim(); }
+      if(sl.idle.who){ sl.idle.who._idleOff=null; sl.idle.who=null; }
     }else{
-      if(A.who!==cur){ A.who=cur; idleResetAnim(); }
+      /* ★★v7i-21：弹弓上那个**也改用字符自己的 `_idleA`** —— 原来它走 `sl.idle`
+       *   这一个全局槽，换人/卸下时会被 `idleResetAnim()` 反复重置（实测：它的
+       *   `th/sy/dy` 两帧完全相同 = 动画停住，用户看到的就是"僵在那儿"）。
+       *   `sl.idle` 改成**指向当前那一个的状态对象**（判据仍可读 `__game.sl.idle`）。 */
+      if(!cur._idleA)cur._idleA=idleNewState();
+      sl.idle=cur._idleA;
+      sl.idle.who=cur;
+      var A=cur._idleA;
       var held=(grab&&grab.obj===cur);
       var calm=(held||CAM.mode!=='play'||sl.pull>IDLE_PULL_GATE);
       if(calm){
         if(held){
-          /* ★用户：「鼠标**抓握时**……动画就停止了」⇒ 抓住的**那一帧**全部硬切归位
-           *   （不做渐变：实测渐变 260ms 后 `_idleOff` 仍非空，判据读到"没停"）。 */
+          /* ★用户：「鼠标**抓握时**……动画就停止了」⇒ 抓住的**那一帧**全部硬切归位。 */
           A.dx=0; A.dy=0; A.th=0; A.sx=1; A.sy=1; A.boost=0;
           A.state='idle'; A.t=0;
         }else{
@@ -18148,11 +18164,10 @@ init();
         A.t+=dt;
         idleStep(A);
       }
-      var want=(!calm)?1:0;
+      var want=calm?0:1;
       A.boost=(A.boost||0)+((want-(A.boost||0))*Math.min(1,dt*12));
-      var _dy=A.dy-((A.boost>0.001)?IDLE_LIFT*A.boost:0);
       var _g=1+IDLE_GROW*A.boost;
-      idlePublish(cur,A.dx,_dy,A.th,A.sx*_g,A.sy*_g);
+      idlePublish(cur,A.dx,A.dy-IDLE_LIFT*A.boost,A.th,A.sx*_g,A.sy*_g);
     }
     /* 队列里排队的成员：平贴地面，只跳/翻/压扁，不做抬高放大 */
     if(GMQ.born){
@@ -18180,12 +18195,23 @@ init();
     var kk,e,s;
     switch(A.state){
       case 'idle':
-        A.th=A.swayA*Math.sin(A.t*A.swayW+A.phase);
-        A.sy=1+0.030*Math.sin(A.t*1.5+A.phase);
-        A.sx=1/A.sy;
-        A.dx=0; A.dy=0;
-        if(A.t>=A.nextAt)idlePick();
-        break;
+        /* ★★★v7i-21（2026-11-20）用户：「摆动**太慢**、动作太**僵硬**」——
+         *   对照录屏（8fps 抽帧）：图标是**持续大幅摇曳**（倾斜 20~30°、大小与上下都在变），
+         *   不是"偶尔动一下 + 平时微微抖"。旧实现 idle 态只有 `swayA≈0.05 rad`（3°）、
+         *   呼吸 1.2%，再叠每 0.3~1.1s 一次的小动作 ⇒ 视觉上就是**抽搐**。
+         *   ⇒ 常态改成**连续正弦**（三个轴不同相位，像海浪那样一直起伏）：
+         *     `th` ±0.30 rad(17°)｜`sy` ±13%｜`dy` ±10px，周期 1.9~3.1s。
+         *   ★大动作（跳/翻跟头）降频到 2.2~4.5s 一次，只作点缀，避免来回抽。 */
+        {
+          var phA=A.t*A.swayW+A.phase;
+          A.th=A.swayA*Math.sin(phA);
+          A.sy=1+0.13*Math.sin(phA+1.25);
+          A.sx=1/A.sy;
+          A.dy=10*Math.sin(phA+0.55);
+          A.dx=0;
+          if(A.t>=A.nextAt)idlePick();
+          break;
+        }
       case 'wind':                                  /* 起跳前下蹲压扁（预备动作） */
         kk=Math.min(1,A.t/A.dur.wind); e=Math.sin(Math.PI*kk);
         A.sy=1-0.30*e; A.sx=1+0.26*e; A.dy=4*e; A.th*=0.88;
