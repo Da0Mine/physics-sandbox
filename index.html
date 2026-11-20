@@ -22924,11 +22924,11 @@ function renderBugFixList(){
   }
   var h='';
   if(fixed.length){
-    h+='<tr class="fxsep"><td colspan="5">已修复 '+fixed.length+' 条 · 按修复时间，最新在上</td></tr>';
+    h+='<tr class="fxsep"><td colspan="5">已修复 '+fixed.length+' 条</td></tr>';
     for(var fi=0;fi<fixed.length;fi++)h+=rowHtml(fixed[fi]);
   }
   if(other.length){
-    h+='<tr class="fxsep"><td colspan="5">未修复 '+other.length+' 条 · 按提交时间，最新在上</td></tr>';
+    h+='<tr class="fxsep"><td colspan="5">未修复 '+other.length+' 条</td></tr>';
     for(var oi=0;oi<other.length;oi++)h+=rowHtml(other[oi]);
   }
   tb.innerHTML=h;
