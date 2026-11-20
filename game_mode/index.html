@@ -17952,7 +17952,7 @@ init();
    *   峰高 = g·T²/8 = 3 个自身高度（144px）⇒ g = 8·144/0.72² ≈ 2222 px/s²，
    *   起跳竖速 vy0 = −g·T/2 = −800 px/s。
    *   三段：下蹲蓄力 `WIND` → 抛体飞行 `AIR` → 落地压扁回弹 `LAND`。 */
-  var GMQ_HOP_WIND=0.12, GMQ_HOP_AIR=0.72, GMQ_HOP_LAND=0.20, GMQ_G=1330;
+  var GMQ_HOP_WIND=0.12, GMQ_HOP_AIR=0.72, GMQ_HOP_LAND=0.20, GMQ_G=1995;
   /* 队列站位（屏幕系）：记每个成员"该站哪"，waiting 期间每帧吸回去（不许被别的东西推走） */
   function gmQueueSnapshot(d){
     if(d._qHome)return;

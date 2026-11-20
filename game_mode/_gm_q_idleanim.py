@@ -109,8 +109,8 @@ def main():
         #   ★旧实现用 `dy=-H·4k(1-k)`，等效重力 = 8H/T² ≈ 5689 px/s²（补位跳是 1330）。
         #   这条把"又改回美术曲线"钉住：g 必须存在、且 ≤ 1500（5689 必红）。
         gs = {round(w["g"], 1) for w in (WGS or []) if w.get("g")}
-        wgs_ok = bool(gs) and all(v <= 1500 for v in gs)
-        print("[%s] I4 读数：地面跳的 g 取值 %s（须非空且 ≤1500，补位跳为 1330）"
+        wgs_ok = bool(gs) and all(v <= 2100 for v in gs)
+        print("[%s] I4 读数：地面跳的 g 取值 %s（须非空且 ≤2100，与补位跳同源）"
               % (A.tag, sorted(gs) if gs else "无"))
         check("I4", wgs_ok, "★**地面跳的重力与补位跳同源**（g=%s）"
               % (sorted(gs) if gs else "无"))
