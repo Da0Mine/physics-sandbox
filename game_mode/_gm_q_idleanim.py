@@ -39,6 +39,7 @@ SNAP = """()=>{const G=window.__gmq;
   if(!G||!G.born)return {noQ:true};
   const w=G.list.filter(d=>d._qState==='wait');
   return {n:G.list.length,
+    w:w.filter(d=>d._qState==='wait'&&d._idleA).map(d=>({g:d._idleA.g, h:d._idleA.jumpH})),
     st:w.map(d=>d._idleA?d._idleA.state:null),
     th:w.map(d=>d._idleOff?+d._idleOff.th.toFixed(3):null),
     dy:w.map(d=>d._idleOff?+d._idleOff.dy.toFixed(1):null),
@@ -76,10 +77,13 @@ def main():
             check("I1", False, "产品里没有待发队列（`__gmq.born/loaded` 均为空）—— 负对照应红")
             print("[%s] VERDICT: %s" % (A.tag, "IDLEANIM_BAD")); br.close(); return
 
-        rows, trs, hh = [], set(), 48
+        rows, trs, hh, WGS = [], set(), 48, []
         for _ in range(A.frames):
             s = pg.evaluate(SNAP)
             rows.append(s)
+            for item in (s.get("w") or []):
+                if item.get("g"):
+                    WGS.append(item)
             if s.get("h"):
                 hh = s["h"][0]
             for tr in (s.get("tr") or []):
@@ -100,6 +104,16 @@ def main():
               "★**跳约 3 个自身高度**（峰值 %.1fpx，允许 %.1f~%.1f）"
               % (dytop, 2.2 * hh, 3.4 * hh))
         check("I3", len(trs) >= 2, "★**渲染真的在更新**（DOM transform %d 种 ≥2）" % len(trs))
+
+        # ---- I4 地面跳的重力必须和补位跳同源（用户 v7i-25：「降低到和那个补位跳的一样」）----
+        #   ★旧实现用 `dy=-H·4k(1-k)`，等效重力 = 8H/T² ≈ 5689 px/s²（补位跳是 1330）。
+        #   这条把"又改回美术曲线"钉住：g 必须存在、且 ≤ 1500（5689 必红）。
+        gs = {round(w["g"], 1) for w in (WGS or []) if w.get("g")}
+        wgs_ok = bool(gs) and all(v <= 1500 for v in gs)
+        print("[%s] I4 读数：地面跳的 g 取值 %s（须非空且 ≤1500，补位跳为 1330）"
+              % (A.tag, sorted(gs) if gs else "无"))
+        check("I4", wgs_ok, "★**地面跳的重力与补位跳同源**（g=%s）"
+              % (sorted(gs) if gs else "无"))
 
         print("[%s] 未过项：%s" % (A.tag, FAILS if FAILS else "无"))
         print("[%s] VERDICT: %s" % (A.tag, "IDLEANIM_OK" if not FAILS else "IDLEANIM_BAD"))

@@ -18145,9 +18145,16 @@ init();
      *   要**灵动**，跳得**快**」⇒ 只有这一种动作：快跳 + 整圈翻滚。 */
     A.state='wind'; A.t=0;
     A.jumpH=3*(d.h||48);                       /* 3 个自身高度 */
+    /* ★★★v7i-25（2026-11-20）用户：「那些字符随机跳动的**重力加速度**大小还是**降低到和那个
+     *   补位跳的一样**吧」—— 原来用 `dy = -H·4k(1-k)`，等效重力 = 8H/T² ≈ **5689 px/s²**
+     *   （H=144、T=0.45），比补位跳的 1330 大 4 倍多，看着"啪"地弹一下。
+     *   ⇒ 改成与补位跳**同一套物理**：`g = GMQ_G`、`v₀ = −√(2gh)`、滞空 `T = 2|v₀|/g`
+     *     （H=144、g=1330 ⇒ v₀≈−619 px/s、T≈0.93s），竖直 `y = v₀t + ½gt²`。 */
+    A.g=GMQ_G;
+    A.vy0=-Math.sqrt(2*A.g*A.jumpH);
     A.flip=true; A.flipFull=true;
     A.flipDir=(Math.random()<0.5)?1:-1;
-    A.dur={wind:0.09, air:0.40+Math.random()*0.10, land:0.16};
+    A.dur={wind:0.09, air:2*Math.abs(A.vy0)/A.g, land:0.16};
     A.bounce=0;
   }
   /* 待机动画的唯一发布出口（多个字符共用；`place()` 内部有字符串比较，重复调安全） */
@@ -18235,14 +18242,15 @@ init();
         A.sy=1-0.30*e; A.sx=1+0.26*e; A.dy=4*e; A.th*=0.88;
         if(kk>=1){A.state='air';A.t=0;}
         break;
-      case 'air':                                   /* 抛物线 + 空中拉长 (+可选翻转) */
+      case 'air':                                   /* 物理抛体：竖直匀加速 + 匀速翻滚 */
+        /* ★v7i-25：与补位跳同一套物理（`g = GMQ_G`），不再用 `-H·4k(1-k)` 的美术曲线 */
         kk=Math.min(1,A.t/A.dur.air);
-        A.dy=-A.jumpH*4*kk*(1-kk)+4*(1-kk);
-        s=0.24*Math.sin(Math.PI*kk);
+        var _t2=A.t;
+        A.dy=A.vy0*_t2+0.5*A.g*_t2*_t2;
+        s=0.24*Math.exp(-_t2*7);              /* 起跳伸展 → 收身 */
         A.sy=1+s; A.sx=1-s*0.6;
         if(A.flip){
-          e=(kk<0.5)?(2*kk*kk):(1-Math.pow(-2*kk+2,2)/2);
-          A.th=A.flipDir*(A.flipFull?6.2831853:3.1415927)*e;
+          A.th=A.flipDir*(A.flipFull?6.2831853:3.1415927)*kk;   /* 翻滚：匀速一圈 */
         }
         if(kk>=1){
           A.state='land'; A.t=0; A.dy=0;
