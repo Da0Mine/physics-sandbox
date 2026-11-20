@@ -7708,6 +7708,17 @@ function attach(B,d){
   d.state='mem';
   B.mem.push(d);
   d.body=B;d.inBody=true;
+  /* ★★★2026-11-20（用户第四次反馈 + 原话：「炸开的字符 m 和以前的就不一样了…以前的 m 和 v 拼接时
+     他们俩都会有一个缩放的动画，但裂开后只有 v 会缩放，m 一直不动，就好像定住了一样」）：
+     **真凶在这里 —— 并入时补上质量基准。** `promoteFreeLetter` 对质量字母会设 `B.massG=d`（1745 行），
+     但本函数只做 `B.mem.push(d)`，**从不设 massG** ⇒
+     · 从面板拖 m 起手（m 是底座）⇒ promoteFreeLetter 已设 massG=m ⇒ 正常；
+     · **先拼出 v²/r、再把 m 拖上去** ⇒ m 只进 mem、`massG` 仍是 null ⇒
+       体没有质量基准 ⇒ `layoutBody` 只能退回 `mem[0]` 当基准、`keepMass` 直接 return、
+       质量/参数面板也读不到 m ⇒ 排版把 m 晾在原地 = 用户看到的「m 定住、只有 v 缩放」。
+     ★实测（_tmp_order.py，按用户顺序）：拖入 m 后 `mem="rm"` 而 `massG=null`，10 帧内 `B.x` 与 `m.sx` 均为 0 不动。
+     ★修法：并入的字母是质量字母且本体还没有质量基准时，补上 `B.massG=d`（与 promoteFreeLetter 同口径）。 */
+  if(isMass(d.type)&&!B.massG){B.massG=d;}
   /* ★R133h：字母并入物体后 = 由宿主的轨迹代表它（`trailOwner` 归一）⇒ 若这个字母自己
      开着轨迹（典型：撞碎出来的那条还在画），不接这一下同样会「并入即静默关闭」。
      ★口径与「原地提升」**刻意不同**：这里宿主与字母的历史位置不重合，点**不能倒**进去
@@ -10173,6 +10184,27 @@ function sameRodGroup(A,B){
   }
   return false;
 }
+/* ★★★2026-11-20（用户 bug `1791729903539` 逐字：「改成画笔画出的图像和右边下拉框里的字符之间
+   不会有碰撞效果，画笔的图像和左边下拉框里出来的图形仍会发生作用」）：
+   · 画笔图像 × 字符（公式/字母体）⇒ 不碰撞（画笔只是标记线，不该把字顶飞）
+   · 画笔图像 × 器件（下拉框里的图形）⇒ 仍然碰撞
+   ★怎么区分：wshape 是**器件工具标识**（rect/circle/tri/ring/trough/tub/arc）；
+     画笔随手画的没有 wshape（或为 poly）。这与 R132-9zq「可赋电荷白名单只看工具标识、
+     不做几何推断」同一口径 —— 不靠外观去猜形状。
+   ★地面/带子不算画笔图象（它们必须继续挡住一切）。 */
+function isPenStrokeBody(B){
+  if(!B||B.kind!=='W')return false;
+  if(B.gnd||B.belt)return false;
+  var ws=B.wshape||'';
+  return ws===''||ws==='poly';
+}
+function isCharFormulaBody(B){
+  if(!B||B.kind)return false;                 /* 只认表达式体，W/S/T 等结构体不算 */
+  return !!(B.massG||(B.glyphs&&B.glyphs.length)||(B.mem&&B.mem.length));
+}
+function penVsCharPair(A,B){
+  return (isPenStrokeBody(A)&&isCharFormulaBody(B))||(isPenStrokeBody(B)&&isCharFormulaBody(A));
+}
 function collideBodies(){
   function ext(B){
     var th=B.th||0,c=Math.abs(Math.cos(th)),s=Math.abs(Math.sin(th));
@@ -10232,6 +10264,8 @@ function collideBodies(){
         /* ★R131-39：**同碰撞组（铰链相连）⇒ 直接跳过手写碰撞**——它们允许互相重叠，
          *  只剩杆的约束把它们连在一起（消除接触/分离的边界抖动）。 */
         if(sameRodGroup(A,B))continue;
+  /* ★2026-11-20：画笔图象 ↔ 字符体 一律不碰（用户 bug 1791729903539）。 */
+  if(penVsCharPair(A,B))continue;
         var wr;
         if(AW&&!BW)wr=bndHit(A,B);                       // n already points A -> B
         else if(BW&&!AW){var wr2=bndHit(B,A);wr=wr2?{ov:wr2.ov,nx:-wr2.nx,ny:-wr2.ny}:null;}
@@ -21558,7 +21592,7 @@ var REC_APP_VER='R145';
  * 而 z6~z11 这些修复**都还没上线**——用户连续三次发来的录屏其实是**旧构建**录的，
  * 却因为 `env.ver` 都是 'R145' 而无法一眼分辨，白查了三轮（每次都要靠"这个态在当前
  * 构建上物理上不可能存在"反推）。有了 `bt`，打开录屏就知道它出自哪一批。 */
-var BUILD_TAG='R145-z18·1021-1617';   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
+var BUILD_TAG='R145-z25·1121-2230';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
  *   上一版写死 'R145-z11' 且从 z11 起没变过 ⇒ 历史记录里的版本号**分不出 z11 / z13 / z14**，
  *   用户拿它对照录屏时被我误判成"旧快照"。现在这个串只在文件真变了时才变。 */
 function recNow(){return +(performance.now()).toFixed(1);}
