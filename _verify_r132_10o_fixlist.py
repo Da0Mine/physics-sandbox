@@ -158,8 +158,11 @@ HEAD = ("()=>{var t=document.querySelectorAll('#fixbox thead th');var o=[];"
         "for(var i=0;i<t.length;i++)o.push(t[i].textContent.trim());return o;}")
 ROWS = ("()=>{var tb=document.getElementById('fixrows');if(!tb)return null;var o=[];"
         "var tr=tb.querySelectorAll('tr');"
-        "for(var i=0;i<tr.length;i++){var td=tr[i].querySelectorAll('td');var x=[];"
+        "for(var i=0;i<tr.length;i++){"
+        "if(tr[i].classList&&tr[i].classList.contains('fxsep'))continue;"
+        "var td=tr[i].querySelectorAll('td');if(td.length<5)continue;var x=[];"
         "for(var j=0;j<td.length;j++)x.push(td[j].textContent.trim());o.push(x);}return o;}")
+
 FMT = "()=>bugFixTime('1791077880063')"
 
 
@@ -266,6 +269,13 @@ def main():
             head == ["Bug 编号", "提交时间", "名称", "状态", "备注"], str(head))
 
         rows = pg.evaluate(ROWS) or []
+        # ★2026-11-20：列表已改成「已修复 / 未修复」两层渲染 ⇒ 页面顺序 ≠ BUGFIX_LIST 原序。
+        #   下面 U6f/U6e/U6d/U6c/U6b 全是按「第 N 行 = 第 N 批」切的 —— 先把 rows 按
+        #   BUGFIX_LIST 的原序还原，这些批次判据就一个字都不用改。分层顺序本身由
+        #   `_probe_r143z29_fixlayers.py` 单独钉（L1~L6）。
+        _ord = pg.evaluate("()=>BUGFIX_LIST.map(function(r){return r&&r[0];})") or []
+        _rank = {b: i for i, b in enumerate(_ord) if b}
+        rows.sort(key=lambda x: _rank.get(x[0], 10**9))
         chk("U6 行数 == 219（第七批 73 + 第六批 21 + 第五批 20 + 第四批 4 + 第三批 29 + 第二批 35 + 第一批 37；"
             "★R137D 清 17 条 + R139 撤回聊天登记 1 条 + R141 并入第五批 20 条 + **R143-s 并入第六批 21 条**）",
             len(rows) == 219, "实际 %d" % len(rows))
