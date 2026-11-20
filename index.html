@@ -567,6 +567,17 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
    次级菜单复用 .bmask/.bbox（与「提交 Bug 记录」同一套弹层视觉），只是更宽、内容是只读状态表。 */
 .wbtn{flex:1 1 100%;width:100%;text-align:center;padding:9px 16px}
 .bbox.fixbox{width:min(920px,94vw)}
+/* ★★2026-11-20（用户：「在 bug 修复列表里面的界面的上面加一个进度条，
+   显示总条数和已修复数的进度条」）：标题行下方的**只读**进度条。
+   配色沿用「手柄金」#C9A86A / 标题金 #B08948 —— 与 .fmtitle、.wres 同一族，不引入新色系。 */
+.fixprog{display:flex;align-items:center;gap:10px;padding:0 2px 12px}
+.fixprogtrack{position:relative;flex:1 1 auto;height:10px;border-radius:6px;
+  background:rgba(38,34,28,.10);overflow:hidden;box-shadow:inset 0 0 0 1px rgba(38,34,28,.06)}
+.fixprogfill{display:block;height:100%;width:0%;border-radius:6px;
+  background:linear-gradient(90deg,#C9A86A,#B08948);transition:width .28s ease}
+.fixprogtxt{flex:none;font-size:12.5px;color:rgba(38,34,28,.66);
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+.fixprogtxt b{color:#B08948;font-weight:600}
 /* ★★R133：运动轨迹（用户 2026-10-06：「新增一个功能，物体运动轨迹显示，默认关闭…在旁边
    有一个外观按钮，点击进入次级菜单，里面可以调节是显示为实线还是虚线，轨迹是什么颜色，
    多久消失，是否消失；具体位置在每个物体的参数面板里面也能单独开启和关闭该物体的轨迹」）。
@@ -1384,6 +1395,12 @@ input[type=color].tcol::-webkit-color-swatch{border:none;border-radius:5px}
 <div class="bmask" id="fixmask"></div>
 <div class="bbox fixbox" id="fixbox">
   <div class="fmhead"><span class="fmtitle">Bug 修复列表</span><button class="fmclose" id="fixclose">✕</button></div>
+  <!-- ★2026-11-20：进度条（总条数 / 已修复数）。数值由 renderBugFixList() 每次打开时重算，
+       不写死 —— 表里的状态是唯一真源，进度条只是它的一行摘要。 -->
+  <div class="fixprog">
+    <div class="fixprogtrack"><i class="fixprogfill" id="fixprogfill"></i></div>
+    <div class="fixprogtxt" id="fixprogtxt">已修复 0 / 0</div>
+  </div>
   <div class="fixtabwrap">
     <table class="fixtab">
       <thead><tr><th>Bug 编号</th><th>提交时间</th><th>名称</th><th>状态</th><th>备注</th></tr></thead>
@@ -22875,6 +22892,17 @@ function renderBugFixList(){
       +'<td class="rm">'+bugFixEsc(r[3])+'</td></tr>';
   }
   tb.innerHTML=h;
+  /* ★2026-11-20：进度条 —— 只统计「已修复」，分母是表里**全部**条目（含待提交/未判定）。 */
+  var _tot=0,_fix=0;
+  for(var kk=0;kk<BUGFIX_LIST.length;kk++){
+    if(!BUGFIX_LIST[kk])continue;
+    _tot++;
+    if(BUGFIX_LIST[kk][2]==='已修复')_fix++;
+  }
+  var _fill=DD.getElementById('fixprogfill'),_txt=DD.getElementById('fixprogtxt');
+  var _pct=_tot?_fix/_tot*100:0;
+  if(_fill)_fill.style.width=_pct.toFixed(1)+'%';
+  if(_txt)_txt.innerHTML='已修复 <b>'+_fix+'</b> / '+_tot+'（'+_pct.toFixed(1)+'%）';
 }
 var fixmask=DD.getElementById('fixmask'),fixbox=DD.getElementById('fixbox'),
     fixclose=DD.getElementById('fixclose'),bugfixbtn=DD.getElementById('bugfixbtn');
