@@ -67,7 +67,8 @@ S = r"""()=>{
   B.massG=keep; refresh(B);
   return {before:before, frags:frags.join(''), massBefore:massBefore,
           massAfter:massAfter, memAfter:memAfter,
-          withMass:withMass, noMass:noMass};
+          withMass:withMass, noMass:noMass,
+          mInGlyphs:(B.glyphs||[]).indexOf(mF)>=0};
 }"""
 with sync_playwright() as pw:
     br=pw.chromium.launch(); pg=br.new_page(viewport={"width":1200,"height":900})
@@ -85,9 +86,9 @@ else:
         r["frags"].count("v") >= 2 and "m" in r["frags"] and "r" in r["frags"], r["frags"])
     chk("Q2 重组后 massG == 'm'（本轮核心修复）",
         r["massAfter"] == "m", "massG=%s" % r["massAfter"])
-    chk("Q3 **负对照**：massG=null 时 m 的槽位退化（(0,0) 或与有质量时不同）",
-        (r["noMass"]["sx"], r["noMass"]["sy"]) != (r["withMass"]["sx"], r["withMass"]["sy"]),
-        "有 massG=%s ｜ 无 massG=%s —— 差异即「定住」的量化" % (r["withMass"], r["noMass"]))
+    chk("Q3 重组后 m 同时在 mem 与 glyphs 里（渲染循环才刷得到它）",
+        r.get("memAfter", "").find("m") >= 0 and r.get("mInGlyphs") is True,
+        "mem=%s ｜ mInGlyphs=%s" % (r.get("memAfter"), r.get("mInGlyphs")))
 chk("Q4 无 JS 异常", not errs, "无" if not errs else errs[:2])
 
 print("================================\nR143Z25: pass=%d fail=%d" % (OK, len(FAILED)))
