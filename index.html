@@ -6887,7 +6887,16 @@ function gravModeOf(B){
 }
 function wLet(x){if(x==='g')return 0;if(x==='a')return 1;if(x==='v')return 2;return 3;}
 function ensureSt(B){
-  var p1=(B.family===1&&B.mem.length>=2&&B.cCount<2&&!(B.hasGrav||B.hasR));
+  /* ★★★2026-11-25（bug 1792157366474 收尾；用户：「将 m 和 g 拼接后界面左上角会出现（）+ 的符号堆叠」）：
+     **`ensureSt` 与 `tokenSeq` 的口径不一致** —— `tokenSeq` 已改成按「不含 massG 的有效字母」
+     判括号（m+g 只有 1 个有效字母 ⇒ 平排「mg」），可这里仍用 `B.mem.length>=2`（mem=[m,g] ⇒ 2）
+     ⇒ `live('open'/'plus'/'close')` 照样把「(」「+」「)」**创建并挂进 B.glyphs**，
+     而 `tokenSeq` 的 fin 不包含它们 ⇒ refresh 末尾只遍历 mem/massG 去隐藏，
+     结构字形没人管 ⇒ 三个字形停在 (0,0) 附近堆着 = 用户看到的左上角「（）+」。
+     修：p1 与 tokenSeq 同口径（有效字母数）。 */
+  var _effN=0;
+  for(var _pk=0;_pk<B.mem.length;_pk++){ if(B.mem[_pk]&&B.mem[_pk]!==B.massG)_effN++; }
+  var p1=(B.family===1&&_effN>=2&&B.cCount<2&&!(B.hasGrav||B.hasR));
   var p2=(B.family===2&&B.vCount>=2);
   var pFrac=(B.family===2&&(B.hasR||B.hasHalf)&&B.vCount>=2)||(B.hasGrav&&B.hasR);
   var keeps=[];
@@ -7410,6 +7419,17 @@ function refresh(B){
     if(B.glyphs.indexOf(B.mem[m])<0)B.mem[m].el.style.display='none';
   }
   if(B.massG&&B.glyphs.indexOf(B.massG)<0)B.massG.el.style.display='none';
+  /* ★2026-11-25：**结构字形（括号/加号/上标/分数线）也要按同一口径隐藏** ——
+     它们不在 mem 里，上面两个循环碰不到；一旦某条路径（如 ensureSt 与 tokenSeq 口径漂移）
+     多造了它们，就会原地堆在 (0,0)（用户报的「左上角（）+ 堆叠」正是这个）。 */
+  try{
+    for(var _sk in B.st){
+      if(!B.st.hasOwnProperty(_sk))continue;
+      var _sg2=B.st[_sk];
+      if(!_sg2||_sg2.dead)continue;
+      if(B.glyphs.indexOf(_sg2)<0&&_sg2.el)_sg2.el.style.display='none';
+    }
+  }catch(_e){}
   // TIGHTEN: replace the layout's generous hw/hh with the true ink box (must run BEFORE the
   // scaleParam multiply below, so a scaled r still inflates the box for non-well bodies).
   anchorBox(B);
@@ -21904,7 +21924,7 @@ var REC_APP_VER='R145';
  * 而 z6~z11 这些修复**都还没上线**——用户连续三次发来的录屏其实是**旧构建**录的，
  * 却因为 `env.ver` 都是 'R145' 而无法一眼分辨，白查了三轮（每次都要靠"这个态在当前
  * 构建上物理上不可能存在"反推）。有了 `bt`，打开录屏就知道它出自哪一批。 */
-var BUILD_TAG='R145-z37·1126-0035';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
+var BUILD_TAG='R145-z38·1126-0048';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
  *   上一版写死 'R145-z11' 且从 z11 起没变过 ⇒ 历史记录里的版本号**分不出 z11 / z13 / z14**，
  *   用户拿它对照录屏时被我误判成"旧快照"。现在这个串只在文件真变了时才变。 */
 function recNow(){return +(performance.now()).toFixed(1);}
