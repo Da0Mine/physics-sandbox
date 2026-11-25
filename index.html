@@ -22280,8 +22280,9 @@ function bugShotAdd(s,src){
     bugShotStatus('最多 '+SHOT_MAX+' 张截图，先删掉一张再加吧。');return false;
   }
   BUG_SHOTS.push(s);bugShotRender();
-  bugShotStatus('已加入 '+(src||'')+'第 '+BUG_SHOTS.length+' 张截图（'+s.w+'×'+s.h+' / '+s.kb+' KB）。'
-    +'点缩略图右上角 ✕ 可以删掉。');
+  /* ★2026-11-25（用户：「点击后界面左上角会出现那些截图的相关状态的文字，这出现干嘛」）：
+     截图成功后原来会写一行「已加入第 N 张截图（800×600 / 120 KB）」—— 预览图本身就是反馈，
+     这行字纯噪声。错误提示保留（失败时必须说清原因）。 */
   return true;
 }
 /* 上传的图片统一「限长边 + 转 JPEG」再入列 —— 否则手机截图动辄 3~8 MB，几张就把 20 MB 撑爆。 */
@@ -22442,10 +22443,14 @@ if(bugshotgrab)bugshotgrab.addEventListener('click',bugShotGrab);
      等比缩放铺满可视区（不裁、不放大过 1:1 以外）。
    ★关闭三路都绑（点遮罩 / 点 ✕ / Esc）—— 少一路就会「关不掉」。
    ★浮层打开时 `#bugbox` **不关**（提交框还在底下），所以别去动 bugmask/bugbox 的状态。 */
-function bugShotView(i){
+  var PLACEHOLDER_SRC='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+function bugShotView(i,arr){
+  /* ★2026-11-25：「建议」弹窗的缩略图也要能点开看大图 —— 两边共用同一个浮层，只是取的数组不同。 */
   if(!shotview||!shotimg)return;
-  if(!(i>=0&&i<BUG_SHOTS.length))return;
-  shotimg.src=BUG_SHOTS[i].d;
+  arr = arr || BUG_SHOTS;
+  if(!(i>=0&&i<arr.length))return;
+  shotimg.src=arr[i].d;
   if(shotclose)shotclose.focus();
   if(shotmask)shotmask.classList.add('on');
   shotview.classList.add('on');
@@ -22454,7 +22459,9 @@ function bugShotViewClose(){
   if(shotmask)shotmask.classList.remove('on');
   if(shotview)shotview.classList.remove('on');
   /* 清 src：一是让浏览器尽快释放那张图，二是下次打开不会先闪上一张。 */
-  if(shotimg)shotimg.removeAttribute('src');
+  /* ★2026-11-25：原来 removeAttribute('src') 会回到空 src ⇒ impeccable 的 broken-image 复发。
+     改成回到 1×1 透明占位。 */
+  if(shotimg)shotimg.src=PLACEHOLDER_SRC;
 }
 if(shotmask)shotmask.addEventListener('click',bugShotViewClose);
 if(shotclose)shotclose.addEventListener('click',bugShotViewClose);
@@ -23024,7 +23031,6 @@ function renderBugFixList(){
     for(var oi=0;oi<other.length;oi++)h+=rowHtml(other[oi]);
   }
   tb.innerHTML=h;
-  tb.innerHTML=h;
   /* ★2026-11-20：进度条 —— 只统计「已修复」，分母是表里**全部**条目（含待提交/未判定）。 */
   var _tot=0,_fix=0;
   for(var kk=0;kk<BUGFIX_LIST.length;kk++){
@@ -23060,21 +23066,32 @@ var SUGG_SHOTS=[], SUGG_ENDPOINT=BUG_ENDPOINT;
 function suggInfo(t){var e=DD.getElementById('sugginfo');if(e)e.textContent=t||'';}
 function suggShotRender(){
   var w=DD.getElementById('suggshots'); if(!w)return;
+  /* ★2026-11-25（用户：「那个建议的板块的截图点了那个截图没有预览功能」）：
+     结构与 Bug 弹窗完全同构（div.bshot + 序号 bn + 删除 bx），点图调
+     bugShotView(i, SUGG_SHOTS) 复用同一个放大浮层；只有 ✕ 走自己的数组。 */
   var h='';
   for(var i=0;i<SUGG_SHOTS.length;i++){
-    h+='<span class="bshot"><img src="'+SUGG_SHOTS[i].d+'" alt="">'
-      +'<b class="bx" data-i="'+i+'">✕</b></span>';
+    h+='<div class="bshot"><img src="'+SUGG_SHOTS[i].d+'" alt="图片'+(i+1)+'">'
+      +'<span class="bn">'+(i+1)+'</span>'
+      +'<button class="bx" data-i="'+i+'" title="删掉这张">✕</button></div>';
   }
   w.innerHTML=h;
+  var ims=w.querySelectorAll('.bshot img');
+  for(var q1=0;q1<ims.length;q1++)ims[q1].addEventListener('click',function(){
+    var px=this.parentNode.querySelector('.bx');
+    bugShotView(+px.getAttribute('data-i'), SUGG_SHOTS);
+  });
   var xs=w.querySelectorAll('.bx');
-  for(var j=0;j<xs.length;j++)xs[j].addEventListener('click',function(){
+  for(var j=0;j<xs.length;j++)xs[j].addEventListener('click',function(ev){
+    if(ev&&ev.stopPropagation)ev.stopPropagation();
     SUGG_SHOTS.splice(+this.getAttribute('data-i'),1);suggShotRender();
   });
 }
+
 function suggShotAdd(s){
   if(SUGG_SHOTS.length>=SHOT_MAX){suggInfo('最多 '+SHOT_MAX+' 张，先删一张吧。');return false;}
   SUGG_SHOTS.push(s);suggShotRender();
-  suggInfo('已加入 '+SUGG_SHOTS.length+' 张（'+s.w+'×'+s.h+' / '+s.kb+' KB）');
+  /* ★2026-11-25：同上 —— 成功后不再写状态文字。 */
   return true;
 }
 function suggShotFromFile(file){
@@ -25279,8 +25296,10 @@ var QPOP_TEXT={
   scnhelpq:'保存后仅保存在当前浏览器，切换浏览器请导出数据',
   /* ★★R143-p（用户第十批**逐字给的**说明文案，一字未改；只按同族写法把关键词加粗）：
      「记录过程最好完整复现整个bug，最长时间不超过30秒，如果你有什么好想法的话也可以在这里提交awa」 */
-  recqbtn:'记录过程最好<b>完整复现整个bug</b>，最长时间不超过<b>30秒</b>，'
-      + '如果你有什么好想法的话也可以在这里提交awa'
+  /* ★2026-11-25（用户：「有了建议板块了，所以那里面的说什么有什么好的建议之类的这句话给删掉」
+     + 「就是 bug 记录那里的问号的解释图标」）：删掉原来那句「如果你有什么好想法的话
+     也可以在这里提交awa」——建议已有独立的「建议」板块承接，这里只讲怎么录。 */
+  recqbtn:'记录过程最好<b>完整复现整个bug</b>，最长时间不超过<b>30秒</b>'
 };
 /* ★★R143：`outside=true` ⇒ **先贴所属面板的右外沿**再展开（`left = max(按钮右侧+10, 面板右沿+12)`）。
    为什么需要这个开关（用户：「这个界面好像排版不是很美观，你再截图检查一遍」）：
