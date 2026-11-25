@@ -8225,13 +8225,42 @@ function findMergeTarget(d){
 // a loose mass letter on the canvas (left over from a shatter or a split) can be a merge
 // target just like a body: drop another letter onto it and it is promoted to the base of a
 // fresh body on the spot (instead of requiring the player to nudge it first).
-function findFreeMassTarget(d){
+function findFreeMassTarget(d,px,py){
   var best=null,bg=1e9;
   for(var i=0;i<freeL.length;i++){
     var F=freeL[i];
     if(F===d||F.dead||F.state!=='free')continue;
     if(!isMass(F))continue;
-    var gap=twoLetterGap(d,F);
+    /* ★2026-11-25：优先用**指针位置**判距 —— 拖动的字母会把静态字母推开，
+       松手那刻两者已经分开（实测差 26px > MERGE_PAD 14）⇒ 按字母间距判会漏合。 */
+    var gap=(px!=null&&typeof ptToGlyphGap==='function')
+      ? ptToGlyphGap(px,py,F.wx,F.wy,F.w||30,F.h||48)
+      : twoLetterGap(d,F);
+    if(gap<bg){bg=gap;best=F;}
+  }
+
+  return bg<=MERGE_PAD?best:null;
+}
+
+/* ★★★2026-11-25（bug `1792157366474` 用户第四轮：「调节了数值的 g 和 m 就拼不起来了」）：
+   **真因**：`findFreeMassTarget` 只认**质量字母**当底座 ⇒ 拖 m 到一个**还没被右键 promote 过**
+   的自由字母 g 上时，场上既没有体、也没有质量字母当底座 ⇒ `findMergeTarget` 与
+   `findFreeMassTarget` 双双返回 null ⇒ m 走「自由字母落地」分支、原地变成自己的体
+   （实测 `bodies=[{mem:'',glyphs:'m',massG:'m'}]`）⇒ 用户看到的就是「拼不起来」。
+   ★用户的操作正是这条：**在面板里把 g 调好数值 → 拖到画布 → 再拖 m 上去**（不必先右键）。
+   修：L 是质量字母时，**任意自由字母**都可以当底座 —— 先把它 promote 成体，再把 L 并进去。
+   ★排除 t/k/x：这三个不进公式（t 走 gt→v / qt→I，k·x→弹簧，见 canMergeRaw 的同类守卫）。 */
+function findFreeBaseFor(d,px,py){
+  var best=null,bg=1e9;
+  for(var i=0;i<freeL.length;i++){
+    var F=freeL[i];
+    if(F===d||F.dead||F.state!=='free')continue;
+    if(isMass(F))continue;                  // 质量底座由 findFreeMassTarget 负责（原行为不变）
+    if(F.type==='t'||F.type==='k'||F.type==='x')continue;
+    /* 同 findFreeMassTarget：按**指针位置**判距，避免被物理推开的假阴性。 */
+    var gap=(px!=null&&typeof ptToGlyphGap==='function')
+      ? ptToGlyphGap(px,py,F.wx,F.wy,F.w||30,F.h||48)
+      : twoLetterGap(d,F);
     if(gap<bg){bg=gap;best=F;}
   }
   return bg<=MERGE_PAD?best:null;
@@ -9658,7 +9687,10 @@ DD.addEventListener('pointerup',function(e){
       // shatter/split leaves letters FREE on the canvas. A loose mass (m/M) must still work
       // as a base: promote it to a body right here, then merge the dragged letter into it.
       // (mc, mg, mv, mG, Mm … all assemble again without a manual nudge.)
-      var FM=findFreeMassTarget(L);
+      var FM=findFreeMassTarget(L,pointer.x,pointer.y);
+      /* ★★★2026-11-25：质量字母也能并到**非质量的自由字母**上当底座
+         （用户「面板里调好 g 的数值、拖出来，再拖 m 上去」——那时 g 还只是自由字母）。 */
+      var FB=(!FM&&isMass(L)&&typeof findFreeBaseFor==='function')?findFreeBaseFor(L,pointer.x,pointer.y):null;
       if(FM){
         var fi3=freeL.indexOf(FM);if(fi3>=0)freeL.splice(fi3,1);
         var nb3=BODY(FM.wx,FM.wy);
@@ -9673,7 +9705,7 @@ DD.addEventListener('pointerup',function(e){
              `FM.body` 清回 null ⇒ 那时 FM 仍是场上自由字母，轨迹必须留在它自己身上。 */
           trailAdopt(nb3,FM);
           ringGo(nb3.x,nb3.y);
-        }else{
+}else{
           // not a valid merge after all — undo the promotion and keep the old behaviour
           var ri3=bodies.indexOf(nb3);if(ri3>=0)bodies.splice(ri3,1);
           FM.body=null;FM.inBody=false;FM.pop=0;
@@ -9692,8 +9724,48 @@ DD.addEventListener('pointerup',function(e){
             else{L.vx=0;L.vy=0;}
             if(freeL.indexOf(L)<0)freeL.push(L);
             placeLetter(L);
+        /* ★2026-11-25（用户：「怎么就只有 m 和 M 字符放下时有动画效果，其他的字符怎么都没有」）：
+           落地反馈不应该只给质量字母 —— 它们走 isMass 分支 promote 成体后调了 ringGo，
+           而 g/v/r/a/μ/c… 走这个 else 分支只是安静地放下 ⇒ 观感不一致。 */
+        try{ ringGo(L.wx,L.wy); }catch(e){}
           }
         }
+}else if(FB){
+          /* ★2026-11-25：把那个自由字母 promote 成体，再把 L 并进去。
+             promoteFreeLetter 对无 spec 的字母会返回 null（c/G/½…）⇒ 那段走手工构造兜底。 */
+          var nb4=null;
+          try{ nb4=promoteFreeLetter(FB); }catch(e){ nb4=null; }
+          if(!nb4){
+            var fi4=freeL.indexOf(FB); if(fi4>=0)freeL.splice(fi4,1);
+            nb4=BODY(FB.wx,FB.wy);
+            FB.pop=0;FB.body=nb4;FB.inBody=true;
+            nb4.mem.push(FB); nb4.glyphs=[FB];
+            if(FB.type==='g')nb4.hasG=true;
+            else if(FB.type==='v')nb4.hasV=true;
+            else if(FB.type==='r')nb4.hasR=true;
+            else if(FB.type==='a')nb4.hasA=true;
+            try{ if(typeof setF==='function')setF(nb4); }catch(e){}
+            refresh(nb4);
+          }else{
+            /* promoteFreeLetter 不动 freeL ⇒ 手动摘掉，否则它会同时是「自由字母」和「体内字形」 */
+            var fi5=freeL.indexOf(FB); if(fi5>=0)freeL.splice(fi5,1);
+          }
+          if(nb4&&canMerge(nb4,L)){
+            attach(nb4,L);
+            try{ trailAdopt(nb4,FB); }catch(e){}
+            ringGo(nb4.x,nb4.y);
+          }else{
+            /* 合不了 ⇒ 回退：把刚 promote 的体拆掉，L 照常落地（不能把字卡住）。 */
+            if(nb4){ var ri5=bodies.indexOf(nb4); if(ri5>=0)bodies.splice(ri5,1); }
+            if(FB){ FB.body=null;FB.inBody=false;FB.pop=0; if(freeL.indexOf(FB)<0)freeL.push(FB); placeLetter(FB); }
+            L.state='free';
+            var spd4=Math.hypot(grab.svx,grab.svy);
+            if(spd4>40){L.vx=grab.svx*clamp(1-spd4/8000,0.4,1);L.vy=grab.svy*clamp(1-spd4/8000,0.4,1);}
+            else{L.vx=0;L.vy=0;}
+            if(freeL.indexOf(L)<0)freeL.push(L);
+            placeLetter(L);
+        try{ ringGo(L.wx,L.wy); }catch(e){}
+  }
       }else if(isMass(L)||L.type==='G'){
       // no body nearby accepts it -> spawn a fresh body here.
       // Masses become the base (massG); G is routed through attach() so it lands in
@@ -9715,6 +9787,7 @@ DD.addEventListener('pointerup',function(e){
       else{L.vx=0;L.vy=0;}
       if(freeL.indexOf(L)<0)freeL.push(L);
       placeLetter(L);
+        try{ ringGo(L.wx,L.wy); }catch(e){}
     }
     }
     cv.style.cursor='default';
@@ -9800,6 +9873,7 @@ DD.addEventListener('pointercancel',function(){
     L.state='free';
     if(freeL.indexOf(L)<0)freeL.push(L);
     placeLetter(L);
+        try{ ringGo(L.wx,L.wy); }catch(e){}
   }
   rszHandle.classList.remove('on');
   cv.classList.remove('cur-ew','cur-ns');
@@ -21715,7 +21789,7 @@ var REC_APP_VER='R145';
  * 而 z6~z11 这些修复**都还没上线**——用户连续三次发来的录屏其实是**旧构建**录的，
  * 却因为 `env.ver` 都是 'R145' 而无法一眼分辨，白查了三轮（每次都要靠"这个态在当前
  * 构建上物理上不可能存在"反推）。有了 `bt`，打开录屏就知道它出自哪一批。 */
-var BUILD_TAG='R145-z34·1125-2205';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
+var BUILD_TAG='R145-z36·1125-2320';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
  *   上一版写死 'R145-z11' 且从 z11 起没变过 ⇒ 历史记录里的版本号**分不出 z11 / z13 / z14**，
  *   用户拿它对照录屏时被我误判成"旧快照"。现在这个串只在文件真变了时才变。 */
 function recNow(){return +(performance.now()).toFixed(1);}
