@@ -360,40 +360,44 @@ function mkWholeFromRec(n) {
      用户要看的是「合成效果」，而合成过程恰恰全在这些中间态上。
      做法：按 `gs`（每个字母的本地槽位）手工造体，**不调 refresh/layoutBody**（那会覆盖槽位）。
      绘制时 `syncGlyphs` 用 `slot(B,g) = B.xy + R(th)·(sx,sy)`，正好吃这套槽位。 */
-  if (n.gs && n.gs.length && typeof G.GD === 'function' && typeof G.BODY === 'function') {
-    try {
-      var MB = G.BODY(n.x, n.y);
-      if (MB) {
-        MB.glyphs = []; MB.mem = [];
-        var maxX = 1, maxY = 1;
-        for (var gi = 0; gi < n.gs.length; gi++) {
-          var row = n.gs[gi], ch = row[0], sx = row[1] || 0, sy = row[2] || 0;
-          var d = G.GD(ch);
-          if (!d) continue;
-          d.sx = sx; d.sy = sy; d.pop = 0;
-          d.body = MB; d.inBody = true;
-          if (!d.el) d.el = document.createElement('div');
-          MB.glyphs.push(d);
-          MB.mem.push(d);
-          if (typeof G.isMass === 'function' && G.isMass(ch)) MB.massG = d;
-          maxX = Math.max(maxX, Math.abs(sx) + 20);
-          maxY = Math.max(maxY, Math.abs(sy) + 20);
-        }
-        if (MB.glyphs.length) {
-          MB.x = n.x; MB.y = n.y;
-          MB.hw = maxX; MB.hh = maxY;
-          if (MB.mb) { try { G.Matter.Body.setPosition(MB.mb, { x: n.x, y: n.y }); } catch (e) { } }
-          return MB;
-        }
-      }
-    } catch (e) { }
-  }
   return null;
+  return null;
+}
+
+/* ★★2026-11-25：**只带 massG、mem 为空**的体（如 gs=[['m',0,-4.5]]）以前会走去
+   `spawnField(undefined)` ⇒ GD(undefined) 返回 null ⇒ 抛异常被吞 ⇒ 视频里只剩一个空壳。
+   这里按 gs 手工重建：用 GD 造字形（它自己就会挂进 DOM），按槽位摆好，不调 refresh。 */
+function mkFromGs(n) {
+  if (!n.gs || !n.gs.length || typeof G.GD !== 'function' || typeof G.BODY !== 'function') return null;
+  try {
+    var MB = G.BODY(n.x, n.y);
+    if (!MB) return null;
+    MB.glyphs = []; MB.mem = [];
+    var maxX = 1, maxY = 1;
+    for (var gi = 0; gi < n.gs.length; gi++) {
+      var row = n.gs[gi], ch = row[0], sx = row[1] || 0, sy = row[2] || 0;
+      var d = G.GD(ch);
+      if (!d) continue;
+      d.sx = sx; d.sy = sy; d.pop = 0;
+      d.body = MB; d.inBody = true;
+      MB.glyphs.push(d);
+      if (typeof G.isMass === 'function' && G.isMass(ch)) MB.massG = d;
+      else MB.mem.push(d);
+      maxX = Math.max(maxX, Math.abs(sx) + 20);
+      maxY = Math.max(maxY, Math.abs(sy) + 20);
+    }
+    if (!MB.glyphs.length) return null;
+    MB.x = n.x; MB.y = n.y; MB.hw = maxX; MB.hh = maxY;
+    if (MB.mb) { try { G.Matter.Body.setPosition(MB.mb, { x: n.x, y: n.y }); } catch (e) { } }
+    return MB;
+  } catch (e) { return null; }
 }
 
 function mkFieldFromRec(n) {
   /* ★2026-11-25：先试「按 mem 重建公式体」，成功就用它。 */
   if (n.mem) { var WB = mkWholeFromRec(n); if (WB) return WB; }
+  /* ★2026-11-25：mem 为空的体（只有 massG）走 gs 重建。 */
+  if (n.gs && n.gs.length) { var GB = mkFromGs(n); if (GB) return GB; }
   var B = G.spawnField(n.k, n.x, n.y, 0, 0);
   if (!B) return null;
   B.x = n.x; B.y = n.y;

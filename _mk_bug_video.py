@@ -128,7 +128,11 @@ def list_scenes():
             d = json.load(io.open(p, encoding="utf-8"))
         except Exception:
             continue
-        rec = d.get("rec") or {}
+        # ★2026-11-25：兼容**裸 rec** 结构（顶层就是 {v,kind,savedAt,meta,env,init,frames,events}，
+        #   没有外层 {desc, rec}）—— 用户直接从产品导出的 rec_*.json 就是这种。
+        rec = d.get("rec")
+        if not isinstance(rec, dict):
+            rec = d
         fr = rec.get("frames") or []
         # ★2026-11-25：「建议」提交走同一个回收站，但 rec 是**空帧**（用户说建议不用渲染）
         #   ⇒ 列场景时直接跳过，免得生成 0 帧的空视频或报错。
@@ -146,7 +150,11 @@ def load_rec(short):
     if not fn:
         raise SystemExit("找不到录屏 %s" % short)
     d = json.load(io.open(os.path.join(JDIR, fn[0]), encoding="utf-8"))
-    rec = d.get("rec") or {}
+    # ★2026-11-25：兼容**裸 rec** 结构（顶层就是 {v,kind,savedAt,meta,env,init,frames,events}，
+    #   没有外层 {desc, rec}）—— 用户直接从产品导出的 rec_*.json 就是这种。
+    rec = d.get("rec")
+    if not isinstance(rec, dict):
+        rec = d
     return d.get("desc") or "", rec
 
 
