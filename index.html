@@ -574,7 +574,10 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .fixprogtrack{position:relative;flex:1 1 auto;height:10px;border-radius:6px;
   background:rgba(38,34,28,.10);overflow:hidden;box-shadow:inset 0 0 0 1px rgba(38,34,28,.06)}
 .fixprogfill{display:block;height:100%;width:0%;border-radius:6px;
-  background:linear-gradient(90deg,#C9A86A,#B08948);transition:width .28s ease}
+  background:linear-gradient(90deg,#C9A86A,#B08948);
+  /* ★2026-11-25（impeccable detect: layout-transition）：原来过渡 `width` —— 浏览器每帧重排。
+     这条只在打开面板时设一次，本来不需要动画 ⇒ 去掉过渡。 */
+  }
 .fixprogtxt{flex:none;font-size:12.5px;color:rgba(38,34,28,.66);
   font-variant-numeric:tabular-nums;white-space:nowrap}
 .fixprogtxt b{color:#B08948;font-weight:600}
@@ -830,7 +833,8 @@ input[type=color].tcol::-webkit-color-swatch{border:none;border-radius:5px}
    「跟手」与「让位」是两种节奏，混在一起手感全糊）。 */
 .scnit.scnmoving{position:relative;z-index:5;background:rgba(252,250,245,.99);
   box-shadow:0 8px 22px rgba(38,34,28,.20);transition:none}
-.fixtabwrap{margin-top:4px;max-height:calc(100vh - 190px);overflow:auto;overscroll-behavior:contain;
+.fixtabwrap{/* ★2026-11-25（impeccable detect: cramped-padding）：表格子元素原来贴着边框，补内衬。 */
+  padding:8px;margin-top:2px;max-height:calc(100vh - 190px);overflow:auto;overscroll-behavior:contain;
   border:1px solid rgba(38,34,28,.14);border-radius:12px}
 .fixtab{width:100%;border-collapse:collapse;font-size:13.5px;font-style:normal}
 .fixtab th,.fixtab td{padding:7px 9px;text-align:left;vertical-align:top;
@@ -1403,6 +1407,16 @@ input[type=color].tcol::-webkit-color-swatch{border:none;border-radius:5px}
     <div class="bshots" id="suggshots"></div>
     <div class="bbtns">
       <button class="rbtn" id="suggshotup">上传图片</button>
+      <!-- ★2026-11-25（用户：「建议提交那里也要有像 bug 提交那里的截图按钮」）：
+           与 Bug 弹窗**同一颗剪刀图标、同一套合成口径**（bugShotCompose），只是结果进 SUGG_SHOTS。
+           图标语言沿用全站（viewBox 0 0 24 24 / fill:none / stroke 2.2 / 圆头圆角）。 -->
+      <button class="rbtn" id="suggshotgrab" title="截图（退到界面截一张图，再回到这里）"
+        aria-label="截图"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+        stroke="#26221C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle>
+        <line x1="20" y1="4" x2="8.12" y2="15.88"></line>
+        <line x1="14.47" y1="14.48" x2="20" y2="20"></line>
+        <line x1="8.12" y1="8.12" x2="12" y2="12"></line></svg></button>
     </div>
     <input type="file" id="suggshotfile" accept="image/*" multiple hidden>
     <div class="binfo" id="sugginfo"></div>
@@ -1416,7 +1430,9 @@ input[type=color].tcol::-webkit-color-swatch{border:none;border-radius:5px}
      关闭：点任意处 / 点 ✕ / 按 Esc（三路都绑）。 -->
 <div class="svmask" id="shotmask"></div>
 <div class="svbox" id="shotview">
-  <img id="shotimg" alt="截图">
+  <!-- ★2026-11-25（impeccable detect: broken-image）：空 src 会画出破损图标，
+     给一张 1×1 透明 gif 占位，真正的大图由 JS 打开时设置。 -->
+<img id="shotimg" alt="截图" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <button class="svx" id="shotclose" title="关闭">✕</button>
 </div>
 <!-- ★★R132-10o：Bug 修复列表（设置 → Bug 记录 → Bug 修复列表 → 次级菜单）。
@@ -23077,6 +23093,20 @@ function suggShotFromFile(file){
     fr.readAsDataURL(file);
   }catch(e){suggInfo('读取文件失败。');}
 }
+/* ★2026-11-25：截图 —— 与 Bug 弹窗同一套动作：收起弹窗 → 等过渡 → 合成当前画面 → 回来挂上。
+   ★必须**先存文本**：close/open 之间用户看不到输入框，回来时要原样还原（Bug 那边也这么做的）。 */
+function suggShotGrab(){
+  if(SUGG_SHOTS.length>=SHOT_MAX){suggInfo('最多 '+SHOT_MAX+' 张，先删一张吧。');return;}
+  var had=(DD.getElementById('suggdesc')||{}).value||'';
+  closeSuggDlg();
+  setTimeout(function(){
+    var sp=null;
+    try{sp=bugShotCompose();}catch(e){sp=null;}
+    openSuggDlg();
+    var d=DD.getElementById('suggdesc'); if(d)d.value=had;
+    if(sp)suggShotAdd(sp); else suggInfo('截图失败：拿不到画面（可改用「上传图片」）。');
+  },240);
+}
 function openSuggDlg(){
   var m=DD.getElementById('suggmask'),b=DD.getElementById('suggbox');
   suggInfo(''); suggShotRender();
@@ -23122,6 +23152,8 @@ function suggSubmit(){
   if(ob)ob.addEventListener('click',openSuggDlg);
   if(cl)cl.addEventListener('click',closeSuggDlg);
   if(mk)mk.addEventListener('click',closeSuggDlg);
+  var gb=DD.getElementById('suggshotgrab');
+  if(gb)gb.addEventListener('click',suggShotGrab);
   if(up&&fi)up.addEventListener('click',function(){fi.click();});
   if(fi)fi.addEventListener('change',function(){
     for(var i=0;i<fi.files.length;i++)suggShotFromFile(fi.files[i]);
