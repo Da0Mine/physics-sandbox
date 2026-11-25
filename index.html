@@ -1278,6 +1278,13 @@ input[type=color].tcol::-webkit-color-swatch{border:none;border-radius:5px}
          教训：那时判据只钉了 DOM 序（修复列表在记录按钮之前），而**坏布局也满足该序** ⇒ 尺子空转；
          **改 UI 必须自己先看画面**，且判据要升级为**钉「同板块」**（见 `_verify_r132_10o_fixlist.py`
          U16a：`#bugfixbtn` 与「Bug 记录」`.slab` 必须在**同一个 `.srow`** 里）。 -->
+  <!-- ★★★2026-11-25（用户：「在 bug 记录上再增加一个板块，叫做建议，也是一标题一按钮，
+       点击按钮后弹出输入框，里面可以输入文字和提交图片，提交后也是到那个 bug 回收站里去，
+       不过有建议的标签，就不用渲染了」） -->
+  <div class="srow">
+    <span class="slab">建议</span>
+    <button class="rbtn" id="suggbtn">提交建议</button>
+  </div>
   <div class="srow">
     <span class="slab">Bug 记录</span>
     <!-- ★★R143-p（用户第十批逐字：「在 bug 记录那里增加一个**问号按钮的说明，样式同上面的
@@ -1292,13 +1299,6 @@ input[type=color].tcol::-webkit-color-swatch{border:none;border-radius:5px}
            `#bugfixbtn` **同属一个 `.srow`** 且标签在前 —— 本按钮插在两者之间，两条都仍成立。 -->
     <button class="qbtn" id="recqbtn" title="记录说明">?</button>
     <button class="rbtn" id="bugfixbtn">Bug 修复列表</button>
-  <!-- ★★★2026-11-25（用户：「在 bug 记录上再增加一个板块，叫做建议，也是一标题一按钮，
-       点击按钮后弹出输入框，里面可以输入文字和提交图片，提交后也是到那个 bug 回收站里去，
-       不过有建议的标签，就不用渲染了」） -->
-  <div class="srow">
-    <span class="slab">建议</span>
-    <button class="rbtn" id="suggbtn">提交建议</button>
-  </div>
   </div>
   <div class="srow">
     <button class="rbtn wbtn" id="recbtn">开始记录</button>
