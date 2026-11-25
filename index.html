@@ -1292,6 +1292,13 @@ input[type=color].tcol::-webkit-color-swatch{border:none;border-radius:5px}
            `#bugfixbtn` **同属一个 `.srow`** 且标签在前 —— 本按钮插在两者之间，两条都仍成立。 -->
     <button class="qbtn" id="recqbtn" title="记录说明">?</button>
     <button class="rbtn" id="bugfixbtn">Bug 修复列表</button>
+  <!-- ★★★2026-11-25（用户：「在 bug 记录上再增加一个板块，叫做建议，也是一标题一按钮，
+       点击按钮后弹出输入框，里面可以输入文字和提交图片，提交后也是到那个 bug 回收站里去，
+       不过有建议的标签，就不用渲染了」） -->
+  <div class="srow">
+    <span class="slab">建议</span>
+    <button class="rbtn" id="suggbtn">提交建议</button>
+  </div>
   </div>
   <div class="srow">
     <button class="rbtn wbtn" id="recbtn">开始记录</button>
@@ -1384,7 +1391,24 @@ input[type=color].tcol::-webkit-color-swatch{border:none;border-radius:5px}
     <button class="rbtn" id="bugsubmit">提交</button>
     <button class="rbtn" id="bugdl">仅下载文件</button>
   </div>
+  </div>
   <div class="snote" id="bugstatus"></div>
+</div>
+  <!-- ★2026-11-25：建议弹窗（复用 bugbox 的 .bbox/.bta/.bshots/.bbtns 视觉，
+       另起一套状态变量，避免和 Bug 记录的截图/提交互相干扰） -->
+  <div class="bmask" id="suggmask"></div>
+  <div class="bbox" id="suggbox">
+    <div class="fmhead"><span class="fmtitle">提交建议</span><button class="fmclose" id="suggclose">✕</button></div>
+    <textarea class="bta" id="suggdesc" placeholder="说说你的想法……"></textarea>
+    <div class="bshots" id="suggshots"></div>
+    <div class="bbtns">
+      <button class="rbtn" id="suggshotup">上传图片</button>
+    </div>
+    <input type="file" id="suggshotfile" accept="image/*" multiple hidden>
+    <div class="binfo" id="sugginfo"></div>
+    <div class="bbtns">
+      <button class="rbtn" id="suggsubmit">提交</button>
+    </div>
 </div>
 <!-- ★★R137D（用户 2026-10-08：「预览截图的时候，点击那个图片要能完整的显示那个图片」）：
      点缩略图 → 这个覆盖层按**等比完整**显示原图（缩略图本身是 cover 裁过的）。
@@ -21769,6 +21793,27 @@ function recSnap(full){
       if(B._nm)o.nm=B._nm;
       if(B.wshape)o.shp=B.wshape;
     }
+  /* ★★★2026-11-25（用户：「现在的 bug 记录能否录到用户拖动字符和合成的状态之类的…
+     我看以前的这些都不是很看得到字符的相关运动和合成等效果」）：
+     **逐帧记「体内字形槽位」** —— `o.mem` 只在起点 full 快照里记（字符序列，不变），
+     而 `gs` 是**排布**：拼装/撞碎时每帧都可能变 ⇒ 必须逐帧。
+     ★体积控制：用 `_recGsKey` 比对，**只在槽位真的变化时才写**（平移/旋转由体的 x/y/a 表达，
+       槽位没变就不重复写）。渲染端用 `体.xy + R(th)·(sx,sy)` 即可还原每个字母的世界位置。
+     ★跳过结构字形（括号/上标/分数线 —— 它们由体自己画）。 */
+  if(B.glyphs&&B.glyphs.length){
+    var _gs2=[],_gk='';
+    for(var _gi2=0;_gi2<B.glyphs.length;_gi2++){
+      var _g2=B.glyphs[_gi2];
+      if(!_g2||_g2.dead||_g2.stk)continue;
+      var _row=[(_g2.ch||_g2.type), +((_g2.sx||0)).toFixed(1), +((_g2.sy||0)).toFixed(1)];
+      _gs2.push(_row);
+      _gk+=_row[0]+':'+_row[1]+','+_row[2]+';';
+    }
+    /* ★2026-11-25：**每帧都写**（不再做「变化才写」）—— 渲染器是逐帧独立 buildFrame 的，
+       某一帧没带 gs 就完全不知道体里有什么字母；这点体积很小（每帧约 40 字节，
+       1800 帧 ≈ 72 KB）。 */
+    if(_gs2.length)o.gs=_gs2;
+  }
     /* ★★R131-43（用户：「杆链脱钩你不是有日志吗？把日志输出内容改多点不就行了」）：
      *  REC 里为**杆（T）与铰链（S+hinge）**补记诊断字段——长度/当前长度/两端锚定状态/
      *  两端锚定到的体序号/端点世界坐标/锚点本地偏移（脱钩时 ox,oy 或 anc 会立刻暴露）。 */
@@ -21984,8 +22029,11 @@ function recStart(){
   REC.init=recSnap(true);REC.drop=0;
   recHook(true);recEv('start',null);
   REC.raf=requestAnimationFrame(recTick);recUI();
-  if(recnote)recnote.textContent='记录中……照常操作复现 bug，然后回到设置点「停止并导出」。'
-                                +'（最多 30 秒，满 30 秒自动停止；右上角有红点提示）';
+  /* ★★★2026-11-25（用户：「还有这个 bug 记录中的这个你确定是给用户看的？这种需求性话语不要放上去」）：
+     原文案 =「照常操作复现 bug，然后回到设置点『停止并导出』（最多 30 秒，满 30 秒自动停止；右上角有红点提示）」
+     —— 那是需求/规格说明，不是产品文案。按钮上已经写着「停止并导出（Xs / 30s · N帧）」，
+     剩余时间与帧数实时可见 ⇒ 这里只需说明「正在录」。 */
+  if(recnote)recnote.textContent='记录中…';
 }
 function recStop(){
   if(REC.on)REC.ready=true; // ★R133c(PR#8)：这一段留着，直到用户明确选「清空并重录」。
@@ -22667,6 +22715,20 @@ window.openBugDlg=openBugDlg;window.bugSubmit=bugSubmit;window.closeBugDlg=close
  *  ★★时间**不硬编码**：编号本身就是「毫秒时间戳(UTC)」，显示时 +8h 得北京时间
  *    —— 单一真源，避免清单与表两处时间打架。
  *  每条 = [编号, 名称, 状态, 备注]；状态取值：已修复 / 待修复 / 待提交 / 未判定。 */
+/* ★★R132-10o：Bug 修复列表数据（用户 2026-10-05：「在设置按钮里面 bug 记录下面增加一个
+ *  按钮，叫做 Bug 修复列表；点击后进入次级菜单，里面显示各个 bug 的状态」）。
+ *  ★R132-10v 已并入回收站第二批 42 条（用户 2026-10-06「可以，一并并入」）；
+ *    该批录屏已全部下载并跑过 `_an_bugs.py` ⇒ 备注＝**机器预筛档位**
+ *    （机检:检出异常 20 / 机检:未检出异常 18 / 机检:无画面 4）。合计 226 条。
+ *  ★★R140（2026-10-09，用户逐字：「未机检的状态为未判定，机检过的无论结果如果都标记待修复」）：
+ *    **状态口径改写** —— 未机检 ⇒「未判定」；机检过（检出/未检出/无画面，一律）⇒「待修复」；
+ *    人工终态「已修复 / 待提交」不受重判（用户：「已修复的肯定不改啊，我指的是没有修复过只是
+ *    第一次机器核验的那些」）。⇒ 原 51 条「未判定」全部改判「待修复」，备注**一个字不动**。
+ *    ⇒ 分布 未判定 0 / 待修复 84 / 已修复 19 / 待提交 2。★「未判定」并未作废 —— 它现在专指
+ *      「新并入、**还没跑机检**」，眼下 105 条全跑过了所以是 0；以后并入新条目先落这一档。
+ *  ★★时间**不硬编码**：编号本身就是「毫秒时间戳(UTC)」，显示时 +8h 得北京时间
+ *    —— 单一真源，避免清单与表两处时间打架。
+ *  每条 = [编号, 名称, 状态, 备注]；状态取值：已修复 / 待修复 / 待提交 / 未判定。 */
 var BUGFIX_LIST=[
   ['1794906878703','我点了一下mv的平方除以2 然后把它摔了 结果我重新拼起来，然后这个m是会闪身步？ 他直接飞出去了','待修复','',0],
   ['1794724601697','?!弹簧连滚木!?','待修复','',0],
@@ -22677,15 +22739,15 @@ var BUGFIX_LIST=[
   ['1794317138614','为什么重力会飞起来','待修复','',0],
   ['1794141008641','黑洞吸不完所有可吸的物品就不吸垃圾桶了','待修复','',0],
   ['1794117991787','我去，怎么还有第二关😱😱😱','待修复','',0],
-  ['1794117663706','M是滚木吗？垃圾都删不掉它😱😱😱，并且还是MV中的m','待修复','重复提交×2',0],
-  ['1794117620020','M是滚木吗？垃圾都删不掉它😱😱😱，并且还是MV中的m','待修复','重复提交×2',0],
-  ['1794117393831','M和g在一起会合成mg','待修复','重复提交×2',0],
-  ['1794117382334','M和g在一起会合成mg','待修复','重复提交×2',0],
+  ['1794117663706','M是滚木吗？垃圾都删不掉它😱😱😱，并且还是MV中的m（重复提交×2）','待修复','',0],
+  ['1794117620020','M是滚木吗？垃圾都删不掉它😱😱😱，并且还是MV中的m（重复提交×2）','待修复','',0],
+  ['1794117393831','M和g在一起会合成mg（重复提交×2）','待修复','',0],
+  ['1794117382334','M和g在一起会合成mg（重复提交×2）','待修复','',0],
   ['1794115409162','按照视频，但动画消失公式','待修复','',0],
-  ['1794099617289','拼了一个向心力公式后m不在公式上了','待修复','重复提交×2',0],
-  ['1794099488335','拼了一个向心力公式后m不在公式上了','待修复','重复提交×2',0],
+  ['1794099617289','拼了一个向心力公式后m不在公式上了（重复提交×2）','待修复','',0],
+  ['1794099488335','拼了一个向心力公式后m不在公式上了（重复提交×2）','待修复','',0],
   ['1794066891650','666风火轮','待修复','',0],
-  ['1794064645097','弹簧卡方块里了','已修复','',1795179262],
+  ['1794064645097','弹簧卡方块里了','待修复','',0],
   ['1794041719241','光滑铰链飞天😨😨😨','待修复','',0],
   ['1794034459109','黑洞一直在','待修复','',0],
   ['1794016408396','muu   r','待修复','',0],
@@ -22697,23 +22759,23 @@ var BUGFIX_LIST=[
   ['1793628041336','这个m就认识拖不动','待修复','',0],
   ['1793468485679','我想做m(a+g)结果mg和a合成不了ma和g也合成不了这是什么bug?','待修复','',0],
   ['1793446513188','我希望将弹簧压缩，弹簧缩成一小截并掉。','待修复','',0],
-  ['1793436058279','如果这字母的物质放太多时候,可能会穿出屏幕','待修复','重复提交×3',0],
-  ['1793435822231','如果这字母的物质放太多时候,可能会穿出屏幕','待修复','重复提交×3',0],
-  ['1793435814026','如果这字母的物质放太多时候,可能会穿出屏幕','待修复','重复提交×3',0],
+  ['1793436058279','如果这字母的物质放太多时候,可能会穿出屏幕（重复提交×3）','待修复','',0],
+  ['1793435822231','如果这字母的物质放太多时候,可能会穿出屏幕（重复提交×3）','待修复','',0],
+  ['1793435814026','如果这字母的物质放太多时候,可能会穿出屏幕（重复提交×3）','待修复','',0],
   ['1793432232123','当我合成一个mv2再加上v就多出来一个v2','待修复','',0],
   ['1793420170110','为啥我拖动一个Mg他就回到线关键是它还放了后自己走了？','待修复','',0],
   ['1793419999823','这两个Mg在干嘛？？？','待修复','',0],
   ['1793358069924','弹簧异常','待修复','',0],
-  ['1793357421218','万有引力公式对小球不起作用','待修复','重复提交×2',0],
-  ['1793357382264','万有引力公式对小球不起作用','待修复','重复提交×2',0],
+  ['1793357421218','万有引力公式对小球不起作用（重复提交×2）','待修复','',0],
+  ['1793357382264','万有引力公式对小球不起作用（重复提交×2）','待修复','',0],
   ['1793271222290','质量小球碰质量大球撞，无法做到两个球往两个方向飞','待修复','',0],
   ['1793271131217','两个同质量小球碰撞，无法做到一个静止，一个到另一个小球初始的高度','待修复','',0],
   ['1793112611864','小球放到特定角度的斜坡上会自动弹跳，并且跳得很高','待修复','',0],
   ['1793018067469','刚才我在这制作黑洞黑洞变成了g','待修复','',0],
   ['1793013832017','那根线怎么不动？','待修复','',0],
   ['1792933549498','大风车','待修复','',0],
-  ['1792919580798','回掉球','待修复','重复提交×2',0],
-  ['1792919277266','回掉球','待修复','重复提交×2',0],
+  ['1792919580798','回掉球（重复提交×2）','待修复','',0],
+  ['1792919277266','回掉球（重复提交×2）','待修复','',0],
   ['1792914510119','c 和GMm 拼不上去','待修复','',0],
   ['1792898431185','怎么不爆炸？','待修复','',0],
   ['1792895794423','这不是bug，主要是想让作者实现个东西，就是负号，例如说a动量默认往右，加上符号就会往左 能实现吗😭','待修复','',0],
@@ -22740,7 +22802,14 @@ var BUGFIX_LIST=[
   ['1792324726953','将几个字母合成公式后,保存再重新加载,分数线和平方等等都被拆开了。','待修复','',0],
   ['1792299382475','那是什么','待修复','',0],
   ['1792213838122','将m放在B的范围内，用mc^2去炸，然后m无法选中，复制c出现了mc，且无法爆炸。','待修复','',0],
-  ['1791809253428','黑洞不变了','待提交','未包含有效信息',0],
+  ['1791899655696','在进行物体操作固定等时候，点击后会将物体移位导致不能在预期位置需要重新调整，若进行动态运动时会导致其他物体飞走，建议加一个暂停的按钮就能解决很多问题','已修复','最新版本上的字符t的参数调为0即可',0],
+  ['1791893285059','这个数值是空阻力是默认最大的质量是最小（是指那个图形）','待提交','未见异常链路',0],
+  ['1791885087538','重复叠加公式后出现抽搐行为','待提交','未见异常链路',0],
+  ['1791818948565','先用一根绳吊一个球再用绳子将其与另一个球链接，最后在下面的球上连了一根弹簧，弹簧一直在反复的压缩拉长','已修复','',0],
+  ['1791813679468','m未跟v2/r一起做圆周运动，不见了 还有一个问题：我忘记怎么操作了，反正c拖不动，也无法合成公式','待提交','未见异常链路',0],
+  ['1791813401587','m未跟v2/r一起做圆周运动，不见了 还有一个问题：我忘记怎么操作了，反正c拖不动，也无法合成公式','待提交','未见异常链路',0],
+  ['1791813030553','m未跟v2/r一起做圆周运动','待提交','未见异常链路',0],
+  ['1791809253428','黑洞不变了','待提交','',0],
   ['1792207780880','mg摔会多出一个交互错误的m','未判定','',0],
   ['1792206864968','m怎么会闪身步躲避这个v 并且复制还是mv😱😱😱','未判定','',0],
   ['1792206745801','黑洞公式要结束的时候点击出现没有激活的黑洞公式','未判定','',0],
@@ -22957,6 +23026,109 @@ function closeBugFixList(){
   if(fixbox)fixbox.classList.remove('on');
 }
 if(bugfixbtn)bugfixbtn.addEventListener('click',openBugFixList);
+/* ★★★2026-11-25（用户：「在 bug 记录上再增加一个板块，叫做建议，也是一标题一按钮，
+   点击按钮后弹出输入框，里面可以输入文字和提交图片，提交后也是到那个 bug 回收站里去，
+   不过有建议的标签，就不用渲染了」）：
+   建议走**同一个回收站接口**，但：
+   · `desc` 统一加「【建议】」前缀（后端 metadata 摘要把这个前缀带出来 ⇒ 列表上一眼可分）；
+   · body 里另带 `tag:'suggestion'`（后端当前忽略，纯前向兼容，将来加字段不用改前端）；
+   · `rec` 传**空帧**（后端硬校验要求 rec 是对象，但没有帧 ⇒ 不产生视频，也不占体积）。 */
+var SUGG_SHOTS=[], SUGG_ENDPOINT=BUG_ENDPOINT;
+function suggInfo(t){var e=DD.getElementById('sugginfo');if(e)e.textContent=t||'';}
+function suggShotRender(){
+  var w=DD.getElementById('suggshots'); if(!w)return;
+  var h='';
+  for(var i=0;i<SUGG_SHOTS.length;i++){
+    h+='<span class="bshot"><img src="'+SUGG_SHOTS[i].d+'" alt="">'
+      +'<b class="bx" data-i="'+i+'">✕</b></span>';
+  }
+  w.innerHTML=h;
+  var xs=w.querySelectorAll('.bx');
+  for(var j=0;j<xs.length;j++)xs[j].addEventListener('click',function(){
+    SUGG_SHOTS.splice(+this.getAttribute('data-i'),1);suggShotRender();
+  });
+}
+function suggShotAdd(s){
+  if(SUGG_SHOTS.length>=SHOT_MAX){suggInfo('最多 '+SHOT_MAX+' 张，先删一张吧。');return false;}
+  SUGG_SHOTS.push(s);suggShotRender();
+  suggInfo('已加入 '+SUGG_SHOTS.length+' 张（'+s.w+'×'+s.h+' / '+s.kb+' KB）');
+  return true;
+}
+function suggShotFromFile(file){
+  try{
+    var fr=new FileReader();
+    fr.onload=function(){
+      var img=new Image();
+      img.onload=function(){
+        try{
+          var k=Math.min(1,SHOT_EDGE/Math.max(img.width||1,img.height||1));
+          var w=Math.max(1,Math.round((img.width||1)*k)),h=Math.max(1,Math.round((img.height||1)*k));
+          var c=document.createElement('canvas');c.width=w;c.height=h;
+          var g=c.getContext('2d');g.fillStyle='#F4F1EA';g.fillRect(0,0,w,h);
+          g.drawImage(img,0,0,w,h);
+          var u=c.toDataURL('image/jpeg',SHOT_Q);
+          suggShotAdd({d:u,w:w,h:h,kb:Math.round(u.length/1024)});
+        }catch(e){suggInfo('这张图读不出来。');}
+      };
+      img.onerror=function(){suggInfo('这不是能识别的图片格式。');};
+      img.src=String(fr.result||'');
+    };
+    fr.onerror=function(){suggInfo('读取文件失败。');};
+    fr.readAsDataURL(file);
+  }catch(e){suggInfo('读取文件失败。');}
+}
+function openSuggDlg(){
+  var m=DD.getElementById('suggmask'),b=DD.getElementById('suggbox');
+  suggInfo(''); suggShotRender();
+  if(m)m.classList.add('on'); if(b)b.classList.add('on');
+  var d=DD.getElementById('suggdesc'); if(d)d.focus();
+}
+function closeSuggDlg(){
+  var m=DD.getElementById('suggmask'),b=DD.getElementById('suggbox');
+  if(m)m.classList.remove('on'); if(b)b.classList.remove('on');
+}
+function suggSubmit(){
+  var d=DD.getElementById('suggdesc');
+  var txt=(d&&d.value||'').trim();
+  if(!txt&&!SUGG_SHOTS.length){suggInfo('写点什么，或者传张图。');return;}
+  var shots='';
+  if(SUGG_SHOTS.length){
+    var arr=[];
+    for(var i=0;i<SUGG_SHOTS.length;i++)arr.push('{"w":'+SUGG_SHOTS[i].w+',"h":'+SUGG_SHOTS[i].h+',"d":'+JSON.stringify(SUGG_SHOTS[i].d)+'}');
+    shots=',"shots":['+arr.join(',')+']';
+  }
+  var body='{"desc":'+JSON.stringify('【建议】'+txt)+',"tag":"suggestion"'
+    +',"rec":{"v":2,"frames":[],"events":[]}'+shots+'}';
+  var btn=DD.getElementById('suggsubmit');
+  if(btn)btn.disabled=true;
+  suggInfo('提交中…（'+Math.round(body.length/1024)+' KB）');
+  fetch(SUGG_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:body})
+    .then(function(r){return r.json().catch(function(){return {ok:r.ok,err:'HTTP '+r.status};});})
+    .then(function(j){
+      if(btn)btn.disabled=false;
+      if(j&&j.ok){
+        suggInfo('已提交（编号 '+(j.id||'?')+'），谢谢！');
+        if(d)d.value=''; SUGG_SHOTS=[]; suggShotRender();
+      }else{
+        suggInfo('提交失败：'+((j&&j.err)||'未知错误'));
+      }
+    })
+    .catch(function(e){if(btn)btn.disabled=false;suggInfo('提交失败：网络错误');});
+}
+(function(){
+  var ob=DD.getElementById('suggbtn'),cl=DD.getElementById('suggclose'),
+      mk=DD.getElementById('suggmask'),up=DD.getElementById('suggshotup'),
+      fi=DD.getElementById('suggshotfile'),sb=DD.getElementById('suggsubmit');
+  if(ob)ob.addEventListener('click',openSuggDlg);
+  if(cl)cl.addEventListener('click',closeSuggDlg);
+  if(mk)mk.addEventListener('click',closeSuggDlg);
+  if(up&&fi)up.addEventListener('click',function(){fi.click();});
+  if(fi)fi.addEventListener('change',function(){
+    for(var i=0;i<fi.files.length;i++)suggShotFromFile(fi.files[i]);
+    fi.value='';
+  });
+  if(sb)sb.addEventListener('click',suggSubmit);
+})();
 if(fixmask)fixmask.addEventListener('click',closeBugFixList);
 if(fixclose)fixclose.addEventListener('click',closeBugFixList);
 window.openBugFixList=openBugFixList;window.closeBugFixList=closeBugFixList;

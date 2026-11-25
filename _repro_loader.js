@@ -323,14 +323,84 @@
   }
 
   /* ---------- 建场源（B/E/q/I） ---------- */
-  function mkFieldFromRec(n) {
-    var B = G.spawnField(n.k, n.x, n.y, 0, 0);
-    if (!B) return null;
-    B.x = n.x; B.y = n.y;
-    if (B.mb) { try { G.Matter.Body.setPosition(B.mb, { x: n.x, y: n.y }); } catch (e) { } }
-    if (n.q != null) B.charge = n.q;
-    return B;
+/* ★★★2026-11-25（用户：「现在的 bug 记录能否录到用户拖动字符和合成的状态之类的…
+   我看以前的这些都不是很看得到字符的相关运动和合成等效果」）：
+   **公式体（有 mem、没有 kind）以前在这里直接失败** —— `spawnField(undefined)` 会走
+   `GD(undefined)` ⇒ 返回 null ⇒ `g.pop=0` 抛异常 ⇒ 被外层 catch 记成「未能重建」。
+   所以历史 bug 视频里，凡是合成出来的式子（mv²/r、mc²、GMm/r²…）只剩空壳甚至没有，
+   用户看到的「看不到合成效果」就是这么来的。
+   ⇒ 先按 mem 的多重集在 WHOLE_PRESETS 里找完全一致的预设，用产品自己的 spawnWhole 重建。 */
+function mkWholeFromRec(n) {
+  var ps = G.WHOLE_PRESETS || [];
+  if (!ps.length || typeof G.spawnWhole !== 'function') return null;
+  var want = {}, arr = String(n.mem || '').split(''), i, k;
+  for (i = 0; i < arr.length; i++) want[arr[i]] = (want[arr[i]] || 0) + 1;
+  if (!arr.length) return null;
+  for (var p = 0; p < ps.length; p++) {
+    var pre = ps[p];
+    if (!pre || !pre.mass) continue;
+    var got = {};
+    got[pre.mass] = 1;
+    var mm = pre.mem || [];
+    for (i = 0; i < mm.length; i++) got[mm[i]] = (got[mm[i]] || 0) + 1;
+    var keys = {}, same = true;
+    for (k in want) keys[k] = 1;
+    for (k in got) keys[k] = 1;
+    for (k in keys) { if ((want[k] || 0) !== (got[k] || 0)) { same = false; break; } }
+    if (!same) continue;
+    try {
+      var B = G.spawnWhole(pre, n.x, n.y);
+      if (!B) return null;
+      B.x = n.x; B.y = n.y;
+      if (B.mb) { try { G.Matter.Body.setPosition(B.mb, { x: n.x, y: n.y }); } catch (e) { } }
+      return B;
+    } catch (e) { return null; }
   }
+  /* ★★★2026-11-25：**没有对应预设的中间态**（m / mv / mvv…拼装途中）也要能重建 ——
+     用户要看的是「合成效果」，而合成过程恰恰全在这些中间态上。
+     做法：按 `gs`（每个字母的本地槽位）手工造体，**不调 refresh/layoutBody**（那会覆盖槽位）。
+     绘制时 `syncGlyphs` 用 `slot(B,g) = B.xy + R(th)·(sx,sy)`，正好吃这套槽位。 */
+  if (n.gs && n.gs.length && typeof G.GD === 'function' && typeof G.BODY === 'function') {
+    try {
+      var MB = G.BODY(n.x, n.y);
+      if (MB) {
+        MB.glyphs = []; MB.mem = [];
+        var maxX = 1, maxY = 1;
+        for (var gi = 0; gi < n.gs.length; gi++) {
+          var row = n.gs[gi], ch = row[0], sx = row[1] || 0, sy = row[2] || 0;
+          var d = G.GD(ch);
+          if (!d) continue;
+          d.sx = sx; d.sy = sy; d.pop = 0;
+          d.body = MB; d.inBody = true;
+          if (!d.el) d.el = document.createElement('div');
+          MB.glyphs.push(d);
+          MB.mem.push(d);
+          if (typeof G.isMass === 'function' && G.isMass(ch)) MB.massG = d;
+          maxX = Math.max(maxX, Math.abs(sx) + 20);
+          maxY = Math.max(maxY, Math.abs(sy) + 20);
+        }
+        if (MB.glyphs.length) {
+          MB.x = n.x; MB.y = n.y;
+          MB.hw = maxX; MB.hh = maxY;
+          if (MB.mb) { try { G.Matter.Body.setPosition(MB.mb, { x: n.x, y: n.y }); } catch (e) { } }
+          return MB;
+        }
+      }
+    } catch (e) { }
+  }
+  return null;
+}
+
+function mkFieldFromRec(n) {
+  /* ★2026-11-25：先试「按 mem 重建公式体」，成功就用它。 */
+  if (n.mem) { var WB = mkWholeFromRec(n); if (WB) return WB; }
+  var B = G.spawnField(n.k, n.x, n.y, 0, 0);
+  if (!B) return null;
+  B.x = n.x; B.y = n.y;
+  if (B.mb) { try { G.Matter.Body.setPosition(B.mb, { x: n.x, y: n.y }); } catch (e) { } }
+  if (n.q != null) B.charge = n.q;
+  return B;
+}
 
   /* ---------- 建自由字母 ---------- */
   function mkLetterFromRec(l) {

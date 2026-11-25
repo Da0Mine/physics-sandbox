@@ -130,6 +130,10 @@ def list_scenes():
             continue
         rec = d.get("rec") or {}
         fr = rec.get("frames") or []
+        # ★2026-11-25：「建议」提交走同一个回收站，但 rec 是**空帧**（用户说建议不用渲染）
+        #   ⇒ 列场景时直接跳过，免得生成 0 帧的空视频或报错。
+        if not fr:
+            continue
         ts = [f.get("t") or 0 for f in fr]
         dur = ((ts[-1] - ts[0]) / 1000.0) if len(ts) > 1 else 0.0
         rows.append((fn.split("_")[0], len(fr), round(dur, 1), d.get("desc") or ""))
