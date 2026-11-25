@@ -32,7 +32,8 @@ S = r"""()=>{
     for(var i=0;i<BUGFIX_LIST.length;i++){
       if(!BUGFIX_LIST[i])continue;
       tot++;
-      if(BUGFIX_LIST[i][2]==='已修复')fix++;
+      /* ★2026-11-25：分子 = 已修复 + 待提交（用户：「待提交的也算已修复的」） */
+      if(BUGFIX_LIST[i][2]==='已修复'||BUGFIX_LIST[i][2]==='待提交')fix++;
     }
     return {tot:tot, fix:fix};
   }

@@ -23036,7 +23036,10 @@ function renderBugFixList(){
   for(var kk=0;kk<BUGFIX_LIST.length;kk++){
     if(!BUGFIX_LIST[kk])continue;
     _tot++;
-    if(BUGFIX_LIST[kk][2]==='已修复')_fix++;
+    /* ★2026-11-25（用户：「待提交的也算已修复的，那个进度条要包括待提交的」）：
+       分子 = 已修复 + 待提交 —— 待提交的语义就是「代码已改、等复验」，对用户来说和已修复
+       是一回事；只看「已修复」会把进度低估 15 条（58 vs 73）。 */
+    if(BUGFIX_LIST[kk][2]==='已修复'||BUGFIX_LIST[kk][2]==='待提交')_fix++;
   }
   var _fill=DD.getElementById('fixprogfill'),_txt=DD.getElementById('fixprogtxt');
   var _pct=_tot?_fix/_tot*100:0;
