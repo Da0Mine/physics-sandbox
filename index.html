@@ -1370,7 +1370,7 @@ input[type=color].tcol::-webkit-color-swatch{border:none;border-radius:5px}
 <div class="bmask" id="bugmask"></div>
 <div class="bbox" id="bugbox">
   <div class="fmhead"><span class="fmtitle">提交 Bug 记录</span><button class="fmclose" id="bugclose">✕</button></div>
-  <textarea class="bta" id="bugdesc" placeholder="描述一下你刚才是怎么操作的、期望看到什么、实际发生了什么……"></textarea>
+  <textarea class="bta" id="bugdesc" placeholder="描述一下你刚才是怎么操作的、实际发生了什么……"></textarea>
   <!-- ★★R137C（用户 2026-10-08：「增加一个上传截图和截图的按钮，可以上传提交截图，后者可以直接
        退到那个界面截一张图然后提交到这里，在输入框那里可以预览截图和增加删减」）：
        缩略图区在输入框正下方（空时 CSS `:empty` 收成 0 高），两颗按钮紧随其后。
@@ -22988,18 +22988,21 @@ function bugFixEsc(s){
 }
 function renderBugFixList(){
   var tb=DD.getElementById('fixrows');if(!tb)return;
-  /* ★★★2026-11-20（用户：「上面展示修复了的 bug，按照修复时间排序，最新的在最上面；
-     下面展示还未修复的 bug，按照提交时间排序，最新提交的在最上面」）：
-     **分两层渲染** —— 已修复组按 `r[4]`（修复时刻，unix 秒）降序，同日并列时用编号
-     （= 提交毫秒时间戳）做次级排序；未修复组按编号降序。编号本身就是毫秒时间戳，
-     所以「提交时间排序」不需要额外字段。 */
-  var fixed=[], other=[];
+  /* ★★★2026-11-25（用户：「待提交的记录新建一个板块，就放到已修复板块下面」）：
+     **三层** —— 已修复 / 待提交 / 其余（待修复 + 未判定）。
+     待提交是「代码已改、等用户复验」的状态，混在未修复里会让人以为还没动过。
+     · 已修复：按 r[4]（修复时刻）降序，同日并列用编号降序；
+     · 待提交 / 其余：按编号降序（编号本身就是提交毫秒时间戳）。 */
+  var fixed=[], pending=[], other=[];
   for(var gi=0;gi<BUGFIX_LIST.length;gi++){
     var gr=BUGFIX_LIST[gi]; if(!gr)continue;
-    if(gr[2]==='已修复')fixed.push(gr); else other.push(gr);
+    if(gr[2]==='已修复')fixed.push(gr);
+    else if(gr[2]==='待提交')pending.push(gr);
+    else other.push(gr);
   }
   function byIdDesc(a,b){ return (a[0]<b[0])?1:((a[0]>b[0])?-1:0); }
   fixed.sort(function(a,b){ var d=(b[4]||0)-(a[4]||0); return d?d:byIdDesc(a,b); });
+  pending.sort(byIdDesc);
   other.sort(byIdDesc);
   function rowHtml(r){
     var cls=r[2]==='已修复'?'fx-fixed':(r[2]==='待修复'?'fx-todo':'fx-pend');
@@ -23011,6 +23014,10 @@ function renderBugFixList(){
   if(fixed.length){
     h+='<tr class="fxsep"><td colspan="5">已修复 '+fixed.length+' 条</td></tr>';
     for(var fi=0;fi<fixed.length;fi++)h+=rowHtml(fixed[fi]);
+  }
+  if(pending.length){
+    h+='<tr class="fxsep"><td colspan="5">待提交 '+pending.length+' 条</td></tr>';
+    for(var pj=0;pj<pending.length;pj++)h+=rowHtml(pending[pj]);
   }
   if(other.length){
     h+='<tr class="fxsep"><td colspan="5">未修复 '+other.length+' 条</td></tr>';
