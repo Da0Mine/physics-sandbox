@@ -5,6 +5,8 @@
   ①「在bug记录那里增加一个**问号按钮的说明**，**样式同上面的交互模式的那个一样**，
      说明：记录过程最好**完整复现整个bug**，最长时间不超过**30秒**，如果你有什么好想法的话
      也可以在这里**提交**awa」
+★2026-11-25 用户：「有了建议板块了，所以那里面的说什么有什么好的建议之类的这句话给删掉」
+   ⇒ 已删掉「如果你有什么好想法的话也可以在这里提交awa」，要点从 3 个变 2 个。
   ②「在更新记录里面**新加一条**：**增加了说明书**」
   ⑥「还有那个参数面板改成就是**初始打开时那么大小**，如果里面有展开项展开了，就**靠滑动条
      来上下滑动**」
@@ -18,7 +20,7 @@
   A3 ★与「Bug 记录」`.slab`、`#bugfixbtn` **同一个 `.srow`**（标签在最前）+ `?` 在**本行末尾**
   A4 ★文案登记在 `QPOP_TEXT.recqbtn`（同一条 `#qpop` 通路，不是另造气泡）
   A5 ★桌面**悬浮**即弹气泡（`#qpop.on`）且不出屏
-  A6 ★文案 == `QPOP_TEXT.recqbtn` **逐字**，且含用户三个要点（完整复现整个bug / 30秒 / 提交）
+  A6 ★文案 == `QPOP_TEXT.recqbtn` **逐字**，且含两个要点（完整复现整个bug / 30秒）★2026-11-25 用户要求删掉「有什么好想法也在这里提交」半句
   A7 ★鼠标移开 ⇒ 气泡与按钮态一起收起
   A8 ★★气泡**不遮挡**同一行的「Bug 修复列表」、也没把它变成点不到
      —— 与 R143-o 的 S20（气泡压在存档面板的 ✕ 上）是**同一类**缺陷
@@ -125,7 +127,7 @@ def painted_panel(pg, tag):
     return g, sp
 
 # 用户逐字给的三个要点（①）
-REC_POINTS = ["完整复现整个bug", "30秒", "提交"]
+REC_POINTS = ["完整复现整个bug", "30秒"]
 
 # 面板基准读数探测（收起 → 展开 共用）
 MEASURE_PANEL = r"""()=>{
@@ -272,7 +274,7 @@ def main():
             print("   气泡文本=%r" % pop["plain"])
             s.chk("A5 ★桌面**悬浮**即弹气泡（不是点击）且气泡不出屏",
                   pop["on"] and pop["btnOn"] and pop["inVp"], str(pop)[:160])
-            s.chk("A6 ★弹的就是用户逐字给的那句话（与 `QPOP_TEXT.recqbtn` 一字不差 + 含三要点 %s）"
+            s.chk("A6 ★弹的就是用户逐字给的那句话（与 `QPOP_TEXT.recqbtn` 一字不差 + 含两要点 %s）"
                   % REC_POINTS,
                   pop["html"] == (q["tx"] or "")
                   and all(p in pop["plain"] for p in REC_POINTS),
@@ -297,7 +299,7 @@ def main():
                   ov["overlap"] is False and ov["hitBtn"] is True, str(ov))
         else:
             s.chk("A5 ★桌面**悬浮**即弹气泡（不是点击）且气泡不出屏", False, "无 #recqbtn")
-            s.chk("A6 ★弹的就是用户逐字给的那句话 + 含三要点", False, "无 #recqbtn")
+            s.chk("A6 ★弹的就是用户逐字给的那句话 + 含两要点", False, "无 #recqbtn")
 
         if rec:
             pg.mouse.move(4, 4)

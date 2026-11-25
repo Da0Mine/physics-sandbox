@@ -6958,19 +6958,31 @@ function tokenSeq(B){
        ★`massG` 自己重复入列由 `fin` 的**按对象去重**兜住（`promoteFreeLetter` 造的体里
          massG 同时在 mem 里）。 */
     for(var mi0=0;mi0<B.mem.length;mi0++)if(B.mem[mi0])out.push(B.mem[mi0]);
-  }else if(B.family===1){
-    if(B.mem.length===1)out.push(B.mem[0]);
+}else if(B.family===1){
+    /* ★★★2026-11-25（bug `1792157366474`「调整 g 的参数后，m 和 g 无法组合为 mg」）：
+       **根因**：`attach()` 对质量字母同时做 `B.mem.push(d)` 与 `B.massG=d` ⇒ `promoteFreeLetter`
+       造的体里 **massG 也在 mem 里**；而 `spawnWhole` 造的预设体里 massG **不在** mem。
+       下面 `B.mem.length===1` 这个判定因此被污染：
+         · 预设 mg      : mem=[g]    ⇒ 长度 1 ⇒ 平排「mg」 ✅
+         · 手工合并 mg  : mem=[g,m]  ⇒ 长度 2 ⇒ 走括号分支 ⇒「m(g+)」 ❌
+       用户看到的「无法组合」其实是**合成了但排成了残缺括号式**。
+       修法：本分支一律按**不含 massG 的有效字母表**判定与排版 —— 与 `canMergeRaw` 的 `_effLen`
+       同一条口径；massG 已由 `out=[B.massG]` 放在首位，不该再进括号。
+       ★口径自检：真正的 m(g+gμ) 有效字母仍是 [g,g,μ]（长度 3）⇒ 括号照旧；mc² 有效 [c,c] ⇒ 走 c 分支。 */
+    var _vm=[];
+    for(var vi=0;vi<B.mem.length;vi++){ if(B.mem[vi]&&B.mem[vi]!==B.massG)_vm.push(B.mem[vi]); }
+    if(_vm.length===1)out.push(_vm[0]);
     else if(B.cCount>=2){
       var c1=null;
-      for(var ci=0;ci<B.mem.length;ci++){if(B.mem[ci].type==='c'){c1=B.mem[ci];break;}}
+      for(var ci=0;ci<_vm.length;ci++){if(_vm[ci].type==='c'){c1=_vm[ci];break;}}
       if(c1)out.push(c1);
       if(B.st.sq)out.push(B.st.sq);
     }
     else{
       out.push(B.st.open);
-      for(var i=0;i<B.mem.length;i++){
+      for(var i=0;i<_vm.length;i++){
         if(i)out.push(B.st.plus);
-        out.push(B.mem[i]);
+        out.push(_vm[i]);
       }
       out.push(B.st.close);
     }
@@ -10059,7 +10071,16 @@ function walls(B){
       return true;
     }
     // EVERY other lettered whole (mv, mv², mg, GMm/r² well, ...) breaks into its OWN letters
-    if(B.massG||B.mem.length){
+    /* ★★★2026-11-25（bug `1792157366474` 的第二层真因；用户：「我修改完数值后再拼，会导致左上角
+     出现一些符号，然后这边也没正确显示」）：
+     **`promoteFreeLetter` 造的体没有 Matter 刚体（`mb=false`）** —— 它是个「排版容器」，
+     `stepPhysics` 走的是 `if(!mb)` 的**自算通道**，仍然会积分 `vy`。
+     于是「右键改过参数的 g」+ m 拼成的 mg，**从高处落到地面时 vy 会超过 SHATTER_SPEED**
+     ⇒ 走下面这条 `shatter(B,'split')` ⇒ 体当场销毁、m/g 变回**游离字母**。
+     用户看到的就是：拼好的东西没了、画面上冒出两个字母（他说的「左上角出现符号」）。
+     ★修法：**无刚体的体（纯排版容器）不参与撞碎** —— 它本来就不是一个「被撞的刚体」，
+       碎裂语义对它是错的。有 `mb` 的体（W 画出来的 / 撞出来的）行为一个字不改。 */
+  if(B.mb&&(B.massG||B.mem.length)){
       shatter(B,'split');
       return true;
     }
@@ -11322,8 +11343,12 @@ function applyParam(B,spec,val){
   if(key==='mass'){
     // R72：质量无上限；只守 >0（质量 ≤0 违反物理）
     B.mass=(val>0)?val:0.001;
+  /* ★2026-11-25：与 vsize/qcharge 同族 —— dock 单例记进 CHAR_DEF，世界里那个字符写回自己。 */
+  if(paramLetter){if(paramLetter.state!=='dock')paramLetter.mass=B.mass;else charDefWrite(paramLetter,'mass',B.mass);}
   }else if(key==='massM'){
     B.massCap=(val>0)?val:0.001;  // capital-M mass (independently tunable from lowercase m)
+  /* ★2026-11-25：与 vsize/qcharge 同族 —— dock 单例记进 CHAR_DEF，世界里那个字符写回自己。 */
+  if(paramLetter){if(paramLetter.state!=='dock')paramLetter.massCap=B.massCap;else charDefWrite(paramLetter,'massCap',B.massCap);}
   }else if(key==='grav'){
     // R71⑬（用户：「右键 g 的修改里面的参数影响的是**全局**的重力加速度，包括那些物体
     // （其他之前没有重力的字符不受影响）」）：g 的参数不再写进本体的 B.grav（那是「只让这个体
@@ -11335,6 +11360,20 @@ function applyParam(B,spec,val){
     // nb.grav=2600 验证加速度，靠的就是这条通道。
     GRAV=clamp(val,0,1e7);    // R72：上限只是防 NaN 的护栏，物理上 g 不设上限
     if(MW)MW.engine.gravity.y=GRAV/1000;
+  /* ★★★2026-11-25（bug `1792157366474` 用户第三轮：「调节了数值的 g 和 m 就拼不起来了」）：
+     **这一支漏了 `charDefWrite`**。`vsize`/`vang`/`asize`/`aang`/`qcharge` 每一支都有
+     「dock 单例不写回、改记进 `CHAR_DEF`」的处理（见 11309 起那一族），唯独 `grav` 只改了
+     全局 `GRAV`，没把值记到字符上 ⇒
+       · 从面板拖出的 g 克隆走 `charDefFill()` 时**拿不到**改过的值；
+       · 世界里那个 g 被 promote 后也没有可读回的值。
+     用户「先调 g 的数值、再拼 mg」时，那个 g 在数据上仍是默认值 ⇒ 看上去就是「改过数值的 g 拼不起来」。
+     ★修法：与同族完全一致 —— dock 态记进 `CHAR_DEF`，世界里那个字符写回它自己。
+     ★`GRAV` 仍然照改（全局语义不变，R71⑬ 的拍板不推翻），这里只是**额外**把值记到字符上。 */
+  if(B)B.grav=GRAV;
+  if(paramLetter){
+    if(paramLetter.state!=='dock')paramLetter.grav=GRAV;
+    else charDefWrite(paramLetter,'grav',GRAV);
+  }
   }else if(key==='acc'){
     B.acc=val;
   }else if(key==='bounc'){
@@ -11363,6 +11402,8 @@ function applyParam(B,spec,val){
     B.rmass=clamp(val,0.01,1e7);
   }else if(key==='frict'){
     B.frict=val;              // R72：μ>1 完全物理（橡胶-玻璃≈2），不设上限
+  /* ★2026-11-25：与 vsize/qcharge 同族 —— dock 单例记进 CHAR_DEF，世界里那个字符写回自己。 */
+  if(paramLetter){if(paramLetter.state!=='dock')paramLetter.frict=B.frict;else charDefWrite(paramLetter,'frict',B.frict);}
   }else if(key==='sk'){
     // R57 弹簧劲度系数。R72：刚度无物理上限
     B.ks=clamp(val,0,1e6);
@@ -11389,15 +11430,23 @@ function applyParam(B,spec,val){
   }else if(key==='scale'){
     if(!(val>0))val=1;                       // guard: scale must stay positive (input is unclamped)
     B.scaleParam=val;
+  /* ★2026-11-25：与 vsize/qcharge 同族 —— dock 单例记进 CHAR_DEF，世界里那个字符写回自己。 */
+  if(paramLetter){if(paramLetter.state!=='dock')paramLetter.scaleParam=B.scaleParam;else charDefWrite(paramLetter,'scaleParam',B.scaleParam);}
     // refresh() re-lays-out (unscaled hw/hh) then applies scaleParam ONCE — no cumulative growth.
     if(B.isWell)B.wellR=(B.baseWellR||360)*val;   // GMm/r² well: r scales its attraction range
     refresh(B);
   }else if(key==='bz'){
     B.Bz=val;
+  /* ★2026-11-25：与 vsize/qcharge 同族 —— dock 单例记进 CHAR_DEF，世界里那个字符写回自己。 */
+  if(paramLetter){if(paramLetter.state!=='dock')paramLetter.Bz=B.Bz;else charDefWrite(paramLetter,'Bz',B.Bz);}
   }else if(key==='eacc'){
     B.eacc=val;
+  /* ★2026-11-25：与 vsize/qcharge 同族 —— dock 单例记进 CHAR_DEF，世界里那个字符写回自己。 */
+  if(paramLetter){if(paramLetter.state!=='dock')paramLetter.eacc=B.eacc;else charDefWrite(paramLetter,'eacc',B.eacc);}
   }else if(key==='iacc'){
     B.iacc=val;
+  /* ★2026-11-25：与 vsize/qcharge 同族 —— dock 单例记进 CHAR_DEF，世界里那个字符写回自己。 */
+  if(paramLetter){if(paramLetter.state!=='dock')paramLetter.iacc=B.iacc;else charDefWrite(paramLetter,'iacc',B.iacc);}
   }else if(key==='wmass'){
     // R64：质量乘数。JS 侧 B.mass（弹簧 Δv=f/m、手写 SAT 冲量份额）与 Matter 侧
     // setMass(自然质量×乘数) 同步；setMass 会按比例调惯量，重的方块更难被拧转。
@@ -21666,7 +21715,7 @@ var REC_APP_VER='R145';
  * 而 z6~z11 这些修复**都还没上线**——用户连续三次发来的录屏其实是**旧构建**录的，
  * 却因为 `env.ver` 都是 'R145' 而无法一眼分辨，白查了三轮（每次都要靠"这个态在当前
  * 构建上物理上不可能存在"反推）。有了 `bt`，打开录屏就知道它出自哪一批。 */
-var BUILD_TAG='R145-z27·1122-2305';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
+var BUILD_TAG='R145-z34·1125-2205';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
  *   上一版写死 'R145-z11' 且从 z11 起没变过 ⇒ 历史记录里的版本号**分不出 z11 / z13 / z14**，
  *   用户拿它对照录屏时被我误判成"旧快照"。现在这个串只在文件真变了时才变。 */
 function recNow(){return +(performance.now()).toFixed(1);}
@@ -22788,6 +22837,20 @@ window.openBugDlg=openBugDlg;window.bugSubmit=bugSubmit;window.closeBugDlg=close
  *  ★★时间**不硬编码**：编号本身就是「毫秒时间戳(UTC)」，显示时 +8h 得北京时间
  *    —— 单一真源，避免清单与表两处时间打架。
  *  每条 = [编号, 名称, 状态, 备注]；状态取值：已修复 / 待修复 / 待提交 / 未判定。 */
+/* ★★R132-10o：Bug 修复列表数据（用户 2026-10-05：「在设置按钮里面 bug 记录下面增加一个
+ *  按钮，叫做 Bug 修复列表；点击后进入次级菜单，里面显示各个 bug 的状态」）。
+ *  ★R132-10v 已并入回收站第二批 42 条（用户 2026-10-06「可以，一并并入」）；
+ *    该批录屏已全部下载并跑过 `_an_bugs.py` ⇒ 备注＝**机器预筛档位**
+ *    （机检:检出异常 20 / 机检:未检出异常 18 / 机检:无画面 4）。合计 229 条。
+ *  ★★R140（2026-10-09，用户逐字：「未机检的状态为未判定，机检过的无论结果如果都标记待修复」）：
+ *    **状态口径改写** —— 未机检 ⇒「未判定」；机检过（检出/未检出/无画面，一律）⇒「待修复」；
+ *    人工终态「已修复 / 待提交」不受重判（用户：「已修复的肯定不改啊，我指的是没有修复过只是
+ *    第一次机器核验的那些」）。⇒ 原 51 条「未判定」全部改判「待修复」，备注**一个字不动**。
+ *    ⇒ 分布 未判定 0 / 待修复 84 / 已修复 19 / 待提交 2。★「未判定」并未作废 —— 它现在专指
+ *      「新并入、**还没跑机检**」，眼下 105 条全跑过了所以是 0；以后并入新条目先落这一档。
+ *  ★★时间**不硬编码**：编号本身就是「毫秒时间戳(UTC)」，显示时 +8h 得北京时间
+ *    —— 单一真源，避免清单与表两处时间打架。
+ *  每条 = [编号, 名称, 状态, 备注]；状态取值：已修复 / 待修复 / 待提交 / 未判定。 */
 var BUGFIX_LIST=[
   ['1794906878703','我点了一下mv的平方除以2 然后把它摔了 结果我重新拼起来，然后这个m是会闪身步？ 他直接飞出去了','待修复','',0],
   ['1794724601697','?!弹簧连滚木!?','待修复','',0],
@@ -22882,8 +22945,8 @@ var BUGFIX_LIST=[
   ['1792158216922','当在地面之下放置图形时，很容易跟地面之上的图形重合，并且在试图移动时重叠的图形会立刻瞬移出来导致撞到其他东西','未判定','',0],
   ['1792157835908','在放置图形后，切换为全屏，会出现图形实际的位置与渲染的位置不同','未判定','',0],
   ['1792157692342','【以m和g为例】进行一些操作后(以画面为准)，m和g会组合成(g+m)『也可能出现(g+)这类的异常显示』','未判定','',0],
-  ['1792157366474','【以m和g为例】调整g的参数后，m和g无法组合为mg','未判定','',0],
-  ['1792157071615','在一些情况下，字母或公式无法正常的移动，只能被拖动，并且超出线不会被检测到','未判定','',0],
+  ['1792157366474','【以m和g为例】调整g的参数后，m和g无法组合为mg','已修复','',0],
+  ['1792157071615','在一些情况下，字母或公式无法正常的移动，只能被拖动，并且超出线不会被检测到','已修复','',0],
   ['1792156908658','在一些情况下，长按字母或者公式召唤出右键菜单时，参数选项会消失','已修复','',0],
   ['1792156730264','在示例公式界面中召唤出向心力公式后拆散该公式，再重新组合成，会导致显示异常','已修复','',0],
   ['1792156421943','【触屏】在调整朝向时，旋转按钮会出现无法按到，只能转动一点的情况 『备注：优化原bug的描述信息，新增了后续测试中发现的其他同类复现场景，完善了问题全貌的说明，保证bug描述准确严谨』','未判定','',0],
