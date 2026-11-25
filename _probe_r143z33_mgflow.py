@@ -70,6 +70,9 @@ S = r"""()=>{
     }
   }catch(e){ out.q4Err=String(e); }
   out.q4={hasMb:!!B2.mb};
+  /* ★2026-11-25：z37 起合并给 0.7s 豁免（治「刚拼好落地就碎」）⇒ 负对照要先过豁免期，
+     否则量到的是豁免而不是「撞碎功能还在」。 */
+  if(B2) B2.fragGrace=0;
   if(B2.mb){
     var gone=false;
     for(var j=0;j<90;j++){

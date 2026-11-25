@@ -7829,6 +7829,12 @@ function attach(B,d){
   if(gravFieldShape(B)){gravFieldToG(B);return true;}
   /* ★R137：布尔语义补全 —— 走到这里就是「并进 mem 成功」的常规出口。
      上游（`_sb` 实心命中通道 / 场源体通道）按返回值分流，缺这一句会读到 `undefined`。 */
+  /* ★★★2026-11-25（bug `1792157366474` 最终真因）：**这里是「并入 mem 成功」的唯一出口**。
+     实测：m 体 + g 合完是 mem='gm'、glyphs='mg' —— 合并本来是成功的；
+     但 g 让体 hasG=true ⇒ 立刻下落 ⇒ 落地 vy≈1199 > SHATTER_SPEED(1100) ⇒ shatter('split')
+     ⇒ 体当场销毁、字母散回自由态。**用户看到的「拼不起来」=「拼上了就立刻摔碎」。**
+     ⇒ 刚合并的体给 0.7s 免疫，让用户看清结果；过了豁免期再高速撞击照旧散架（用户要的效果保留）。 */
+  try{ B.fragGrace=performance.now()+700; }catch(e){}
   return true;
 }
 function keepMass(B,pv){
@@ -8264,6 +8270,89 @@ function findFreeBaseFor(d,px,py){
     if(gap<bg){bg=gap;best=F;}
   }
   return bg<=MERGE_PAD?best:null;
+}
+
+/* ★★★2026-11-25（bug `1792157366474` **第五层真因**；用户录屏 `rec_2026-11-25-15-45-29.json`）：
+   **产品只有「字母 → 体」的合并通道，没有「体 → 体」。**
+   而用户「先点一下字符看参数 / 改数值」这个动作会把那个字符 **promote 成体**（哪怕只有 1 个字形）
+   ⇒ 之后他把这个体拖去靠另一个体，永远不会合并 ⇒ 用户说的「调节了数值的 g 和 m 就拼不起来了」。
+   ★录屏实证（504 帧）：帧 0 = `bodies=[{gs:'m'}]` + `fl=[g]`；帧 48（点了一下 g）变成
+     `bodies=[{m},{g}]`；此后 456 帧两个体一直被拖来拖去，始终没有合并。
+   ★实测：`canMerge(体m, 字母g) === true`，但 `findMergeTarget(g)` 返回 null
+     （g 已经在该体的 mem 里被 `B.mem.indexOf(d)>=0` 跳过），且全代码没有体-体合并函数。
+   修法：拖体松手时，若该体是**孤立单字形体**（无 kind / 无 mb / 非固定 / 非场源 / 字形 ≤1），
+     把它的字形摘下来当「字母」用，走与拖字母**完全同一套**合并通道。 */
+function isLoneLetterBody(B){
+  if(!B||B.dead)return false;
+  if(B.kind||B.mb||B.fixed||B.bh||B.isWell||B.bnd||B.gnd||B.rope||B.hinge)return false;
+  if(!B.glyphs||!B.glyphs.length)return false;
+  var real=0;
+  for(var i=0;i<B.glyphs.length;i++){
+    var g=B.glyphs[i];
+    if(!g||g.dead||g.stk)continue;
+    real++;
+  }
+  return real<=1;
+}
+function loneBodyGlyph(B){
+  if(!B||!B.glyphs)return null;
+  for(var i=0;i<B.glyphs.length;i++){
+    var g=B.glyphs[i];
+    if(g&&!g.dead&&!g.stk)return g;
+  }
+  return null;
+}
+function findLoneBodyMerge(B){
+  if(!isLoneLetterBody(B))return null;
+  var G=loneBodyGlyph(B);
+  if(!G)return null;
+  var best=null,bd=1e9;
+  for(var i=0;i<bodies.length;i++){
+    var O=bodies[i];
+    if(!O||O===B||O.dead)continue;
+    if(O.kind||O.bh||O.isWell||O.mb)continue;     // 只并进别的公式体；有刚体的是实物，不参与
+    if(!canMerge(O,G))continue;
+    var d=Math.hypot((O.x||0)-pointer.x,(O.y||0)-pointer.y);
+    if(d<bd){bd=d;best=O;}
+  }
+  if(best&&bd<=(Math.max(best.hw||40,best.hh||26)+MERGE_PAD*2))return {tgt:best,glyph:G};
+  return null;
+}
+function mergeLoneBodyOnDrop(B){
+  var hit=findLoneBodyMerge(B);
+  if(!hit)return false;
+  var G=hit.glyph,O=hit.tgt;
+  var bi=bodies.indexOf(B);
+  if(bi<0)return false;
+  /* 摘字形 */
+  if(B.mem){var mi=B.mem.indexOf(G);if(mi>=0)B.mem.splice(mi,1);}
+  if(B.glyphs){var gi=B.glyphs.indexOf(G);if(gi>=0)B.glyphs.splice(gi,1);}
+  if(B.massG===G)B.massG=null;
+  G.body=null;G.inBody=false;
+  bodies.splice(bi,1);B.dead=true;
+  /* 结构字形（括号/上标/分数线）由体自己画 ⇒ 一并清掉 */
+  if(B.glyphs){
+    for(var k=B.glyphs.length-1;k>=0;k--){
+      var sg=B.glyphs[k];
+      if(sg&&sg.stk){try{killG(sg);}catch(e){}}
+    }
+    B.glyphs.length=0;
+  }
+  var ok=false;
+  try{ok=attach(O,G);}catch(e){ok=false;}
+  if(!ok){
+    /* 合不了 ⇒ 尽量还原（不能把字卡住） */
+    B.dead=false;bodies.splice(bi,0,B);
+    if(O.mem){var i2=O.mem.indexOf(G);if(i2>=0)O.mem.splice(i2,1);}
+    if(O.glyphs){var i3=O.glyphs.indexOf(G);if(i3>=0)O.glyphs.splice(i3,1);}
+    G.body=B;G.inBody=true;
+    if(!B.mem)B.mem=[];B.mem.push(G);
+    if(!B.glyphs)B.glyphs=[];B.glyphs.push(G);
+    try{refresh(B);}catch(e){}
+    return false;
+  }
+  try{ringGo(O.x,O.y);}catch(e){}
+  return true;
 }
 function findFreeLetterTarget(B){
   var best=null,bg=1e9;
@@ -9384,6 +9473,17 @@ DD.addEventListener('pointerup',function(e){
       grab.kind=null;grab.obj=null;
       return;
     }
+
+    /* ★★★2026-11-25（bug `1792157366474` 第五层）：孤立单字形体之间的合并。
+       用户「点一下字符看参数/改数值」会把字符 promote 成体（哪怕只有 1 个字形），
+       此后拖这个体去靠另一个体就再也并不上 —— 产品原本只有「字母 → 体」通道。
+       ★录屏实证（rec_2026-11-25-15-45-29.json）：帧 0 = bodies[{m}] + fl[g]；
+         帧 48（点了一下 g）变成 bodies[{m},{g}]；此后 456 帧一直拖、始终没合并。
+       ★实测 canMerge(体m, 字母g) === true，但 findMergeTarget(g) 返回 null
+         （g 已在体 m 的 mem 里被跳过），且全代码没有体-体合并函数。 */
+    if(typeof isLoneLetterBody==='function'&&isLoneLetterBody(B)){
+      if(mergeLoneBodyOnDrop(B)){grab.kind=null;grab.obj=null;return;}
+    }
     /* ★★R132-9ze（用户 2026-10-03 的录屏 `rec_2026-10-03-05-57-33.json` 定案：
      *   「把 q 放到物体上**根本没反应**」）。
      *   画布上那个"q"其实是**场源体**（`spawnField('q')` 造的 `kind:'q'` 体），
@@ -9695,7 +9795,11 @@ DD.addEventListener('pointerup',function(e){
         var fi3=freeL.indexOf(FM);if(fi3>=0)freeL.splice(fi3,1);
         var nb3=BODY(FM.wx,FM.wy);
         FM.pop=0;FM.body=nb3;FM.inBody=true;
-        nb3.massG=FM;nb3.glyphs=[FM];
+      nb3.massG=FM;nb3.glyphs=[FM];
+      /* ★2026-11-25：**质量字母也要进 mem** —— `promoteFreeLetter` 那一支是这么做的，
+         这里原来只挂 massG，造出来的体 mem 为空 ⇒ 与「公式体」形状不一致，
+         下游 `tokenSeq` / canMerge 的上限判定都会读到 0。 */
+      nb3.mem.push(FM);
         refresh(nb3);
         if(canMerge(nb3,L)){
           attach(nb3,L);
@@ -9714,7 +9818,7 @@ DD.addEventListener('pointerup',function(e){
           if(isMass(L)||L.type==='G'){
             var nb=BODY(L.wx,L.wy);
             L.pop=0;L.body=nb;L.inBody=true;
-            if(isMass(L)){ nb.massG=L; nb.glyphs=[L]; refresh(nb); }
+      if(isMass(L)){ nb.massG=L; nb.mem.push(L); nb.glyphs=[L]; refresh(nb); }   // ★2026-11-25：质量字母同时进 mem（与 promoteFreeLetter 同口径）
             else { nb.glyphs=[L]; attach(nb,L); }
             ringGo(nb.x,nb.y);
           }else{
@@ -9777,7 +9881,7 @@ DD.addEventListener('pointerup',function(e){
          不把轨迹过户给 nb，`trailOwner` 归一到 nb 后 `trailEnabled` 读到 host 的 undefined
          ⇒ 回落默认关 ⇒ 轨迹当场消失。详见 `trailAdopt`。 */
       trailAdopt(nb,L);
-      if(isMass(L)){ nb.massG=L; nb.glyphs=[L]; refresh(nb); }
+      if(isMass(L)){ nb.massG=L; nb.mem.push(L); nb.glyphs=[L]; refresh(nb); }   // ★2026-11-25：质量字母同时进 mem（与 promoteFreeLetter 同口径）
       else { nb.glyphs=[L]; attach(nb,L); }
       ringGo(nb.x,nb.y);
     }else{
@@ -10136,6 +10240,14 @@ function walls(B){
   if(B.orb&&B.orb.k>=0.02&&B.orb.gx!=null){ox=B.orb.gx-B.x;oy=B.orb.gy-B.y;}
   var cxp=B.x+ox,cyp=B.y+oy;
   function shatterIfFast(sp){
+  /* ★★★2026-11-25（bug `1792157366474` 最终真因；用户录屏 rec_2026-11-25-15-45-29.json）：
+     `attach(m体, g)` **合并是成功的**（实测 mem='gm'、glyphs='mg'），但 g 让体 `hasG=true`
+     ⇒ 体立刻开始下落 ⇒ 落到地面时 `vy≈1199 > SHATTER_SPEED(1100)` ⇒ `shatter('split')`
+     ⇒ 体当场销毁、m/g 变回游离字母。**用户看到的「拼不起来」其实是「拼上了就立刻摔碎」。**
+     ★而上一轮我加的 `B.mb&&` 守卫把散架一起关掉了（用户：「碰撞散架的效果也没了」）—— 那是过修。
+     ★正确口径：**刚合并/刚建立的体给 0.7 秒豁免**，让用户看清拼好的结果；
+       过了豁免期再高速撞击照旧散架（用户要的那个效果保留）。 */
+  if(B.fragGrace && performance.now() < B.fragGrace)return false;
     if(sp<SHATTER_SPEED)return false;
     if(B.hasC&&B.cCount>=2){
       return false;   // mc² never shatters on a wall — it just bounces off (then inflates/explodes)
@@ -10152,9 +10264,12 @@ function walls(B){
      于是「右键改过参数的 g」+ m 拼成的 mg，**从高处落到地面时 vy 会超过 SHATTER_SPEED**
      ⇒ 走下面这条 `shatter(B,'split')` ⇒ 体当场销毁、m/g 变回**游离字母**。
      用户看到的就是：拼好的东西没了、画面上冒出两个字母（他说的「左上角出现符号」）。
-     ★修法：**无刚体的体（纯排版容器）不参与撞碎** —— 它本来就不是一个「被撞的刚体」，
+         ★★2026-11-25 回退（用户：「这些组合体的速度过快就碰撞散架的效果也没了」）：
+           上一轮我在这里加了 `B.mb&&` 守卫，本意是治「拼好的 mg 落地就散」；
+           但**散架本身是用户要的效果**（公式高速撞击就该碎成字母）⇒ 撤掉该守卫。
+           真正该修的是「两个体合并不上」，见 `isLoneLetterBody` / `mergeLoneBodyOnDrop`。
        碎裂语义对它是错的。有 `mb` 的体（W 画出来的 / 撞出来的）行为一个字不改。 */
-  if(B.mb&&(B.massG||B.mem.length)){
+  if(B.massG||B.mem.length){
       shatter(B,'split');
       return true;
     }
@@ -21789,7 +21904,7 @@ var REC_APP_VER='R145';
  * 而 z6~z11 这些修复**都还没上线**——用户连续三次发来的录屏其实是**旧构建**录的，
  * 却因为 `env.ver` 都是 'R145' 而无法一眼分辨，白查了三轮（每次都要靠"这个态在当前
  * 构建上物理上不可能存在"反推）。有了 `bt`，打开录屏就知道它出自哪一批。 */
-var BUILD_TAG='R145-z36·1125-2320';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
+var BUILD_TAG='R145-z37·1126-0035';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
  *   上一版写死 'R145-z11' 且从 z11 起没变过 ⇒ 历史记录里的版本号**分不出 z11 / z13 / z14**，
  *   用户拿它对照录屏时被我误判成"旧快照"。现在这个串只在文件真变了时才变。 */
 function recNow(){return +(performance.now()).toFixed(1);}
