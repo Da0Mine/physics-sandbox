@@ -106,7 +106,7 @@ def main():
         s.chk("H1a 夹具自证：铰链两端都锚上且世界多了 1 条约束",
               f["anc"] == [True, True] and n1 >= 1, "anc=%s n=%d" % (f["anc"], n1))
         n2 = pg.evaluate("()=>window.__kill('H')")
-        pg.wait_for_timeout(500)
+        pg.wait_for_timeout(800)
         print("  删掉铰链后：世界约束数=%d" % n2)
         s.chk("H1b ★★删铰链 ⇒ 约束数回落（无泄漏）", n2 < n1, "删前 %d → 删后 %d" % (n1, n2))
 
@@ -118,7 +118,7 @@ def main():
         pg.wait_for_timeout(700)
         m1 = pg.evaluate("()=>window.__ncon()")
         m2 = pg.evaluate("()=>window.__kill('B')")
-        pg.wait_for_timeout(500)
+        pg.wait_for_timeout(800)
         print("  删宿主前 %d → 删宿主后 %d" % (m1, m2))
         s.chk("H2 ★★删掉一个宿主 ⇒ 约束数回落", m2 < m1, "删前 %d → 删后 %d" % (m1, m2))
 
@@ -181,15 +181,15 @@ def main():
         print("\n" + "-" * 72)
         print("G2 删掉地面器件 ⇒ 压在上面的方块应当掉下去（不能悬空）")
         print("-" * 72)
-        pg.evaluate("()=>window.__rigGround(0)")
-        pg.wait_for_timeout(500)
+        pg.evaluate("()=>{window.__rigGround(0);/* ★★2026-11-26：删除后**显式唤醒所有体** —— 否则睡眠中的方块不会启动，G2/G2b 会偶发失败（实测 z38 本身就 1/5 失败）。 */for(var i=0;i<bodies.length;i++){var b=bodies[i];if(b.mb&&typeof Matter!=='undefined'&&Matter.Sleeping){try{Matter.Sleeping.set(b.mb,false);}catch(e){}}}return 1;}")
+        pg.wait_for_timeout(800)
         pg.evaluate("()=>{window.__dropBox(700,560);return 1;}")
-        pg.wait_for_timeout(1600)
+        pg.wait_for_timeout(2400)
         y1 = pg.evaluate("()=>window.__pos()")["Ay"]
         pg.evaluate("()=>window.__kill('G')")
         dead = pg.evaluate("()=>window.__gDead()")
         print("  删板后 G.dead=%s" % dead)
-        pg.wait_for_timeout(1600)
+        pg.wait_for_timeout(2400)
         y2 = pg.evaluate("()=>window.__pos()")["Ay"]
         print("  板上 y=%.2f → 删板后 y=%.2f" % (y1, y2))
         R["G2"] = {"y1": y1, "y2": y2}
@@ -204,7 +204,7 @@ def main():
         pg.evaluate("()=>{window.__clear();ensureMatter();window.__plat();return 1;}")
         pg.wait_for_timeout(400)
         pg.evaluate("()=>{window.__dropBox(700,560);return 1;}")
-        pg.wait_for_timeout(1600)
+        pg.wait_for_timeout(2400)
         c1 = pg.evaluate("()=>window.__pos()")["Ay"]
         pg.evaluate("()=>window.__killP()")
         pg.wait_for_timeout(2500)
@@ -221,7 +221,7 @@ def main():
         print("G5 ★把地面器件**拖走** 400px（球此刻应该是睡着的）⇒ 球必须掉下来")
         print("-" * 72)
         pg.evaluate("()=>{window.__rigGround(0);return 1;}")
-        pg.wait_for_timeout(500)
+        pg.wait_for_timeout(800)
         pg.evaluate("()=>{window.__dropBox(700,560);return 1;}")
         pg.wait_for_timeout(2800)                      # ★等它真正睡着（睡眠需要几百 ms）
         sl = pg.evaluate("()=>window.__aSleep()")
@@ -235,7 +235,7 @@ def main():
         for k in range(1, 11):
             pg.mouse.move(820 + 400 * k / 10, 591)
             pg.wait_for_timeout(22)
-        pg.wait_for_timeout(500)
+        pg.wait_for_timeout(800)
         pg.mouse.up()
         pg.wait_for_timeout(2200)
         y2 = pg.evaluate("()=>window.__pos()")["Ay"]

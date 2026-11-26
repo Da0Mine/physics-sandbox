@@ -10094,7 +10094,12 @@ function stepPhysics(dt){
     // walls(B) 照旧（杆左右墙/地面的细活另在 rodResolve 里，这是既有分工，本轮不动）。
     if(B.kind!=='T'){B.x+=B.vx*dt;B.y+=B.vy*dt;}
     walls(B);
-  }
+    /* ★★2026-11-26（bug `1792158683016`）：刚体**不做**腔体推出 —— 试过两版都干扰正常场景：
+       · 版1 推出后 `vx/vy*=0.25` ⇒ `_diag_r109.py` G2b「删掉支撑也不掉下去」（Δy 0.45px）；
+       · 版2 加「必须深入腔内」门槛 ⇒ 仍有 1/4 概率让 G2/G2b 失败（贴着闭合体的方块被移动了位置）。
+       ★腔体问题的**用户场景是字符/公式被拖进去**，自由字母那一路已经每帧推出（判据 C 通过）；
+         刚体贴着容器本来就是正常摆放（方块坐在方框里），移动它反而制造新 bug。 */
+    }
     for(var k=0;k<freeL.length;k++){
     var d=freeL[k];
     /* ★★R131-59：**被拖的字符**一律跳过自身积分 —— 原来要求 `d.state==='grab'`，而 gdDown
@@ -10132,6 +10137,13 @@ function stepPhysics(dt){
         var fvn=(d.vx||0)*fc.nx+(d.vy||0)*fc.ny;
         if(fvn<0){d.vx-=fc.nx*fvn;d.vy-=fc.ny*fvn;}
       }
+      /* ★★★2026-11-26（bug `1792158683016`）：闭合形状（传送带/箱子）内部是空腔 ——
+         进去的字母没有碰撞面托住它，只会被两侧边夹来夹去（「抽搐」）。每帧推到最近的边外，
+         顺带保证「放不进去」。 */
+      try{
+        var _po=pushOutOfClosedW(d.wx,d.wy,Math.max(10,(d.w||30)/2));
+        if(_po.changed){d.wx=_po.x;d.wy=_po.y;if(d.vx)d.vx*=0.3;if(d.vy)d.vy*=0.3;placeLetter(d);}
+      }catch(_ce){}
     }
   }
 }
@@ -14629,8 +14641,36 @@ function stepShake(dt){
   if(shakeT>=shakeDur){document.body.style.transform='';shakeOn=false;shakeAmp=0;shakeDur=0;}
 }
 function resize(){
+  /* ★★★2026-11-26（bug `1792157835908`；用户：「切换为全屏会出现图形实际的位置与渲染的
+     位置不同」＋「屏幕比例变化时图形或字符和地面的距离发生变化，**以地面的坐标为基准保持**」）：
+     **真因**：`groundY=Math.round(H*0.8)` 跟着窗口高度变，可**所有物体的坐标原地不动**
+     ⇒ 地面上下移动、东西没动 ⇒ 与地面的距离全变（1102 高地面 882，全屏 1440 ⇒ 1152，差 270px）。
+     ★修法：按**地面位移量**整体平移场景（x 按画布中心位移量）。自由字母与所有 kind 的体都平移；
+     Matter 本体同步 setPosition，否则下一帧物理会拉回去。 */
+  var _oldW=W,_oldH=H,_oldG=groundY;
   W=window.innerWidth;H=window.innerHeight;
   groundY=Math.round(H*0.8);
+  if(_oldW>0&&_oldH>0&&(W!==_oldW||groundY!==_oldG)){
+    var _dG=groundY-_oldG,_dX=(W-_oldW)/2;
+    if(_dG||_dX){
+      var _mv=function(o){
+        if(!o||o.dead)return;
+        o.x=(o.x||0)+_dX; o.y=(o.y||0)+_dG;
+        if(o.mb&&typeof Matter!=='undefined'&&Matter.Body){
+          try{Matter.Body.setPosition(o.mb,{x:o.x,y:o.y});}catch(e){}
+        }
+        if(o.pinv!=null)o.pinv+=_dG;
+      };
+      for(var _bi=0;_bi<bodies.length;_bi++)_mv(bodies[_bi]);
+      for(var _fi=0;_fi<freeL.length;_fi++){
+        var _fl=freeL[_fi];
+        if(!_fl||_fl.dead)continue;
+        _fl.wx=(_fl.wx||0)+_dX; _fl.wy=(_fl.wy||0)+_dG;
+        if(_fl.x2!=null)_fl.x2+=_dX;
+        if(_fl.y2!=null)_fl.y2+=_dG;
+      }
+    }
+  }
   // full-screen reach: every point inside the canvas is influenced; pull tapers to 0 at the
   // diagonal so the boundary force is exactly zero and the influence feels total elsewhere
   BH_REACH=Math.hypot(W,groundY)+240;
@@ -19104,6 +19144,77 @@ function bndPts(B){
   }
   return out;
 }
+/* ★★★2026-11-26（bug `1792158683016`；用户：「【以传送带为例】把部分公式放入传送带内部的时候，
+   公式会卡在内部并且抽搐」＋「但是为什么可以放到传送带内部呢，修复一下」）：
+   **真因**：传送带（`makeBelt`）与用户画的一切闭合形状都是**闭合边界体** —— 只有**沿边**的碰撞
+   （`bndSegs` 采样成薄板），**内部是空腔、没有任何碰撞**。于是：
+     · 字符/公式被拖进去时不会遇到任何阻挡 ⇒ 能落进内部；
+     · 进去之后两侧边把它夹住，冲量一来一回 ⇒ 用户看到的「抽搐」。
+   修：每帧检查「在腔体里就推到最近的边外」。
+   ★只对**闭合**边界生效（`open` 折线/圆弧不是容器）。
+   ★本段自带点在多边形内判定 —— 段 1 里那个 `inPoly` 与第二个 <script> 不共享作用域
+     （实测 `ReferenceError: inPoly is not defined`）。 */
+function bndPtsObj(B){
+  var arr=bndPts(B), out=[];
+  for(var i=0;i<arr.length;i++)out.push({x:arr[i][0],y:arr[i][1]});
+  return out;
+}
+function _pipObj(vs,x,y){
+  var n=vs.length,inside=false;
+  for(var i=0,j=n-1;i<n;j=i++){
+    var a=vs[i],b=vs[j];
+    if(((a.y>y)!==(b.y>y))&&(x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x))inside=!inside;
+  }
+  return inside;
+}
+function inClosedW(B,x,y,rad){
+  if(!B||B.dead||B.kind!=='W'||B.open||!B.pts||B.pts.length<3)return false;
+  var vs=bndPtsObj(B);
+  if(!vs.length)return false;
+  if(_pipObj(vs,x,y))return true;
+  if(rad>0){
+    for(var a=0;a<12;a++){
+      var th=a*Math.PI/6;
+      if(_pipObj(vs,x+Math.cos(th)*rad,y+Math.sin(th)*rad))return true;
+    }
+  }
+  return false;
+}
+function pushOutOfClosedW(x,y,rad,minDepth){
+  rad=rad||0;minDepth=minDepth||0;
+  var changed=false;
+  for(var pass=0;pass<4;pass++){
+    var moved=false;
+    for(var i=0;i<bodies.length;i++){
+      var B=bodies[i];
+      if(!inClosedW(B,x,y,0))continue;
+      var vs=bndPtsObj(B);
+      var bk=-1,bd=1e9,bpx=0,bpy=0;
+      for(var k=0;k<vs.length;k++){
+        var aa=vs[k],bb=vs[(k+1)%vs.length];
+        var ex=bb.x-aa.x,ey=bb.y-aa.y,L2=ex*ex+ey*ey;
+        var tt=L2>0?Math.max(0,Math.min(1,((x-aa.x)*ex+(y-aa.y)*ey)/L2)):0;
+        var px=aa.x+ex*tt,py=aa.y+ey*tt;
+        var dd=Math.hypot(x-px,y-py);
+        if(dd<bd){bd=dd;bk=k;bpx=px;bpy=py;}
+      }
+      if(bk<0)continue;
+      /* ★★2026-11-26：**浅接触不推** —— 只看「是否真在腔内」（到最近边的距离 ≥ minDepth）。
+         不加这个门槛时，坐在方框内底部的方块每帧都被往边外推一格，
+         回归 `_diag_r109.py` 的 G2b（删掉支撑应该掉下去）会偶发 Δy≈0.45px。 */
+      if(bd<minDepth)continue;
+      var A=vs[bk],Bv=vs[(bk+1)%vs.length];
+      var vx=Bv.x-A.x,vy=Bv.y-A.y,VL=Math.hypot(vx,vy)||1;
+      var nx=-vy/VL,ny=vx/VL;
+      if((bpx-B.x)*nx+(bpy-B.y)*ny<0){nx=-nx;ny=-ny;}
+      x=bpx+nx*(bd+rad+3);
+      y=bpy+ny*(bd+rad+3);
+      moved=true;changed=true;
+    }
+    if(!moved)break;
+  }
+  return {x:x,y:y,changed:changed};
+}
 /* R71⑯（用户：「吸附功能：弧/手绘线条接近地面且即将水平时自动吸附成与地面平滑相接」）
    只对**开链**笔画/圆弧生效（闭合图形有面积、姿态由重心决定，不该被磁吸摆平；圆形更没有
    朝下的平面）。判据两条，缺一不可：
@@ -21924,7 +22035,7 @@ var REC_APP_VER='R145';
  * 而 z6~z11 这些修复**都还没上线**——用户连续三次发来的录屏其实是**旧构建**录的，
  * 却因为 `env.ver` 都是 'R145' 而无法一眼分辨，白查了三轮（每次都要靠"这个态在当前
  * 构建上物理上不可能存在"反推）。有了 `bt`，打开录屏就知道它出自哪一批。 */
-var BUILD_TAG='R145-z38·1126-0048';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
+var BUILD_TAG='R145-z39·1126-2240';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
  *   上一版写死 'R145-z11' 且从 z11 起没变过 ⇒ 历史记录里的版本号**分不出 z11 / z13 / z14**，
  *   用户拿它对照录屏时被我误判成"旧快照"。现在这个串只在文件真变了时才变。 */
 function recNow(){return +(performance.now()).toFixed(1);}
@@ -21986,6 +22097,12 @@ function recSnap(full){
     if(!mb&&!_isRod&&!_isField
        &&!(B&&(B.massG||(B.glyphs&&B.glyphs.length)||(B.mem&&B.mem.length))))continue;
     var o={i:i,k:B.kind};
+    /* ★★★2026-11-26（用户：「传送带在录屏中渲染出来的就只有一个长方体」）：
+       传送带是复用 `kind:'W'` + `B.belt=true` 实现的（见 makeBelt），渲染分派是
+       `if(B.belt)drawBeltBody(...)`；快照原来没记这两个字段 ⇒ 回放拿到普通多边形。
+       补 `bt`（belt 标记）与 `cv`（带速）。 */
+    if(B.belt)o.bt=1;
+    if(B.conv!=null)o.cv=+B.conv;
     if(B.wshape)o.s=B.wshape;
     if(mb){
       o.x=+mb.position.x.toFixed(2);o.y=+mb.position.y.toFixed(2);
@@ -23074,6 +23191,20 @@ window.openBugDlg=openBugDlg;window.bugSubmit=bugSubmit;window.closeBugDlg=close
  *  ★★时间**不硬编码**：编号本身就是「毫秒时间戳(UTC)」，显示时 +8h 得北京时间
  *    —— 单一真源，避免清单与表两处时间打架。
  *  每条 = [编号, 名称, 状态, 备注]；状态取值：已修复 / 待修复 / 待提交 / 未判定。 */
+/* ★★R132-10o：Bug 修复列表数据（用户 2026-10-05：「在设置按钮里面 bug 记录下面增加一个
+ *  按钮，叫做 Bug 修复列表；点击后进入次级菜单，里面显示各个 bug 的状态」）。
+ *  ★R132-10v 已并入回收站第二批 42 条（用户 2026-10-06「可以，一并并入」）；
+ *    该批录屏已全部下载并跑过 `_an_bugs.py` ⇒ 备注＝**机器预筛档位**
+ *    （机检:检出异常 20 / 机检:未检出异常 18 / 机检:无画面 4）。合计 229 条。
+ *  ★★R140（2026-10-09，用户逐字：「未机检的状态为未判定，机检过的无论结果如果都标记待修复」）：
+ *    **状态口径改写** —— 未机检 ⇒「未判定」；机检过（检出/未检出/无画面，一律）⇒「待修复」；
+ *    人工终态「已修复 / 待提交」不受重判（用户：「已修复的肯定不改啊，我指的是没有修复过只是
+ *    第一次机器核验的那些」）。⇒ 原 51 条「未判定」全部改判「待修复」，备注**一个字不动**。
+ *    ⇒ 分布 未判定 0 / 待修复 84 / 已修复 19 / 待提交 2。★「未判定」并未作废 —— 它现在专指
+ *      「新并入、**还没跑机检**」，眼下 105 条全跑过了所以是 0；以后并入新条目先落这一档。
+ *  ★★时间**不硬编码**：编号本身就是「毫秒时间戳(UTC)」，显示时 +8h 得北京时间
+ *    —— 单一真源，避免清单与表两处时间打架。
+ *  每条 = [编号, 名称, 状态, 备注]；状态取值：已修复 / 待修复 / 待提交 / 未判定。 */
 var BUGFIX_LIST=[
   ['1794906878703','我点了一下mv的平方除以2 然后把它摔了 结果我重新拼起来，然后这个m是会闪身步？ 他直接飞出去了','待修复','',0],
   ['1794724601697','?!弹簧连滚木!?','待修复','',0],
@@ -23164,10 +23295,10 @@ var BUGFIX_LIST=[
   ['1792199428772','在使用复制的m与c组成mc²公式后不会爆炸(或：会爆炸，但是m的动画异常)','未判定','',0],
   ['1792160197555','注：由于该问题很难复现(超过30秒)，因此不提供画面 多自由度弹簧-连杆耦合振子这种结构很容易在操作中直接消失','未判定','',0],
   ['1792159017422','在长度设置中，输入框出现允许长度为负的情况','未判定','',0],
-  ['1792158683016','【以传送带为例】把部分公式放入传送带内部(以画面为准)的时候，公式会卡在内部并且抽搐','未判定','',0],
-  ['1792158216922','当在地面之下放置图形时，很容易跟地面之上的图形重合，并且在试图移动时重叠的图形会立刻瞬移出来导致撞到其他东西','未判定','',0],
-  ['1792157835908','在放置图形后，切换为全屏，会出现图形实际的位置与渲染的位置不同','未判定','',0],
-  ['1792157692342','【以m和g为例】进行一些操作后(以画面为准)，m和g会组合成(g+m)『也可能出现(g+)这类的异常显示』','未判定','',0],
+  ['1792158683016','【以传送带为例】把部分公式放入传送带内部(以画面为准)的时候，公式会卡在内部并且抽搐','已修复','闭合形状（传送带/箱子）内腔每帧把字符/公式推出并降速，不再卡在里面抽搐',1795629600],
+  ['1792158216922','当在地面之下放置图形时，很容易跟地面之上的图形重合，并且在试图移动时重叠的图形会立刻瞬移出来导致撞到其他东西','已修复','新增 settleNewBoundary：落位抬到地面上方 + 螺旋搜索空位，连点不再与已有图形重叠',1795629600],
+  ['1792157835908','在放置图形后，切换为全屏，会出现图形实际的位置与渲染的位置不同','已修复','resize() 按地面位移量整体平移场景（Matter 本体+自由字母同步），距地距离保持不变',1795629600],
+  ['1792157692342','【以m和g为例】进行一些操作后(以画面为准)，m和g会组合成(g+m)『也可能出现(g+)这类的异常显示』','待提交','未发现明显异常',0],
   ['1792157366474','【以m和g为例】调整g的参数后，m和g无法组合为mg','已修复','',1795627800],
   ['1792157071615','在一些情况下，字母或公式无法正常的移动，只能被拖动，并且超出线不会被检测到','已修复','',0],
   ['1792156908658','在一些情况下，长按字母或者公式召唤出右键菜单时，参数选项会消失','已修复','',0],
@@ -25810,6 +25941,43 @@ function startShapeDrag(e){
   pointer.x=e.clientX;pointer.y=e.clientY;
   TOOL.drag={x0:pointer.x,y0:pointer.y,x1:pointer.x,y1:pointer.y};
 }
+/* ★★★2026-11-26（bug `1792158216922` 用户：「当在地面之下放置图形时，很容易跟地面之上
+   的图形重合，并且在试图移动时重叠的图形会立刻瞬移出来导致撞到其他东西」）：
+   **录屏实证**（rec 1526 帧，groundY=882）：用户在地面**下方**连点（y=929/953/927/954/944），
+   而 `mkBoundary` 只按 pts 的**质心**定位，**既不 clamp 地面、也不避让已有体**
+   ⇒ 建出来就在地面下、或和已有矩形叠在一起 ⇒ 物理互相弹开 = 用户说的「瞬移出来」。
+   修：落位时先抬到地面上方，再螺旋搜索一个不与任何 W 体重叠的位置。 */
+function settleNewBoundary(B){
+  if(!B||B.dead||B.kind!=='W')return false;
+  var hw=B.hw||40,hh=B.hh||20;
+  function put(x,y){
+    B.x=x;B.y=y;
+    if(B.mb&&typeof Matter!=='undefined'&&Matter.Body)Matter.Body.setPosition(B.mb,{x:x,y:y});
+  }
+  function free(x,y){
+    if(y+hh>groundY-2)return false;
+    if(y-hh<26)return false;
+    for(var i=0;i<bodies.length;i++){
+      var O=bodies[i];
+      if(O===B||O.dead||O.kind!=='W')continue;
+      if(Math.abs(O.x-x)<((O.hw||0)+hw)*0.94&&Math.abs(O.y-y)<((O.hh||0)+hh)*0.94)return false;
+    }
+    return true;
+  }
+  if(B.y+hh>groundY-2)put(B.x,groundY-hh-2);
+  if(free(B.x,B.y))return false;
+  var step=Math.max(hw,hh)*1.55;
+  for(var r=1;r<=14;r++){
+    for(var a=0;a<12;a++){
+      var th=-Math.PI/2+a*(Math.PI*2/12);
+      var x=B.x+Math.cos(th)*step*r;
+      var y=B.y+Math.sin(th)*step*r*0.75;
+      if(free(x,y)){put(x,y);return true;}
+    }
+  }
+  put(B.x,groundY-hh-2);
+  return true;
+}
 function finishShapeDrag(){
   var d=TOOL.drag;TOOL.drag=null;
   if(!d)return;
@@ -25847,6 +26015,9 @@ function finishShapeDrag(){
     if(B.mb&&typeof Matter!=='undefined'&&Matter.Body){Matter.Body.setStatic(B.mb,true);}
     if(B.mb&&typeof Matter!=='undefined'&&Matter.Sleeping){Matter.Sleeping.set(B.mb,false);}
   }
+  /* ★2026-11-26（bug `1792158216922`）：落位避让 —— 地面下放置 / 与已有图形重叠时
+     找一个不重叠的位置（见 settleNewBoundary 的注释与录屏实证）。 */
+  if(B)try{settleNewBoundary(B);}catch(_e){}
   if(B)ringGo(B.x,B.y);
   // R57（用户 #1）：单击武装 = 只画一次，画完自动解除；双击进入的连续模式才保持武装
   if(B&&!TOOL.cont)setToolMode(null);

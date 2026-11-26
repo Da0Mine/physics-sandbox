@@ -193,6 +193,13 @@
     if (n.s === 'circle' || n.s === 'ring') opt.rad = n.hw;
     var B = G.mkBoundary(wp, opt);
     if (!B) return null;
+  /* ★★★2026-11-26（用户：「传送带在录屏中渲染出来的就只有一个长方体」）：
+     **真因**：传送带是复用 `kind:'W'` + `B.belt=true` 实现的，渲染分派是
+     `if(B.belt)drawBeltBody(...)`；这里重建 W 体时**只还原了 kind/wshape**，
+     没还原 `belt` ⇒ 回放拿到普通多边形 ⇒ 画出来就是一个长方体（滚轮/带面/箭头全丢）。
+     修：快照已补 `bt`（belt 标记）与 `cv`（带速），这里按它还原。
+     ★只在 `n.bt` 时设 —— 老录屏没有这个字段，行为不变。 */
+  if (n.bt) { B.belt = true; B.conv = (n.cv != null) ? n.cv : ((typeof G.CONV_DEF === 'number') ? G.CONV_DEF : 120); }
     /* 录屏的 x,y 是 mb.position；mkBoundary 的落点可能与它有微小差（复合体 hullCentroid
      * ≠ inkCentroid）以及「出生不许埋地」的自动上抬 ⇒ 一律钉回记录值。 */
     alignTo(B, n);
