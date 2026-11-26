@@ -9504,6 +9504,20 @@ DD.addEventListener('pointerup',function(e){
     if(typeof isLoneLetterBody==='function'&&isLoneLetterBody(B)){
       if(mergeLoneBodyOnDrop(B)){grab.kind=null;grab.obj=null;return;}
     }
+    /* ★★★2026-11-26（bug `1792158683016`）：拖**体**（公式）进闭合形状的腔体也一样推出来。
+       ★只在松手这一刻做一次（带深度门槛），不像上一版那样每帧跑 —— 每帧跑会移动
+         「本来就坐在容器里」的方块，回归 `_diag_r109.py` 的 G2/G2b 会反复红。 */
+    if(!B.kind){
+      try{
+        var _pb=pushOutOfClosedW(B.x,B.y,
+          Math.max(10,((B.hw||30)+(B.hh||30))/2),
+          Math.max(6,Math.min(B.hw||30,B.hh||30)*0.45));
+        if(_pb.changed){
+          B.x=_pb.x;B.y=_pb.y;
+          if(B.mb&&typeof Matter!=='undefined'&&Matter.Body)Matter.Body.setPosition(B.mb,{x:B.x,y:B.y});
+        }
+      }catch(_eb){}
+    }
     /* ★★R132-9ze（用户 2026-10-03 的录屏 `rec_2026-10-03-05-57-33.json` 定案：
      *   「把 q 放到物体上**根本没反应**」）。
      *   画布上那个"q"其实是**场源体**（`spawnField('q')` 造的 `kind:'q'` 体），
@@ -9734,6 +9748,16 @@ DD.addEventListener('pointerup',function(e){
   }else if(grab.kind==='letter'){
     dblState.t=0;
     var L=grab.obj;
+    /* ★★★2026-11-26（bug `1792158683016` 用户：「还是可以把字符放进去」）：
+       **落点拦截** —— 上一版只在「自由字母的每帧物理」里推，可字符一落地就被
+       `promoteFreeLetter` 提升成体，之后的每帧推出管不到它了 ⇒ 照样能放进去。
+       这里在**松手那一刻**先把落点推到闭合体外面，再走后续的合并/落地逻辑。
+       ★只动落点，不动已有物体 —— 已经摆好的方块（回归 `_diag_r109.py` G2/G2b）
+         不经过这条分支，不会被误伤。 */
+    try{
+      var _po0=pushOutOfClosedW(L.wx,L.wy,Math.max(10,(L.w||30)/2));
+      if(_po0.changed){L.wx=_po0.x;L.wy=_po0.y;placeLetter(L);}
+    }catch(_e0){}
     if(inTrash(pointer.x,pointer.y)){
       killLetter(L);
       grab.kind=null;grab.obj=null;
@@ -19168,7 +19192,10 @@ function _pipObj(vs,x,y){
   return inside;
 }
 function inClosedW(B,x,y,rad){
-  if(!B||B.dead||B.kind!=='W'||B.open||!B.pts||B.pts.length<3)return false;
+  /* ★★2026-11-26（回归 `_probe_r72.py` G3）：**地面/墙面器件不是容器** —— `makeGround` 建的是
+     一块闭合薄矩形，弧压上去时中心正好落在它内部 ⇒ 被当成「在腔体里」往外推 ⇒
+     倾角停在 -0.099rad、贴地吸附不再触发。传送带（belt）才是要挡的"机器内部"。 */
+  if(!B||B.dead||B.kind!=='W'||B.closed===false||B.gnd||!B.pts||B.pts.length<3)return false;
   var vs=bndPtsObj(B);
   if(!vs.length)return false;
   if(_pipObj(vs,x,y))return true;
@@ -22035,7 +22062,7 @@ var REC_APP_VER='R145';
  * 而 z6~z11 这些修复**都还没上线**——用户连续三次发来的录屏其实是**旧构建**录的，
  * 却因为 `env.ver` 都是 'R145' 而无法一眼分辨，白查了三轮（每次都要靠"这个态在当前
  * 构建上物理上不可能存在"反推）。有了 `bt`，打开录屏就知道它出自哪一批。 */
-var BUILD_TAG='R145-z39·1126-2240';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
+var BUILD_TAG='R145-z40·1127-0050';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
  *   上一版写死 'R145-z11' 且从 z11 起没变过 ⇒ 历史记录里的版本号**分不出 z11 / z13 / z14**，
  *   用户拿它对照录屏时被我误判成"旧快照"。现在这个串只在文件真变了时才变。 */
 function recNow(){return +(performance.now()).toFixed(1);}
@@ -22079,7 +22106,12 @@ function recSnap(full){
      *  ⇒ 被这里的 `if(!mb)continue` 直接跳过 ⇒ 历次 REC 里**根本没有杆的记录**
      *  （我此前把原因归给"你没刷新页面"，是错的——是我的记录器漏了它们）。
      *  修：杆/铰链用**自身坐标**（B.x/B.y/B.th）记录，不受 mb 限制。 */
-    var _isRod=!!(B&&(B.kind==='T'||(B.kind==='S'&&B.hinge)));
+    /* ★★★2026-11-26（用户：「录屏对于其他的器件有没有类似的问题」）—— **有，而且更严重**：
+     实测 `makeSpring` / `makeRope` / `makeHinge` 建出来的体 **mb 全是 false**，
+     而这里原来只认 `S && B.hinge`（铰链）⇒ **普通弹簧与轻绳被整类静默跳过**，
+     录屏里根本不出现（不只是画成方块，是压根没有）。
+     修：`kind==='S'` 全部记录（杆 T 原本就在）。 */
+  var _isRod=!!(B&&(B.kind==='T'||B.kind==='S'));
     /* ★R132-9ze：场源体 B/E/q/I **没有 Matter 体**（`stepPhysics` 把它们跳��、由场通道自己积分），
      *   原来这里 `if(!mb&&!_isRod)continue;` 把**整类静默跳过** ⇒ 录屏里从来看不见用户放在
      *   画布上的 q 场源体，几轮定位都被它骗了。现在：无 mb 的**场源体也要记**（用 B.x/B.y）。 */
@@ -22103,6 +22135,10 @@ function recSnap(full){
        补 `bt`（belt 标记）与 `cv`（带速）。 */
     if(B.belt)o.bt=1;
     if(B.conv!=null)o.cv=+B.conv;
+    /* ★★2026-11-26：**地面器件同理** —— 渲染分派还有 `if(B.gnd)drawGroundBody(...)`，
+       而 `B.gnd` 也是复用 `kind:'W'` 的**标志**（见 makeGround）。不记它，回放里
+       地面/墙面器件也会退化成一块普通多边形。`len` 是 drawGroundBody 的宽度依据。 */
+    if(B.gnd){o.gd=1;if(B.len!=null)o.len=+B.len.toFixed(2);}
     if(B.wshape)o.s=B.wshape;
     if(mb){
       o.x=+mb.position.x.toFixed(2);o.y=+mb.position.y.toFixed(2);
@@ -22212,7 +22248,8 @@ function recSnap(full){
     /* ★★R131-43（用户：「杆链脱钩你不是有日志吗？把日志输出内容改多点不就行了」）：
      *  REC 里为**杆（T）与铰链（S+hinge）**补记诊断字段——长度/当前长度/两端锚定状态/
      *  两端锚定到的体序号/端点世界坐标/锚点本地偏移（脱钩时 ox,oy 或 anc 会立刻暴露）。 */
-    if(B.kind==='T'||(B.kind==='S'&&B.hinge)){
+    if(B.kind==='T'||B.kind==='S'){
+    o.rope=B.rope?1:0;   // ★2026-11-26：轻绳/弹簧/铰链靠它区分（loader 侧同款）
       o.len=(B.len!=null)?+B.len.toFixed(2):null;
       o.cur=(B.cur!=null)?+B.cur.toFixed(2):null;
       o.hinge=B.hinge?1:0;
@@ -25949,6 +25986,12 @@ function startShapeDrag(e){
    修：落位时先抬到地面上方，再螺旋搜索一个不与任何 W 体重叠的位置。 */
 function settleNewBoundary(B){
   if(!B||B.dead||B.kind!=='W')return false;
+  /* ★★2026-11-26（回归 `_probe_r72.py` G3 抓到的过修）：
+     **开链（弧 / 手绘线）不参与落位避让** —— 它们靠「贴近地面且接近水平时自动吸附摆平」
+     那套逻辑（R71⑯）。这里若无条件把 y 抬到地面上方，弧就再也贴不到地面 ⇒
+     吸附不触发、倾角停在 -0.099rad（实测 z39 三次全过、z40 两次红，就是这一条）。
+     ★用户报的重叠场景（1792158216922）是**闭合**矩形，只对闭合体做避让即可。 */
+  if(B.closed===false)return false;   // ★B 上没有 open 属性，闭合与否看 B.closed（实测 hasOwnProperty('open')=false）
   var hw=B.hw||40,hh=B.hh||20;
   function put(x,y){
     B.x=x;B.y=y;
@@ -25989,10 +26032,26 @@ function finishShapeDrag(){
   // 单次模式（单击一下画一个默认图形）保持不变。这样误入连续模式后连点是安全的，
   // 想连续画仍然双击按钮 + 每次拖一个（唯一漏画路径被堵死）。
   if(Math.abs(d.x1-d.x0)<12&&Math.abs(d.y1-d.y0)<12){
-    if(TOOL.cont){if(flashHint)flashHint('连续模式·拖出形状才落体','cont');return;}
-    r=shapeDefault(TOOL.shape,d.x0,d.y0);
+    /* ★★★2026-11-26（用户：「双击图形图标进入连续放置时，不需要拖出图形，单击屏幕也可以
+       快速放出图形；如果在连续模式下拖动画一个图形后，后面的连续点击都是放出和这次拖动
+       **一样尺寸**的图形」）：
+       ⇒ 连续模式单击：① 之前拖过 ⇒ **沿用上次拖出的尺寸**（以点击点为中心）；
+                       ② 没拖过 ⇒ 用默认尺寸（与单次模式同款）。
+       ★这里**推翻了 R69 那条「连续模式单击不落体」的守卫** —— 那条是为治「误入连续模式后
+         连点生成一串重叠图形」。现在「不重叠」改由 `settleNewBoundary`（落位避让）兜住，
+         所以可以放心让单击落体。 */
+    if(TOOL.cont&&TOOL.lastSize&&TOOL.lastSize.w>=12&&TOOL.lastSize.h>=12){
+      var _lw=TOOL.lastSize.w/2,_lh=TOOL.lastSize.h/2;
+      r=shapeOutline(TOOL.shape,d.x0-_lw,d.y0-_lh,d.x0+_lw,d.y0+_lh);
+    }else{
+      r=shapeDefault(TOOL.shape,d.x0,d.y0);
+    }
   }
-  else r=shapeOutline(TOOL.shape,d.x0,d.y0,d.x1,d.y1);
+  else{
+    r=shapeOutline(TOOL.shape,d.x0,d.y0,d.x1,d.y1);
+    /* 记住这次的尺寸，供连续模式的后续单击复用 */
+    try{TOOL.lastSize={w:Math.abs(d.x1-d.x0),h:Math.abs(d.y1-d.y0)};}catch(e){}
+  }
   // R53: 半凹槽(trough)现在是"矩形被圆挖掉一块"的闭合多边形；圆弧(arc)是开链。
   // shapeOutline 对 trough 返回 shape:'trough'（含 notch 凹口元数据），对 arc 返回 shape:'arc'。
   var closed=r.shape!=='arc'&&!r.open;

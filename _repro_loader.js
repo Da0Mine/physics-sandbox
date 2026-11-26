@@ -200,6 +200,8 @@
      修：快照已补 `bt`（belt 标记）与 `cv`（带速），这里按它还原。
      ★只在 `n.bt` 时设 —— 老录屏没有这个字段，行为不变。 */
   if (n.bt) { B.belt = true; B.conv = (n.cv != null) ? n.cv : ((typeof G.CONV_DEF === 'number') ? G.CONV_DEF : 120); }
+  /* ★★2026-11-26：地面/墙面器件同样要还原标志，否则回放里被画成普通多边形 */
+  if (n.gd) { B.gnd = 1; if (n.len != null) B.len = n.len; }
     /* 录屏的 x,y 是 mb.position；mkBoundary 的落点可能与它有微小差（复合体 hullCentroid
      * ≠ inkCentroid）以及「出生不许埋地」的自动上抬 ⇒ 一律钉回记录值。 */
     alignTo(B, n);

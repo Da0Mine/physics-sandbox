@@ -357,9 +357,24 @@ def main():
                 pg.mouse.click(700, 300)
                 pg.wait_for_timeout(250)
             d = pg.evaluate(READ_TOOL)
-            chk("C2 连续模式连点 3 下不落体（n 增 0，cont 保持）",
-                d["nb"] - n0 == 0 and d["cont"],
+            # ★★2026-11-26（用户逐字：「双击图形图标进入连续放置时，**不需要拖出图形，单击屏幕
+            #   也可以快速放出图形**；如果在连续模式下拖动画一个图形后，后面的连续点击都是放出
+            #   和这一次拖动**一样尺寸**的图形」）—— 这里**推翻 R69 的「单击不落体」门**：
+            #   那条门是为治「误入连续模式后连点生成一串**重叠**图形」；现在「不重叠」改由
+            #   `settleNewBoundary`（落位避让）兜住，所以单击必须落体。
+            #   判据同步改成「落 3 个 + 两两不重叠」，把 R69 真正想守的东西（不重叠）留下来。
+            _geo = pg.evaluate("""()=>bodies.filter(function(b){return b&&!b.dead&&b.kind==='W';})
+              .map(function(b){return {x:b.x,y:b.y,hw:b.hw||40,hh:b.hh||20};})""")
+            def _ov(A, B):
+                return (abs(A["x"] - B["x"]) < (A["hw"] + B["hw"]) * 0.9
+                        and abs(A["y"] - B["y"]) < (A["hh"] + B["hh"]) * 0.9)
+            _pairs = [(i, j) for i in range(len(_geo)) for j in range(i + 1, len(_geo)) if _ov(_geo[i], _geo[j])]
+            chk("C2 连续模式连点 3 下**各落一个**（★用户要求推翻「单击不落体」）",
+                d["nb"] - n0 == 3 and d["cont"],
                 "Δn=%d cont=%s" % (d["nb"] - n0, d["cont"]))
+            chk("C2b 连点落下的图形**两两不重叠**（R69 原本要防的东西仍然守住）",
+                len(_pairs) == 0,
+                "重叠对=%s（共 %d 个 W 体）" % (_pairs[:3], len(_geo)))
             # C3：拖出形状（★基线在 C2 之后重取 —— C2 若被变异破坏已落了体，
             #     连带的 Δn 会把 C3 一起染红；C3 只对「拖出」这一步负责）
             n0b = pg.evaluate("()=>bodies.length")
