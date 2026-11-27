@@ -24,6 +24,7 @@ if [ ${#LIST[@]} -eq 0 ]; then
     _probe_r143z40_contcavity.py
     _probe_r143z42_negmergegrav.py
     _probe_r143z43_orphanboom.py
+    _probe_r143z44_copyneg.py
     _verify_r69.py
     _verify_r132_10o_fixlist.py
   )

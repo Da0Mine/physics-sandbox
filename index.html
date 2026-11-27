@@ -11558,6 +11558,15 @@ function paramV(B,id){
 }
 function applyParam(B,spec,val){
   val=+val||0;
+  /* ★★★2026-11-27（bug `1792159017422`：「长度设置里输入框允许输出负数」）：
+     **长度类必须先按 spec.min/max 钳住**再往下走。原来 `-4` 一路传到 `setRodLen`，
+     那里只保证 `len>0` ⇒ 实测杆长被设成 **1px**（参数面板显示 0.004m），比负数更难看出来。
+     ★只对 4 个长度 key 生效 —— `applyParam` 是**唯一咽喉**，内部还有反棘轮/自动装配等调用，
+       对全部参数做 clamp 风险太大；而 rep(0,60,420) 这类范围正是面板滑块本身的口径。 */
+  if(spec&&spec.siK&&(spec.key==='rodlen'||spec.key==='slen'||spec.key==='rlen'||spec.key==='gndlen')){
+    if(spec.min!=null&&val<spec.min)val=spec.min;
+    if(spec.max!=null&&val>spec.max)val=spec.max;
+  }
   if(!B.param)B.param={};
   B.param[spec.key]=val;
   var key=spec.key;
@@ -12065,6 +12074,14 @@ function copyBody(src){
   B.glyphs=[];B.mem=[];
   var mm=[];
   for(var i=0;i<src.mem.length;i++){
+    /* ★★★2026-11-27（用户：「怎么会出这样的问题，对 mc² 复制，出来的是 m（m+c）？」）：
+       **真因 = 双表示差异**。`promoteFreeLetter` 造的体把 `massG` **也 push 进了 mem**
+       （手工拼的 mc² ⇒ `mem=['m','c','c']` + `massG=m`）；而 `spawnWhole` 造的体
+       `massG` **不在 mem 里**（预设 mc² ⇒ `mem=['c','c']`）。
+       旧代码**无条件照抄 `src.mem`** ⇒ 手工拼的那一支副本变成 `mem=[m,c,c]` **再加一个**
+       新建的 `massG=m` ⇒ **mem 里两个 m**，`tokenSeq` 于是排出 `m(m+c)`。
+       ★修：跳过与 `src.massG` 同对象的项 —— 两种来源都得到「mem 不含 massG」的统一形态。 */
+    if(src.mem[i]===src.massG)continue;
     var c2=src.mem[i].type;
     var g2=GD(c2);g2.pop=0;
     B.mem.push(g2);
@@ -12300,6 +12317,15 @@ function renderParamPanel(){
     sl.type='range';
     var nu=document.createElement('input');
     nu.type='number';
+    /* ★★★2026-11-27（bug `1792159017422` 第二轮：「还是能打负号进去，回车后还是显示 -4」）：
+       **我之前改错了地方** —— 改的是 `mkSizeNum`（尺寸框：半径/宽/高/角度），
+       而用户说的「长度设置」是**参数面板里这一行**（杆长/弹簧长/绳长/地面长），
+       由这个 `nu` 渲染，**既没有 `min` 属性、也没有负号拦截**。
+       ⇒ 按 `spec.min/max` 设属性（长度类的 spec 都写了 min=60）。 */
+    /* ★2026-11-27：`spec.min/max` 是**像素**，而框里显示的是**米**（`/siK` 换算过），
+       直接拿像素设属性会让 0.654 落在 min=60 之外、整框变 invalid ⇒ 同样按 siK 换算。 */
+    if(spec.min!=null)nu.min=String(+(spec.min/(spec.siK||1)).toFixed(4));
+    if(spec.max!=null)nu.max=String(+(spec.max/(spec.siK||1)).toFixed(4));
     /* ★★R132-10u（用户 2026-10-06：「手机版模式下，那个 v 的输入框输入不了符号 c」）：
      *  根因**不在下面 keydown 那段特例**（桌面用物理键盘敲 c 一直是好的），而在输入框本身：
      *  `<input type="number">` 在手机上调起的是**数字键盘**，上面**根本没有字母键** ⇒
@@ -12441,6 +12467,10 @@ function renderParamPanel(){
         // number input has UNLIMITED range — no clamp here. The slider is clamped by
         // its own min/max (it will just rest at an endpoint for out-of-range values).
         applyParam(B2,spec2,v*k2);
+    /* ★★2026-11-27（同上）：「回车后还是显示 -4」的机制就在这三行 ——
+       `applyParam` 内部把 -4 夹到 spec.min（60），但紧接着**用用户输入的 v 写回框里**
+       ⇒ 参数已是 60、框里却写着 -4。修：写入后**从真值回读**，框里显示的就是活的值。 */
+    try{ var _real=paramV(B2,spec2.key)/k2; if(isFinite(_real))v=_real; }catch(e3){}
         sl2.value=v;   // browser clamps the displayed slider position only
         nu2.value=Math.round(v*1000)/1000;
         val2.textContent=fmtVal(v,spec2);
@@ -12466,9 +12496,15 @@ function renderParamPanel(){
     })(spec,paramBody,nu,sl,val,kSI));
     // R72（用户：「参数输入后回车即完成输入」）：number 框的 change 在回车时本就会触发应用，
     // 但焦点仍留在框里 —— 后续按键继续被当成编辑，画布的快捷键也回不来。回车 = 应用 + 交还焦点。
-    nu.addEventListener('keydown',(function(nu2){
-      return function(e){ if(e.key==='Enter'){e.stopPropagation();nu2.blur();} };
-    })(nu));
+    nu.addEventListener('keydown',(function(nu2,spec3){
+    return function(e){
+      if(e.key==='Enter'){e.stopPropagation();nu2.blur();return;}
+      /* ★★2026-11-27（同上）：**不允许输入负号** —— 只对 `spec.min >= 0` 的参数行生效
+         （长度/质量/摩擦/弹性这类；角度、电荷等允许负值的行**不受影响**）。 */
+      if(spec3&&spec3.min!=null&&spec3.min>=0
+         &&(e.key==='-'||e.key==='Subtract'||e.code==='NumpadSubtract')){e.preventDefault();return;}
+    };
+})(nu,spec));
     /* ★★R132 BOSS：**v 的大小参数框里输入字母 c ⇒ 数值变成光速**。
      *  `<input type=number>` 本身会把字母吞掉（keydown 之后 value 变空），所以只能在
      *  keydown 阶段捕获。只在 vsize 行生效，其余行不受影响。 */
@@ -22175,7 +22211,7 @@ var REC_APP_VER='R145';
  * 而 z6~z11 这些修复**都还没上线**——用户连续三次发来的录屏其实是**旧构建**录的，
  * 却因为 `env.ver` 都是 'R145' 而无法一眼分辨，白查了三轮（每次都要靠"这个态在当前
  * 构建上物理上不可能存在"反推）。有了 `bt`，打开录屏就知道它出自哪一批。 */
-var BUILD_TAG='R145-z43·1127-1835';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
+var BUILD_TAG='R145-z44·1127-2155';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
  *   上一版写死 'R145-z11' 且从 z11 起没变过 ⇒ 历史记录里的版本号**分不出 z11 / z13 / z14**，
  *   用户拿它对照录屏时被我误判成"旧快照"。现在这个串只在文件真变了时才变。 */
 function recNow(){return +(performance.now()).toFixed(1);}

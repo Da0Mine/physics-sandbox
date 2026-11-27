@@ -1,42 +1,46 @@
 # PROGRESS
 
-## 当前目标
-把 bug 回收站新反馈的 bug 渲染成视频、剔除无效提交、同步更新 bug 列表（全部按「待修复」），
-并**同步进产品内的「Bug 修复列表」**（设置 → Bug 记录 → Bug 修复列表）。
+## 恢复块
+- **目标**：修 `index.html`（单文件物理沙盒，~2.05 MB）里用户反馈的 bug，每条都要"真修 + 判据 + 回归"。
+- **当前阶段**：z44 已改完、判据 10/0、fastcheck 7/7，**全量回归在跑**。
+- **已完成（本轮 z40→z44）**：见下 `## 已完成`。
+- **下一步**：回归绿 ⇒ `git commit`（**不推送**，用户没说「提交」）。若用户报新 bug 继续。
+- **决策**：不拆分 HTML（保留"源码拆分 + 构建合并"这个 B 选项，以后要做再谈）。
+- **未决风险**：`_probe_r72.py` G3 / `_diag_r109.py` G2 是**既有 flaky**（原版也会红，已用 `git show HEAD` 对照证实）。
+- **关键文件**：`index.html` / `_gen_bugfix.py` / `_safe_edit.py` / `_fastcheck.sh`。
+- **验证**：`bash _fastcheck.sh`（29 秒，7 项）→ `bash _reg_all.sh quick`（35 分钟，约 120 项）。
 
-## 已完成
-- 拉取在线回收站（走代理 **7890**）：213 条；本地原 181 个 ⇒ **新增 81 条**。
-- 剔除无效信息 **9 条**（`？`×2 / `。` / `bug` / `嗯嗯`×2 / `不知道` / `2222` / `快回来更新啊`）。
-- 下载 **72 条**录屏 JSON（108.7 MB）→ `bug_reports/json/`，0 失败；合计 253 个 / 442 MB。
-- **视频 72/72 全部渲染**：`bug_videos/<编号前13位>.mp4`（总 135 = 历史 63 + 本轮 72）。
-- `bug_reports/bug_list.md`：163 → **235** 条，新增第七批（72 条 · 全待修复）+ 剔除清单。
-- **产品内 Bug 修复列表已同步**：`_gen_bugfix.py` 的 ROWS 并入 72 条（状态全「待修复」），
-  重新生成 `_bugfix_list.js.txt` → 替换 `index.html` 的 `var BUGFIX_LIST=[…]`；
-  守卫 `_verify_r132_10o_fixlist.py` **pass=33 fail=0（ALL_OK）**。
-  表规模 146 → **218** 条；状态分布 未判定 21 / **待修复 161** / 已修复 32 / 待提交 4。
+## 当前目标
+按用户逐条反馈修产品 bug；每次改动都要有判据脚本 + 全量回归，且**只本地提交、不推送**。
+
+## 已完成（最近 5 条）
+- z44（11-27 晚）复制组合体出 `m(m+c)`：`copyBody` 照抄 `src.mem`，而手工拼的体 `mem` 已含 `massG` ⇒ 副本两个 m。修：跳过与 `src.massG` 同对象的项 —— 10 个预设 + 手工 mg/GMm/mc² 全部 glyphs 一致。
+- z44（11-27 晚）长度输入框仍能输负号：**上次改错对象**（改的是 `mkSizeNum` 尺寸框）。真身是参数面板的 `nu`：补 `min/max`（÷siK 换算成米）、`keydown` 吞 `-`、`applyParam` 对 4 个长度 key 按 spec 钳制（原来 `-4` 会让杆长变 **1px**）、blur 从真值回读。
+- z43（11-27 下午）「c 覆盖在界面上方」：存在「三不管」字形（`body=null` + 不在 `freeL` + 非面板）没人摆位，停在初始位置形成 42×48 透明命中区。修：`syncGlyphs` 每帧隐藏（排除正在拖/面板/属体/自由字母）。
+- z43（11-27 下午）mc² 爆炸清不干净：`explodeBody` 只清 `B.glyphs`，加固成 `glyphs ∪ massG ∪ mem` 并集。
+- z42（11-27 中午）mc²/GMm 拼不出 + 万有引力吸错对象：`canMergeRaw` 的 c 与 G 两处守卫用的是 `B.mem.length`（含 massG）⇒ 第二个 c / G 被拒；`stepGravity` 对所有 `kind` 为空的体施加引力 ⇒ 新增 `isLoneMassBody`（只质点 + `isMVR`）。
 
 ## 进行中
-- `bash _reg_all.sh quick` 全量回归（确认改数据块无副作用）。
+- `bash _reg_all.sh quick`（`_o_reg_z44.log`）—— 全量回归。
 
 ## 下一步
-回归绿后 `git commit`：`index.html` + `_gen_bugfix.py` + `_verify_r132_10o_fixlist.py` + `PROGRESS.md`。
-（`bug_reports/`、`bug_videos/` 被 .gitignore 排除，不入库，属既有口径。）
+回归绿后 `git commit`：`index.html` + `_probe_r143z44_copyneg.py` + `_reg_all.sh` + `_fastcheck.sh` + `PROGRESS.md`。
+（`bug_reports/`、`bug_videos/` 被 .gitignore 排除；`game_mode/` 由另一会话维护，不碰。）
 
 ## 坑与未决
-- ★★**下载必须走 127.0.0.1:7890**（7899 对 `/item/` 大 body 会卡死在中途，直连完全不通）。
-- ★★**id 清单文件必须 LF**：CRLF 会让 bash 数组元素带 `\r` ⇒ `load_rec` 找不到而静默跳过，
-  表现为「每批瞬间 VIDEO_DONE 却零产出」。
-- ★`_mk_bug_video.py` 的 CDP 无超时，需外层 `timeout` 分批（每批 3 条 / 1200s）。
-- ★守卫的行号偏移用「切片」解决：判完总数与第七批后 `rows = rows[OFF7:]`，
-  后续各批判据一行都不用改；U10 判重要用切片前的 `ALL_ROWS`。
-- 9 条被剔除提交的录屏仍在回收站未删（只不入档、不产视频）。
-- 13 组同内容重复提交：名称里不带后缀，重复次数放**备注**「重复提交×N」。
-- ⚠`game_mode/` 由**另一个会话**维护（用户 2026-11-20 确认双会话分工），本会话不碰。
+- ★★**编辑这个 2 MB 单文件**：一律走 `_safe_edit.py`（写 `.tmp` → 语法检查 → 原子替换），**永不直接开 `w` 写目标文件**（曾把它截成 0 字节，7 项改动重做）。
+- ★★**别用行号当锚点**：按行号插入多次插进外层 `for` 的闭合 `}` 之后，函数变局部（`typeof === 'undefined'`）。用唯一多行锚点 + `assert s.count(old)==1`；缩进不匹配时再退回行号，但要先打印真实片段。
+- ★★**判据红先确认是不是自己改的**：`git show HEAD:index.html` 换回上一版跑同一判据对照。已证实 `_probe_r72.py`（原版 4/5）、`_diag_r109.py`（原版 1/5 红）是既有 flaky。
+- ★**`B.open` 属性不存在**（闭合看 `B.closed`）。用 `B.open` 写守卫会静默失效。
+- ★**`paramV(B, id)` 第二参是 id 字符串**，传 spec 对象会抛（且常被 `try/catch` 吞掉，表现为"改了没效果"）。
+- ★**`copyBody` 没有 `return`**：要拿副本得从 `bodies` 里取最后一个。
+- ⚠**爆炸会把附近的体打散成自由字母**（`blastAt` 的设计，字母可复用）。用户若要求"炸完什么都不剩"需另行拍板。
 
 ## 关键文件
-- `index.html` —— 产品；「Bug 修复列表」数据块在 `var BUGFIX_LIST=[` 起（约 22395 行）
-- `_gen_bugfix.py` —— 数据块生成器（真源 ROWS；与 bug_list.md 交叉校验编号+顺序+时间戳）
-- `_verify_r132_10o_fixlist.py` —— 该列表的守卫（33 条）
-- `bug_reports/bug_list.md` / `json/` —— 档案与录屏（不在 git）
-- `bug_videos/` —— 视频产出 + `_index.json`（不在 git）
-- `_tmp_render_batch.sh` —— 分批渲染调度（超时保护）
+- `index.html` —— 产品；`var BUGFIX_LIST=[` 起是数据块（由 `_gen_bugfix.py` 生成，勿手改）
+- `_safe_edit.py` —— 原子安全编辑（唯一锚点 + 语法检查 + 自动备份/回滚）
+- `_fastcheck.sh` —— 只跑相关判据（~30 秒）
+- `_reg_all.sh` —— 全量回归（`quick` 模式 ~35 分钟）
+- `_probe_r143z4{0,2,3,4}_*.py` —— 最近几轮的判据
+- `_gen_bugfix.py` / `_verify_r132_10o_fixlist.py` —— bug 列表生成器与守卫（33 条）
+- `PROGRESS-ARCHIVE-2026-11.md` —— 更早的批次（拉取回收站 + 批量渲染）
