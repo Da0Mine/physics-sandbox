@@ -12699,9 +12699,14 @@ function mkSizeNum(lab,unit,get,set,min){
   n.value=String(Math.round(get()*1000)/1000);
   n._get=get;n._set=set;                      /* ★R143-k：回车/失焦要能重读真值 */
   n.addEventListener('input',function(){
+    /* ★★★2026-11-27（用户第二轮：「我还是能在那个输入框输入负数并回车，**改成不能输入负号**」）：
+       上一版只加了 `min` 属性 + 负值不落地，但 `min` **拦不住手打**（HTML 只管上下箭头/校验态），
+       框里的 `-` 还是能敲进去、回车后虽然被 clamp，用户看到的仍是「输入框接受负数」。
+       ⇒ 这里直接把框里的负值**改写回最小值**（粘贴、上下箭头、键入三条路一起兜住）。 */
     var v=parseFloat(n.value);
+    if(min!=null&&isFinite(v)&&v<min){ n.value=String(min); v=min; }
     if(!isFinite(v))return;          // 中途输入「-」「1e」这类半成品不报错、也不改几何
-    set((min!=null&&v<min)?min:v);   // ★负值不落地（打字过程不打断，框里的字留到回车再纠正）
+    set(v);
   });
   /* ★R143-k：回车 = 立刻应用 + 把这一组框的回读值刷成真值（见上面那段长注）。 */
   function commit(){
@@ -12713,7 +12718,10 @@ function mkSizeNum(lab,unit,get,set,min){
     refreshSizeInputs();
   }
   n.addEventListener('keydown',function(e){
-    if(e.key==='Enter'||e.keyCode===13){e.preventDefault();commit();}
+    if(e.key==='Enter'||e.keyCode===13){e.preventDefault();commit();return;}
+    /* ★★2026-11-27（同上）：长度/尺寸类**不允许敲负号** —— 「-」与数字键盘「Subtract」直接吞掉。
+       角度类（min 为 null）不受影响，负角度照常可输。 */
+    if(min!=null&&(e.key==='-'||e.key==='Subtract'||e.code==='NumpadSubtract')){e.preventDefault();return;}
   });
   n.addEventListener('change',commit);        // 失焦/上下箭头确认同样提交
   r.appendChild(s);r.appendChild(n);
@@ -13929,7 +13937,24 @@ function explodeBody(B){
   trailRetire(B);
   spawnExplosion(cx,cy);
   for(var j=0;j<B.glyphs.length;j++){var g=B.glyphs[j];if(g.body===B){g.body=null;g.inBody=false;killLetter(g);}}
-  B.glyphs=[];B.mem=[];
+  /* ★★★2026-11-27（用户：「mc²的爆炸怎么炸不掉字符m？还有什么其他字符也有这个问题吗」）：
+     **加固**：原来只 kill `B.glyphs` 里的字形。可质量字母 `massG` 与 `mem` 里的字母
+     在「手工拼接」这条路径上**未必都在 glyphs 里**（`tokenSeq` 的各个 family 分支对
+     massG 的处理不同）⇒ 只要漏一个，它就会变成一个可拖的自由字母留在原地，
+     用户看到的就是「炸完 m 还在」。
+     ⇒ 这里把 `massG` / `mem` / `glyphs` 三处的字母**并集**全部清掉（同一个字母只 kill 一次）。 */
+  var _killSeen=[];
+  function _boomKill(g){
+    if(!g||g.dead)return;
+    if(_killSeen.indexOf(g)>=0)return;
+    _killSeen.push(g);
+    g.body=null;g.inBody=false;
+    try{killLetter(g);}catch(e){}
+  }
+  for(var _gj=0;_gj<B.glyphs.length;_gj++)_boomKill(B.glyphs[_gj]);
+  if(B.massG)_boomKill(B.massG);
+  for(var _mj=0;_mj<(B.mem||[]).length;_mj++)_boomKill(B.mem[_mj]);
+  B.glyphs=[];B.mem=[];B.massG=null;
   blastAt(cx,cy,300);   // shockwave: shatter nearby wholes, vaporize nearby loose letters
   shake(16,0.55);
 }
@@ -15813,6 +15838,31 @@ function syncGlyphs(){
         g2.el.style.opacity=(B.bh&&B.bh.fade!=null)?B.bh.fade:(B.bhFade!=null?B.bhFade:'');
       }
   }
+  /* ★★★2026-11-27（用户：「这个 m 拖不动，而且拖这个 m 和旁边的地方会直接拖动那个 c？
+     这个 c 和 m 也拼不了，就好像是 c 覆盖在了界面上方一样」）：
+     **真因**：存在一批「三不管」字形 —— `d.body` 是 null（不属任何体）、不在 `freeL`
+     （不是自由字母）、也不是面板 dock 的字母。**没有任何代码给它摆位置**，
+     于是它的 `left/top` 停在**初始的左上角 (22,24)**，而 `.char` 元素有 42×48 的命中区
+     ⇒ 它像一块透明的板子盖在画布上，鼠标点到那里会命中它（表现为「拖不动别的字母」
+     「一拖就拖走了它」）。
+     ★录屏实证（rec_2026-11-27-09-58-58，用 `_repro_loader` 重建第 70 帧）：
+       Mm 体的字形列表里**只有 m**，而 `M` 变成了 `body=null` 的孤儿，DOM 停在 (22,24)。
+     修：每帧把这类孤儿**隐藏**（`display:none`）。它们本该在体内或面板里，
+     露出在画布上一定是状态残留 —— 藏起来比「留一块看不见的板子」安全。
+     ★排除三类正常情况：正在拖的 `grab.obj`、面板 dock、属于某个体的字形。 */
+  try{
+    if(typeof ALL!=='undefined'&&ALL){
+      for(var _ai=0;_ai<ALL.length;_ai++){
+        var _ad=ALL[_ai];
+        if(!_ad||_ad.dead||!_ad.el)continue;
+        if(_ad===grab.obj)continue;                       // 正在拖
+        if(_ad.body)continue;                             // 属体（syncGlyphs 上面摆过了）
+        if(_ad.state==='dock')continue;                   // 面板
+        if(freeL.indexOf(_ad)>=0)continue;                // 自由字母（下面这段会摆）
+        if(_ad.el.style.display!=='none')_ad.el.style.display='none';
+      }
+    }
+  }catch(_oe){}
   for(k=0;k<freeL.length;k++){
     var d=freeL[k];
     if(d.dead){freeL.splice(k,1);k--;continue;}
@@ -22125,7 +22175,7 @@ var REC_APP_VER='R145';
  * 而 z6~z11 这些修复**都还没上线**——用户连续三次发来的录屏其实是**旧构建**录的，
  * 却因为 `env.ver` 都是 'R145' 而无法一眼分辨，白查了三轮（每次都要靠"这个态在当前
  * 构建上物理上不可能存在"反推）。有了 `bt`，打开录屏就知道它出自哪一批。 */
-var BUILD_TAG='R145-z42·1127-1720';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
+var BUILD_TAG='R145-z43·1127-1835';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
  *   上一版写死 'R145-z11' 且从 z11 起没变过 ⇒ 历史记录里的版本号**分不出 z11 / z13 / z14**，
  *   用户拿它对照录屏时被我误判成"旧快照"。现在这个串只在文件真变了时才变。 */
 function recNow(){return +(performance.now()).toFixed(1);}
