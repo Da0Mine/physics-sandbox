@@ -7999,13 +7999,29 @@ function canMergeRaw(B,d){
    *  它们只能作为表达式的**起点**（如 mc²、GMm），不能追加到一个已经成形的表达式里。 */
   /* ★R131-43（用户：「我说的是 **小写 m** 不能加 c——GM 应该能继续融成 GM/c² 那种」）：
    *  只有当表达式中含**小写 m** 时才拒绝追加 c；大写 M 的组合（GM…）允许。 */
-  if(B&&B.mem&&B.mem.length>=2&&d&&d.ch==='c'){
-    var _hasLittleM=false;
+  if(B&&B.mem&&d&&d.ch==='c'){
+    var _hasLittleM=false,_hasC=false;
     for(var _mi=0;_mi<B.mem.length;_mi++){
-      var _mm=B.mem[_mi];if(_mm&&(_mm.ch==='m'||_mm.type==='m')){_hasLittleM=true;break;}
+      var _mm=B.mem[_mi];
+      if(_mm&&(_mm.ch==='m'||_mm.type==='m'))_hasLittleM=true;
+      if(_mm&&(_mm.ch==='c'||_mm.type==='c'))_hasC=true;
     }
     if(B.massG&&(B.massG.ch==='m'||B.massG.type==='m'))_hasLittleM=true;
-    if(_hasLittleM)return false;
+    /* ★★★2026-11-27（用户：「怎么现在 mc² 拼不出来了？只能拼到 mc」）：
+       **这一处漏了 `_effLen`**（上面那段长注写着「下面 r / c 两处」，c 这里却还是
+       `B.mem.length>=2`）。mc 体的 `mem=['m','c']` 长度就是 2 ⇒ 命中守卫；
+       而 `massG` 正是小写 m ⇒ `_hasLittleM` 真 ⇒ **第二个 c 直接被拒**，用户只能拼到 mc。
+       ★但不能简单改成 `_effLen>=2`：那样 `m+G+c`（Gmc）也会被放进来，违反 R131-42/43。
+       ⇒ 按「**已有的 c 是在叠加成 c²，还是要往表达式里塞一个新常量**」区分：
+         · 已有 c（`_hasC`）⇒ 允许再加，直到 cCount>=2（即 c² 为止）；
+         · 没有 c 且该体是小写 m 系 ⇒ 拒（Gmc 这类维持原判）。
+       ★对已有的正确组合零影响：`GM + c`（含小写 m？不含）仍允许走 GM/c²；
+         `mc²` 加到第二个 c 后 cCount=2 ⇒ 第三个 c 仍被拒。 */
+    if(_hasC){
+      if(B.cCount>=2)return false;
+    }else if(_effLen>=1&&_hasLittleM){
+      return false;
+    }
   }
   if(!B||B.kind)return false; // field bodies (B/q/I) are not letter-merge targets
   if(B.bh)return false;       // a black hole devours letters — never merges with them
@@ -8052,7 +8068,11 @@ function canMergeRaw(B,d){
     if(B.family===2)return false;          // don't drop G into a v/r formula
     // into an empty / mass-only body, or a mass-with-c body (M+c -> GMc -> GMc² -> 2GM/c²)
     if(B.hasC){if(B.mem.length>=1)return false;return true;}
-    if(B.mem.length>=2)return false;
+    /* ★★★2026-11-27（同 GMm 那条）：**G 的独立分支里也是 `B.mem.length>=2`** ——
+       `mM` 体的 mem=['m','M'] 正好 2 ⇒ 加 G 被拒（实测 m→M→G 走不到 GMm）。
+       改用 `_effLen`（不含 massG）⇒ mM 的 `_effLen=1` ⇒ 允许并入 G，成为 GMm。
+       ★放开后由 `mergeStaysInExpr` 兜底：{m,M,G} ⊆ GMm/r² 才可达。 */
+    if(_effLen>=2)return false;
     return true;
   }
   var fam=(t==='g'||t==='a'||t===MU||t==='c'||t==='G')?1:2;
@@ -8070,7 +8090,13 @@ function canMergeRaw(B,d){
     return true;
   }
   for(var k=0;k<B.mem.length;k++)if(B.mem[k].type===t)return false;
-  if(B.mem.length>=2)return false;
+  /* ★★★2026-11-27（用户：「同步检查其他拼接体有无类似bug」——**GMm 也拼不出来**）：
+     这里又是 `B.mem.length>=2`，而 `promoteFreeLetter` 把 `massG` 也 push 进了 mem：
+     `mM` 体的 `mem=['m','M']` 长度就是 2 ⇒ **G 直接被拒**（实测 m→M 成功、再加 G 被拒）。
+     修：改用**不含 massG 的有效字母数** `_effLen`（与本函数开头 r/c 两处同口径）。
+     ★会不会放开过头：`mergeStaysInExpr` 会兜底 —— 字母多重集必须 ⊆ 某个 WHOLE_PRESETS，
+       例如 `m+g+a` 不在任何预设里 ⇒ 仍然合不了；而 `{m,M,G} ⊆ GMm/r²` ⇒ 可达。 */
+  if(_effLen>=2)return false;
   return true;
 }
 // R60c（用户 #4）：符号拼接必须「交叠或非常靠近」才发生，不能是「以某个锚点为圆心的固定大
@@ -12651,7 +12677,7 @@ function refreshSizeInputs(){
     if(n.value!==s)n.value=s;
   }
 }
-function mkSizeNum(lab,unit,get,set){
+function mkSizeNum(lab,unit,get,set,min){
   var r=document.createElement('div');
   r.style.cssText='display:flex;align-items:center;gap:8px;padding:3px 0';
   var s=document.createElement('span');
@@ -12661,18 +12687,29 @@ function mkSizeNum(lab,unit,get,set){
   var n=document.createElement('input');
   n.type='number';
   n.step='0.01';
+  /* ★★★2026-11-27（bug `1792159017422` 用户：「在长度设置中，输入框出现允许长度为负的情况」）：
+     **尺寸类输入框原来没有 `min`**，手打 `-50` 会被 `set(v)` 原样吃下去。
+     下面 `applyParam` 那一层虽然都 clamp 了，但**框里显示的还是负数**、而且几何在 clamp 前后
+     会先抖一下（实测 rodlen 输 -50 → B.len 从 170 直接跳到 1）。
+     ⇒ 长度类调用处传 `min=0`：① 输入框属性层挡住上下箭头；② 输入过程中物理上按最小值生效；
+       ③ 回车/失焦时把框里的字纠正成真值。
+     ★**角度类不传 min**（圆弧角度、三角形的角都可以为负/任意值），默认 null = 不限。 */
+  if(min!=null)n.min=String(min);
   n.setAttribute('data-sizein','1');
   n.value=String(Math.round(get()*1000)/1000);
   n._get=get;n._set=set;                      /* ★R143-k：回车/失焦要能重读真值 */
   n.addEventListener('input',function(){
     var v=parseFloat(n.value);
     if(!isFinite(v))return;          // 中途输入「-」「1e」这类半成品不报错、也不改几何
-    set(v);
+    set((min!=null&&v<min)?min:v);   // ★负值不落地（打字过程不打断，框里的字留到回车再纠正）
   });
   /* ★R143-k：回车 = 立刻应用 + 把这一组框的回读值刷成真值（见上面那段长注）。 */
   function commit(){
     var v=parseFloat(n.value);
-    if(isFinite(v))set(v);
+    if(isFinite(v)){
+      if(min!=null&&v<min){v=min;n.value=String(min);}   // ★把框里的负数纠正成真值
+      set(v);
+    }
     refreshSizeInputs();
   }
   n.addEventListener('keydown',function(e){
@@ -12688,15 +12725,15 @@ function buildSizeFields(B){
   if(B.wshape==='circle'){
     box.appendChild(mkSizeNum('半径 r','m',
       function(){return (B.rad||0)/PX_PER_M;},
-      function(v){wSetRadius(B,v*PX_PER_M);}));
+      function(v){wSetRadius(B,v*PX_PER_M);},0));
   }else if(B.wshape==='rect'){
     // 用户口径：「矩形（**两个框**，两个方向拖动）」⇒ 宽/高各一个框。
     box.appendChild(mkSizeNum('宽 w','m',
       function(){return wRectWH(B).w/PX_PER_M;},
-      function(v){var q=wRectWH(B);wSetRectSize(B,v*PX_PER_M,q.h);}));
+      function(v){var q=wRectWH(B);wSetRectSize(B,v*PX_PER_M,q.h);},0));
     box.appendChild(mkSizeNum('高 h','m',
       function(){return wRectWH(B).h/PX_PER_M;},
-      function(v){var q=wRectWH(B);wSetRectSize(B,q.w,v*PX_PER_M);}));
+      function(v){var q=wRectWH(B);wSetRectSize(B,q.w,v*PX_PER_M);},0));
   }else if(B.wshape==='arc'){
     // 用户口径：「弧（参数调节可调节**圆弧角度**和**圆弧周长**）」
     box.appendChild(mkSizeNum('圆弧角度','°',
@@ -12704,13 +12741,13 @@ function buildSizeFields(B){
       function(v){wSetArcDeg(B,v);}));
     box.appendChild(mkSizeNum('圆弧周长','m',
       function(){var s=wArcState(B);return s?s.len/PX_PER_M:0;},
-      function(v){wSetArcLen(B,v*PX_PER_M);}));
+      function(v){wSetArcLen(B,v*PX_PER_M);},0));
   }else if(B.wshape==='ring'){
     /* ★R143-k（用户：「圆轨道没有内外半径之分，就一个半径控制就行」）⇒ **一个框**。
        `wSetRing` 现在只吃一个参数（中线半径），内外缘由 `BND_INK` 派生。 */
     box.appendChild(mkSizeNum('半径 r','m',
       function(){return (B.rad||0)/PX_PER_M;},
-      function(v){wSetRing(B,v*PX_PER_M);}));
+      function(v){wSetRing(B,v*PX_PER_M);},0));
   }else if(B.wshape==='tri'){
     /* 用户口径：「参数框可以调控**三个角**的角度」⇒ 三个框。
        ★改一个角 ⇒ 另两个**按比例缩放**到剩余度数 —— 三角形内角和恒 180°，否则过约束无解
@@ -15793,6 +15830,21 @@ var G_RANGE=360, G_PULL=52000;
    `G_PULL/(r+80)` 加速度相等 ⇒ `G_PULL2 = 52000·(150+80)/150·(150²+80²)^1.5/…`
    实算 = **7.405e6**（旧值在 r=150、默认 M/3=1 时 a=52000/230=226.1 px/s²）。 */
 var G_PULL2=7.405e6;
+/* ★★★2026-11-27（用户：「万有引力公式应该只对 m 和 M 单个字符产生吸引，
+   怎么也对 m 的组合式产生吸引？比如现在它对 mc 也会吸引」）：
+   **「孤立质量字母体」= 质点** —— `massG` 是 m/M，且 `mem` 里除它自己没有别的字母。
+   `mc` / `mg` / `GM` 这类表达式整体不是质点，不该被万有引力拉。 */
+function isLoneMassBody(B){
+  if(!B||B.dead||B.kind)return false;
+  if(B.bh||B.isWell||B.isSchwarzschild)return false;
+  if(!B.massG||!isMass(B.massG.type))return false;
+  var mem=B.mem||[];
+  for(var i=0;i<mem.length;i++){
+    var g=mem[i];
+    if(g&&g!==B.massG)return false;
+  }
+  return true;
+}
 function stepGravity(dt){
   var gravs=[];
   for(var g=0;g<bodies.length;g++){var Gb=bodies[g];if(Gb.isWell)gravs.push(Gb);}
@@ -15810,6 +15862,12 @@ function stepGravity(dt){
     if(B.kind)continue;
     if(B.bh)continue;   // black holes do not orbit anything
     if(B.isWell)continue;
+    /* ★★2026-11-27（同上）：**引力只作用于质点** —— 孤立的单个 m/M 体，或双星/轨道整体（mv²/r，
+       走 isMVR 那条独立通道）。原来这里只排除 kind/bh/isWell，而所有公式体的 `kind` 都是空
+       ⇒ `mc` / `mg` / `GM` 这些表达式**全都被万有引力吸**（用户报的正是 `mc`）。
+       ★`isMVR` 必须保留：文件上方 15826 那段注释写明「双星（两个 mv²/r）要能自己形成」，
+         那条路径靠 `B.go` 链接，不是「质点被吸」。 */
+    if(!isLoneMassBody(B)&&!isMVR(B))continue;
     // R60c：不再是**完整** mv²/r（例如把 m 拆走、只剩裸 v²/r）时要主动解开圆轨道 —— 否则
     // 已经建立的 B.go / B.goB 链接会一直把两个物体按在原轨道上（拆分瞬间看起来就是
     // 「v²/r 一开始出现就转起来了」）。isMVR 里补了质量判据，这里补链接的清理。
@@ -22067,7 +22125,7 @@ var REC_APP_VER='R145';
  * 而 z6~z11 这些修复**都还没上线**——用户连续三次发来的录屏其实是**旧构建**录的，
  * 却因为 `env.ver` 都是 'R145' 而无法一眼分辨，白查了三轮（每次都要靠"这个态在当前
  * 构建上物理上不可能存在"反推）。有了 `bt`，打开录屏就知道它出自哪一批。 */
-var BUILD_TAG='R145-z41·1127-1325';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
+var BUILD_TAG='R145-z42·1127-1720';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
  *   上一版写死 'R145-z11' 且从 z11 起没变过 ⇒ 历史记录里的版本号**分不出 z11 / z13 / z14**，
  *   用户拿它对照录屏时被我误判成"旧快照"。现在这个串只在文件真变了时才变。 */
 function recNow(){return +(performance.now()).toFixed(1);}
@@ -23261,6 +23319,20 @@ window.openBugDlg=openBugDlg;window.bugSubmit=bugSubmit;window.closeBugDlg=close
  *  ★★时间**不硬编码**：编号本身就是「毫秒时间戳(UTC)」，显示时 +8h 得北京时间
  *    —— 单一真源，避免清单与表两处时间打架。
  *  每条 = [编号, 名称, 状态, 备注]；状态取值：已修复 / 待修复 / 待提交 / 未判定。 */
+/* ★★R132-10o：Bug 修复列表数据（用户 2026-10-05：「在设置按钮里面 bug 记录下面增加一个
+ *  按钮，叫做 Bug 修复列表；点击后进入次级菜单，里面显示各个 bug 的状态」）。
+ *  ★R132-10v 已并入回收站第二批 42 条（用户 2026-10-06「可以，一并并入」）；
+ *    该批录屏已全部下载并跑过 `_an_bugs.py` ⇒ 备注＝**机器预筛档位**
+ *    （机检:检出异常 20 / 机检:未检出异常 18 / 机检:无画面 4）。合计 229 条。
+ *  ★★R140（2026-10-09，用户逐字：「未机检的状态为未判定，机检过的无论结果如果都标记待修复」）：
+ *    **状态口径改写** —— 未机检 ⇒「未判定」；机检过（检出/未检出/无画面，一律）⇒「待修复」；
+ *    人工终态「已修复 / 待提交」不受重判（用户：「已修复的肯定不改啊，我指的是没有修复过只是
+ *    第一次机器核验的那些」）。⇒ 原 51 条「未判定」全部改判「待修复」，备注**一个字不动**。
+ *    ⇒ 分布 未判定 0 / 待修复 84 / 已修复 19 / 待提交 2。★「未判定」并未作废 —— 它现在专指
+ *      「新并入、**还没跑机检**」，眼下 105 条全跑过了所以是 0；以后并入新条目先落这一档。
+ *  ★★时间**不硬编码**：编号本身就是「毫秒时间戳(UTC)」，显示时 +8h 得北京时间
+ *    —— 单一真源，避免清单与表两处时间打架。
+ *  每条 = [编号, 名称, 状态, 备注]；状态取值：已修复 / 待修复 / 待提交 / 未判定。 */
 var BUGFIX_LIST=[
   ['1794906878703','我点了一下mv的平方除以2 然后把它摔了 结果我重新拼起来，然后这个m是会闪身步？ 他直接飞出去了','待修复','',0],
   ['1794724601697','?!弹簧连滚木!?','待修复','',0],
@@ -23350,7 +23422,7 @@ var BUGFIX_LIST=[
   ['1792206229285','拿到黑洞公式里的M结果M用不了了 并且还能变成公式','未判定','',0],
   ['1792199428772','在使用复制的m与c组成mc²公式后不会爆炸(或：会爆炸，但是m的动画异常)','未判定','',0],
   ['1792160197555','注：由于该问题很难复现(超过30秒)，因此不提供画面 多自由度弹簧-连杆耦合振子这种结构很容易在操作中直接消失','未判定','',0],
-  ['1792159017422','在长度设置中，输入框出现允许长度为负的情况','未判定','',0],
+  ['1792159017422','在长度设置中，输入框出现允许长度为负的情况','已修复','尺寸输入框补 min=0（负值不落地、回车纠正显示），角度类不设限',1795764000],
   ['1792158683016','【以传送带为例】把部分公式放入传送带内部(以画面为准)的时候，公式会卡在内部并且抽搐','已修复','闭合形状（传送带/箱子）内腔：松手落点按半径一次性推出 + 自由字母每帧推出，正中间也不再卡住',1795629600],
   ['1792158216922','当在地面之下放置图形时，很容易跟地面之上的图形重合，并且在试图移动时重叠的图形会立刻瞬移出来导致撞到其他东西','已修复','新增 settleNewBoundary：落位抬到地面上方 + 螺旋搜索空位，连点不再与已有图形重叠',1795629600],
   ['1792157835908','在放置图形后，切换为全屏，会出现图形实际的位置与渲染的位置不同','已修复','resize() 按地面位移量整体平移场景（Matter 本体+自由字母同步），距地距离保持不变',1795629600],
