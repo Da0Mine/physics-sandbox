@@ -130,9 +130,47 @@ with sync_playwright() as pw:
         menu["open"] is True, "%s" % json.dumps(menu, ensure_ascii=False))
     chk("C2 菜单里有「复制」这条通用动作",
         "复制" in (menu.get("txt") or ""), "%s" % menu.get("txt"))
+
+    # C3：右键无 spec 字母**不能在左上角留残影**（上轮修 C 时引入过：GD() 新造的字形没人摆位）
+    ghosts = pg.evaluate("""()=>{
+      var tl=[];
+      document.querySelectorAll('.char').forEach(function(e){
+        var b=e.getBoundingClientRect();
+        if(getComputedStyle(e).display!=='none'&&b.x<80&&b.y<80&&b.width>0)
+          tl.push((e.textContent||'').trim());
+      });
+      return tl;
+    }""")
+    print("  C3: 左上角残影=%s" % ghosts)
+    chk("C3 右键 c 之后**左上角不出现残影**", len(ghosts) == 0, "残影=%s" % ghosts)
+
+    # D：录屏补全（stt/pr 只记起点帧，逐帧不记）
+    d = pg.evaluate("""()=>{
+      function mkFree(ch,x,y){
+        var q=GD(ch); q.pop=0;q.sx=0;q.sy=0; q.wx=x;q.wy=y;q.state='free';
+        if(freeL.indexOf(q)<0)freeL.push(q); placeLetter(q); return q;
+      }
+      clearAll();
+      var B=promoteFreeLetter(mkFree('m',400,300));
+      attach(B, mkFree('c',410,300));
+      B.param.mass=2.5; B.param.mu=0.3;
+      try{refresh(B);}catch(e){}
+      var s1=recSnap(true), r1=null;(s1.bs||[]).forEach(function(o){if(!r1)r1=o;});
+      var s2=recSnap(false), r2=null;(s2.bs||[]).forEach(function(o){if(!r2)r2=o;});
+      return {fullStt:!!(r1&&r1.stt), fullPr:!!(r1&&r1.pr), pr:r1?r1.pr:null,
+              frameStt:!!(r2&&r2.stt), framePr:!!(r2&&r2.pr),
+              fullSize:r1?JSON.stringify(r1).length:0, frameSize:r2?JSON.stringify(r2).length:0};
+    }""")
+    print("  D: %s" % json.dumps(d, ensure_ascii=False))
+    chk("D1 录屏**起点帧**记下了整包状态 stt 与参数 pr",
+        d["fullStt"] and d["fullPr"] and d["pr"] and d["pr"].get("mass") == 2.5,
+        "stt=%s pr=%s" % (d["fullStt"], d["pr"]))
+    chk("D2 逐帧**不**重复记 stt/pr（体积可控：逐帧远小于起点帧）",
+        (not d["frameStt"]) and (not d["framePr"]) and d["frameSize"] < d["fullSize"] / 2,
+        "full=%d frame=%d" % (d["fullSize"], d["frameSize"]))
     br.close()
 
-chk("D 无 JS 异常", not errs, "无" if not errs else str(errs[:2]))
+chk("E 无 JS 异常", not errs, "无" if not errs else str(errs[:2]))
 print("================================\nR143Z45: pass=%d fail=%d" % (OK, len(FAILED)))
 print("R143Z45_ALL_OK:", not FAILED)
 sys.exit(0 if not FAILED else 1)
