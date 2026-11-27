@@ -81,6 +81,27 @@ with sync_playwright() as pw:
         b["beforeInside"] is True and b["afterInside"] is False and b["stillInside"] is False,
         "%s" % b)
 
+    # B2：沿传送带中心线逐点扫描 —— 用户「在特定的正中间，还是有一小段区域会卡到里面」
+    b2 = pg.evaluate("""()=>{
+      var failed=[], total=0;
+      for(var dy=-12;dy<=12;dy+=2){
+        clearAll();
+        var Belt=makeBelt(400,600);
+        var m=GD('m'); m.pop=0;m.sx=0;m.sy=0; m.wx=400; m.wy=600+dy; m.state='free';
+        if(freeL.indexOf(m)<0)freeL.push(m); placeLetter(m);
+        var Bm=promoteFreeLetter(m);
+        var pr=pushOutOfClosedW(Bm.x,Bm.y,Math.max(10,((Bm.hw||30)+(Bm.hh||30))/2),0);
+        if(pr.changed){Bm.x=pr.x;Bm.y=pr.y;}
+        total++;
+        if(inClosedW(Belt,Bm.x,Bm.y,0))failed.push(dy);
+      }
+      return {total:total, failed:failed};
+    }""")
+    print("  B2: %s" % json.dumps(b2, ensure_ascii=False))
+    chk("B2 传送带**中心线逐点**（含正中间）全部被推出，无残留",
+        b2["total"] == 13 and len(b2["failed"]) == 0,
+        "共 %d 个位置，仍在腔内=%s" % (b2["total"], b2["failed"]))
+
     # ---- C：负对照（空地上落地不动） ----
     c = pg.evaluate("""()=>{
       clearAll();
