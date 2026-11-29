@@ -76,6 +76,29 @@ with sync_playwright() as pw:
         b["normal"]["rad"] and b["normal"]["cr"] and b["normal"]["crk"] == 1, "%s" % b["normal"])
     chk("B2 rad 丢失时录屏给出 `radl` 兜底（不再是一片空白）",
         b["lost"]["radl"] is not None, "%s" % b["lost"])
+    # A4：用户症状「圆直接反重力贴在上面」—— 球放环腔靠上，跑 180 帧应落到腔底
+    a4 = pg.evaluate("""()=>{
+      clearAll(); ensureMatter();
+      TOOL.cont=false; TOOL.shape='ring';
+      TOOL.drag={x0:510,y0:165,x1:750,y1:405}; finishShapeDrag();
+      var R=bodies.filter(function(b){return b.wshape==='ring';})[0];
+      if(R){R.fixed=true; if(R.mb)Matter.Body.setStatic(R.mb,true);}
+      TOOL.shape='circle';
+      TOOL.drag={x0:616,y0:455,x1:676,y1:515}; finishShapeDrag();
+      var C=bodies.filter(function(b){return b.wshape==='circle';})[0];
+      if(!C||!C.mb)return {err:'no ball'};
+      Matter.Body.setPosition(C.mb,{x:646,y:250}); C.x=646;C.y=250;
+      Matter.Body.setVelocity(C.mb,{x:0,y:0});
+      var ys=[];
+      for(var i=0;i<180;i++){ try{ stepMatter(1/60); }catch(e){} ys.push(C.y); }
+      return {crk:!!(C.mb&&C.mb._circleR), ballRad:C.rad,
+              yStart:Math.round(ys[0]), yEnd:Math.round(ys[ys.length-1]),
+              bottomAt:Math.round(285 + 118 - (C.rad||0))};
+    }""")
+    print("  A4: %s" % json.dumps(a4, ensure_ascii=False))
+    chk("A4 **不再是「反重力贴上壁」**：球从腔内靠上（y≈250）落到腔底（≈373）",
+        a4.get("crk") is True and a4.get("yEnd", 0) > 330,
+        "crk=%s yStart=%s yEnd=%s 期望腔底=%s" % (a4.get("crk"), a4.get("yStart"), a4.get("yEnd"), a4.get("bottomAt")))
     br.close()
 
 chk("C 无 JS 异常", not errs, "无" if not errs else str(errs[:2]))
