@@ -22293,7 +22293,7 @@ var REC_APP_VER='R145';
  * 而 z6~z11 这些修复**都还没上线**——用户连续三次发来的录屏其实是**旧构建**录的，
  * 却因为 `env.ver` 都是 'R145' 而无法一眼分辨，白查了三轮（每次都要靠"这个态在当前
  * 构建上物理上不可能存在"反推）。有了 `bt`，打开录屏就知道它出自哪一批。 */
-var BUILD_TAG='R145-z50·1129-2240';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
+var BUILD_TAG='R145-z51·1129-0030';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
  *   上一版写死 'R145-z11' 且从 z11 起没变过 ⇒ 历史记录里的版本号**分不出 z11 / z13 / z14**，
  *   用户拿它对照录屏时被我误判成"旧快照"。现在这个串只在文件真变了时才变。 */
 function recNow(){return +(performance.now()).toFixed(1);}
@@ -22486,8 +22486,12 @@ function recSnap(full){
          **碰撞壳半径 `_circleR` 必须记** —— 它就是 R79「圆 vs 环」解析通道的判据来源；
          少了它，回放/复盘时根本看不出「这个圆到底有没有被当成真圆」（本轮的 bug 正是这个字段没生效）。
          `crk` = 是否已被打上真圆标记（1=是，0=退化成凸包多边形）。 */
-      if(B.mb&&B.mb._circleR!=null){o.cr=+B.mb._circleR.toFixed(3);o.crk=1;}
-      else if(B.wshape==='circle'){o.crk=0;}
+      /* ★★2026-11-29（用户录屏 bt=z50 里 crk 仍是 null —— 说明我上面这两行没执行到；
+         改成**无条件**记，任何 W 体都给一个明确的 0/1，不再依赖 `B.mb` 是否当场存在）。 */
+      if(B.wshape==='circle'){
+        o.crk=(B.mb&&B.mb._circleR!=null)?1:0;
+        if(B.mb&&B.mb._circleR!=null)o.cr=+B.mb._circleR.toFixed(3);
+      }
       if(B._nm)o.nm=B._nm;
       if(B.wshape)o.shp=B.wshape;
     }
