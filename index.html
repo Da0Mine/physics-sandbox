@@ -2841,7 +2841,11 @@ var RING_DBG={tok:0,dedup:0,emit:0,wrap:false,tokWrapPass:0,off:false};
       var rctr=(!rp.parent||rp.parent===rp)?rp:rp.parent;
       var pdx=cbo.position.x-rctr.position.x, pdy=cbo.position.y-rctr.position.y;
       var pd=Math.sqrt(pdx*pdx+pdy*pdy);
-      if(pd<1e-9)return _collides(bodyA,bodyB,pairs);    // 守卫③：圆心与环心重合
+      /* ★★2026-11-29（同上，能量不守恒）：圆心与环心重合时**不该退回原生碰撞** ——
+         球在正中央、离内壁还有 `ringIn-rrr`（实测 120-33≈87px），根本不接触；
+         退回 `_collides` 会让它与 48 段 part 各撞一次 ⇒ 首帧注能（实测 1098→2966）。
+         改判「不接触」：圆心重合时几何上必然无接触。 */
+      if(pd<1e-9)return null;
       // 判别式按「球心落在哪一区」分，**绝不能**按「哪个推出量为正」分：
       //   球心在空腔内时 ringOut+rrr−pd 照样是个正的大数，按它判会把球朝外打穿整圈壁
       //   （探针实测：峰值 6380 px/s、球心跑到 d=92）。
@@ -2853,6 +2857,16 @@ var RING_DBG={tok:0,dedup:0,emit:0,wrap:false,tokWrapPass:0,off:false};
         if(pEo<=pEi){pdep=pEo+rrr;psep=1;}else{pdep=pEi+rrr;psep=-1;}
       }
       if(!(pdep>0))return null;                               // 真环不接触
+      /* ★★★2026-11-29（bug `1792813397044` 用户：「这个弹跳的运动能量不守恒」）：
+         **穿透量必须按子步限速**。`pdep` 是「球现在陷进壁里多深」的**累计几何量** ——
+         球速 1098px/s 时一帧能走 18px，一次撞壁就产生 18px 的 pdep；Matter 的
+         `Resolver.solvePosition` 按它一次性把球推出来、`solveVelocity` 又按 restitution 反弹
+         ⇒ **位置修正被折算成速度** ⇒ 注入能量（实测速度 1098 → 2957，涨 2.7 倍）。
+         ★为什么现成的「增能闸」(`wEnergyGate`) 挡不住：它的门槛是 `effRest(B)<=0.001`，
+           **只保护非弹性体**；而这个球 e=0.52 ⇒ 直接 continue 跳过。
+         ⇒ 这里把单子步的深度封到 ~6px（弹性球每子步正常只穿几 px），深穿透分多帧慢慢推出。 */
+      var _PDCAP=6;
+      if(pdep>_PDCAP)pdep=_PDCAP;
       // —— 去重（见 _ringHit 注释）：本子步里这对（环, 圆）已经出过一条解析接触就直接让位 ——
       //   位置放在「确认真有接触」之后：若放在判别式之前，一个「不接触的 part」会白吃掉 token，
       //   把同一子步里**真正接触**的那个 part 也一起挡掉 ⇒ 球穿壁。
@@ -22279,7 +22293,7 @@ var REC_APP_VER='R145';
  * 而 z6~z11 这些修复**都还没上线**——用户连续三次发来的录屏其实是**旧构建**录的，
  * 却因为 `env.ver` 都是 'R145' 而无法一眼分辨，白查了三轮（每次都要靠"这个态在当前
  * 构建上物理上不可能存在"反推）。有了 `bt`，打开录屏就知道它出自哪一批。 */
-var BUILD_TAG='R145-z49·1129-2205';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
+var BUILD_TAG='R145-z50·1129-2240';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
  *   上一版写死 'R145-z11' 且从 z11 起没变过 ⇒ 历史记录里的版本号**分不出 z11 / z13 / z14**，
  *   用户拿它对照录屏时被我误判成"旧快照"。现在这个串只在文件真变了时才变。 */
 function recNow(){return +(performance.now()).toFixed(1);}

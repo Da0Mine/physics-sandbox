@@ -99,6 +99,32 @@ with sync_playwright() as pw:
     chk("A4 **不再是「反重力贴上壁」**：球从腔内靠上（y≈250）落到腔底（≈373）",
         a4.get("crk") is True and a4.get("yEnd", 0) > 330,
         "crk=%s yStart=%s yEnd=%s 期望腔底=%s" % (a4.get("crk"), a4.get("yStart"), a4.get("yEnd"), a4.get("bottomAt")))
+    # A5：用户症状「弹跳的运动能量不守恒」—— 长时间跑必须收敛到静止
+    a5 = pg.evaluate("""()=>{
+      clearAll(); ensureMatter();
+      TOOL.cont=false; TOOL.shape='ring';
+      TOOL.drag={x0:462,y0:97,x1:708,y1:343}; finishShapeDrag();
+      var R=bodies.filter(function(b){return b.wshape==='ring';})[0];
+      if(R){R.fixed=true; if(R.mb)Matter.Body.setStatic(R.mb,true);}
+      TOOL.shape='circle';
+      TOOL.drag={x0:616,y0:189,x1:678,y1:251}; finishShapeDrag();
+      var C=bodies.filter(function(b){return b.wshape==='circle';})[0];
+      if(!C||!C.mb)return {err:'no ball'};
+      Matter.Body.setPosition(C.mb,{x:647,y:218}); C.x=647;C.y=218;
+      Matter.Body.setVelocity(C.mb,{x:-200,y:-600});
+      var maxSp=0, tailSp=0;
+      for(var i=0;i<1800;i++){
+        try{ stepMatter(1/60); }catch(e){}
+        var sp=Math.hypot(C.vx||0,C.vy||0);
+        if(sp>maxSp)maxSp=sp;
+        if(i>=1500)tailSp=Math.max(tailSp,sp);
+      }
+      return {maxSp:Math.round(maxSp), tailSp:Math.round(tailSp), yEnd:Math.round(C.y), crk:!!(C.mb&&C.mb._circleR)};
+    }""")
+    print("  A5: %s" % json.dumps(a5, ensure_ascii=False))
+    chk("A5 **能量收敛**：1800 帧后尾部速度已归零（不再「越弹越高」）",
+        a5.get("tailSp", 999) < 10,
+        "峰值=%s 尾部=%s yEnd=%s crk=%s" % (a5.get("maxSp"), a5.get("tailSp"), a5.get("yEnd"), a5.get("crk")))
     br.close()
 
 chk("C 无 JS 异常", not errs, "无" if not errs else str(errs[:2]))
