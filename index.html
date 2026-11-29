@@ -22293,7 +22293,7 @@ var REC_APP_VER='R145';
  * 而 z6~z11 这些修复**都还没上线**——用户连续三次发来的录屏其实是**旧构建**录的，
  * 却因为 `env.ver` 都是 'R145' 而无法一眼分辨，白查了三轮（每次都要靠"这个态在当前
  * 构建上物理上不可能存在"反推）。有了 `bt`，打开录屏就知道它出自哪一批。 */
-var BUILD_TAG='R145-z51·1129-0030';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
+var BUILD_TAG='R145-z52·1129-0105';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
  *   上一版写死 'R145-z11' 且从 z11 起没变过 ⇒ 历史记录里的版本号**分不出 z11 / z13 / z14**，
  *   用户拿它对照录屏时被我误判成"旧快照"。现在这个串只在文件真变了时才变。 */
 function recNow(){return +(performance.now()).toFixed(1);}
@@ -22633,6 +22633,19 @@ function recSnap(full){
     sps.push(so);
   }
   if(sps.length)f.sp=sps;
+  /* ★★★2026-11-29（用户截图版本号 z51、录屏 bt=z51，但 `crk`/`cr`/`radl` 仍是 null）：
+     **真因是我把这些字段写进了 `if(full)` 起点快照块** —— 而用户的球是**中途拖进场景**的，
+     起点帧里根本没有它 ⇒ 整个录屏都看不到 `crk`（实证：`recSnap()` 逐帧无此键、`recSnap(true)` 有）。
+     这里在返回前给**逐帧**补齐（只补缺的，不覆盖起点帧已有的）。 */
+  try{
+    for(var _cqi=0;_cqi<(f.bs||[]).length;_cqi++){
+      var _qo=f.bs[_cqi], _qB=bodies[_qo.i];
+      if(!_qB||_qB.dead||_qB.wshape!=='circle')continue;
+      if(_qo.crk===undefined)_qo.crk=(_qB.mb&&_qB.mb._circleR!=null)?1:0;
+      if(_qo.cr===undefined&&_qB.mb&&_qB.mb._circleR!=null)_qo.cr=+_qB.mb._circleR.toFixed(3);
+      if(_qo.rad===undefined&&_qo.radl===undefined&&_qB.hw!=null)_qo.radl=+_qB.hw;
+    }
+  }catch(_ce2){}
   return f;
 }
 function recTick(){
