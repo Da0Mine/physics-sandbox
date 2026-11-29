@@ -7372,6 +7372,18 @@ function anchorBox(B){
   B.hh=Math.max(2,(maxy-miny)/2)+BOX_PAD;
 }
 function refresh(B){
+  /* ★★★2026-11-29（bug `1792813397044`「圆比圆轨大时会反重力 / 拖动时反复抽搐」）：
+     **真因是 `B.rad` 丢了**。录屏实证（rec_2026-11-29-12-19-14）：那个圆 `s:'circle'`、
+     `hw=39.25`、32 个点，**但整个 `rad` 键都不存在** ⇒ 下面建物理体时 `if(B.wshape==='circle'&&B.rad)`
+     不成立 ⇒ 被当成**凸包多边形** ⇒ 没有 `_circleR` 标记 ⇒ 环的「圆 vs 环」解析通道不接管
+     ⇒ 被 48 段 9px 小矩形的**原生碰撞**反复推 ⇒ 抽搐，并被顶到环内腔上壁（用户说的「反重力贴在上面」）。
+     为什么 rad 会丢：`mkBoundary` 里是 `if(opt.rad)B.rad=opt.rad;` —— 某些创建/复制/加载路径
+     没传 rad 就永远是 null，而 `hw` 仍是对的 ⇒ 这里用 `hw` 兜底补回来。
+     （物理体若已按凸包建好，还需要重建 —— 见 `ensureMirror` 的 rad 变化检测。） */
+  if(B&&B.wshape==='circle'&&(B.rad==null||!isFinite(B.rad)||B.rad<=0)){
+    var _rrf=Math.max(B.hw||0,B.hh||0);
+    if(_rrf>0)B.rad=_rrf;
+  }
   if(B.kind){layoutField(B);return;}
   if(B.bh&&(B.bh.stage===1||B.bh.t>0.6)){
     // the formula is being/has been consumed by the hole — never rebuild its glyphs
@@ -17675,6 +17687,16 @@ function wShiftLocal(B,dx,dy){
   }
 }
 function buildMatterBody(B){
+  /* ★★★2026-11-29（bug `1792813397044`）：**圆必须有 `rad`，否则会被当成凸包多边形** ——
+     下面 `if(B.wshape==='circle'&&B.rad)` 不成立时，圆会掉到 `else if(B.closed)` 的 `fromVertices`
+     分支（凸包），于是**没有 `_circleR` 标记** ⇒ 「圆 vs 环」解析通道不接管 ⇒ 被环的 48 段 9px
+     小矩形按原生碰撞反复推 ⇒ 抽搐 + 被顶到内腔上壁（用户说的「反重力贴在上面」）。
+     录屏实证：那个圆 `s:'circle'`、`hw=39.25`、32 点，**整个 `rad` 键都不存在**。
+     ⇒ 这里用 `hw/hh` 兜底把 `rad` 补回来（`hw` 一直是准的）。 */
+  if(B&&B.wshape==='circle'&&(B.rad==null||!isFinite(B.rad)||B.rad<=0)){
+    var _rrb=Math.max(B.hw||0,B.hh||0);
+    if(_rrb>0)B.rad=_rrb;
+  }
   // One Matter body per boundary, built from the same geometry the strokes draw:
   //   circle           -> a disc (it rolls!)
   //   closed shape     -> its convex hull INFLATED by the stroke half-thickness, as a SOLID
@@ -22257,7 +22279,7 @@ var REC_APP_VER='R145';
  * 而 z6~z11 这些修复**都还没上线**——用户连续三次发来的录屏其实是**旧构建**录的，
  * 却因为 `env.ver` 都是 'R145' 而无法一眼分辨，白查了三轮（每次都要靠"这个态在当前
  * 构建上物理上不可能存在"反推）。有了 `bt`，打开录屏就知道它出自哪一批。 */
-var BUILD_TAG='R145-z48·1129-2240';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
+var BUILD_TAG='R145-z49·1129-2205';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
  *   上一版写死 'R145-z11' 且从 z11 起没变过 ⇒ 历史记录里的版本号**分不出 z11 / z13 / z14**，
  *   用户拿它对照录屏时被我误判成"旧快照"。现在这个串只在文件真变了时才变。 */
 function recNow(){return +(performance.now()).toFixed(1);}
@@ -22441,7 +22463,17 @@ function recSnap(full){
       }
       if(B.mMul!=null)o.mMul=+B.mMul;
       if(B.wFrict!=null)o.muf=+B.wFrict;
+      /* ★2026-11-29（用户：「bug 记录肯定要比存档记得东西多啊」）：原来只在 `B.rad!=null` 时记，
+         而**正是那些 rad 为 null 的圆会出 bug** ⇒ 记录侧必须兜底，
+         否则录屏里永远看不出「这个圆的 radius 已经丢了」。 */
       if(B.rad!=null)o.rad=+B.rad;
+      else if(B.wshape==='circle'&&B.hw!=null)o.radl=+B.hw;   /* radl = 缺失，用 hw 兜底备查 */
+      /* ★★2026-11-29（用户：「bug 记录肯定要比存档记得东西多啊，万一那些会导致bug呢」）：
+         **碰撞壳半径 `_circleR` 必须记** —— 它就是 R79「圆 vs 环」解析通道的判据来源；
+         少了它，回放/复盘时根本看不出「这个圆到底有没有被当成真圆」（本轮的 bug 正是这个字段没生效）。
+         `crk` = 是否已被打上真圆标记（1=是，0=退化成凸包多边形）。 */
+      if(B.mb&&B.mb._circleR!=null){o.cr=+B.mb._circleR.toFixed(3);o.crk=1;}
+      else if(B.wshape==='circle'){o.crk=0;}
       if(B._nm)o.nm=B._nm;
       if(B.wshape)o.shp=B.wshape;
     }
