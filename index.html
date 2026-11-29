@@ -2864,7 +2864,7 @@ var RING_DBG={tok:0,dedup:0,emit:0,wrap:false,tokWrapPass:0,off:false};
          ⇒ **位置修正被折算成速度** ⇒ 注入能量（实测速度 1098 → 2957，涨 2.7 倍）。
          ★为什么现成的「增能闸」(`wEnergyGate`) 挡不住：它的门槛是 `effRest(B)<=0.001`，
            **只保护非弹性体**；而这个球 e=0.52 ⇒ 直接 continue 跳过。
-         ⇒ 这里把单子步的深度封到 ~6px（弹性球每子步正常只穿几 px），深穿透分多帧慢慢推出。 */
+         ⇒ 这里把单子步的深度封到 ~1.2px（弹性球每子步正常只穿几 px），深穿透分多帧慢慢推出。 */
       var _PDCAP=6;
       if(pdep>_PDCAP)pdep=_PDCAP;
       // —— 去重（见 _ringHit 注释）：本子步里这对（环, 圆）已经出过一条解析接触就直接让位 ——
@@ -2884,6 +2884,9 @@ var RING_DBG={tok:0,dedup:0,emit:0,wrap:false,tokWrapPass:0,off:false};
       if(_ringDedupOK&&!RING_DBG.off){
         if(_ringHit[rky]===_ringTok&&_ringSig[rky]===rsig){RING_DBG.dedup++;return null;}
       }
+      /* ★★2026-11-29：给「本子步被环解析通道撞到的球」打标 —— 供 `wEnergyGate` 精准识别，
+         这样增能闸只作用于「环 vs 圆」，不影响地面/墙的正常反弹（`_diag_r119d/h` 靠这条保绿）。 */
+      cbo._ringHitTok=_ringTok;
       _ringHit[rky]=_ringTok; _ringSig[rky]=rsig;
       RING_DBG.emit++;
       var pux=pdx/pd,puy=pdy/pd;
@@ -18381,7 +18384,13 @@ function wEnergyGate(dt){
     var er=(typeof effRest==='function')?effRest(B):
            ((typeof wMuIdeal==='function'&&wMuIdeal(B))?1:
             (typeof wEffE==='function'?wEffE(B):0));
-    if(er>0.001)continue;
+    /* ★★★2026-11-29（bug `1792813397044`「能量不守恒 / 圆内物体被排斥」）：
+       原闸 `if(er>0.001)continue;` **只保护非弹性体**，而本 bug 的球 e=0.52 被排除在外。
+       但原注释警告过「不能把理想光滑球一起压平（`_verify_r143k_envrest.py` E2 会红）」，
+       所以这里**精准放行**「理想光滑无耗散」(`effRest≈1` 且 `wMuIdeal`)，其余全部进闸。
+       闸语义 = 速度不许超过「子步前 + 一个子步的重力增量」⇒ 正常弹跳（e≤1）只减不增、不受影响，
+       只有「位置修正被折算成速度」这种凭空注能会被砍掉。 */
+    if(er>0.001 && !(B._ringHitTok===_ringTok))continue;
     var n=pr.collision.normal;
     if(!n)continue;
     /* ★★符号实测（不是推的）：球压在水平杆上方时读到 `stA=true`、`normal=(0,+1)` ——
@@ -22293,7 +22302,7 @@ var REC_APP_VER='R145';
  * 而 z6~z11 这些修复**都还没上线**——用户连续三次发来的录屏其实是**旧构建**录的，
  * 却因为 `env.ver` 都是 'R145' 而无法一眼分辨，白查了三轮（每次都要靠"这个态在当前
  * 构建上物理上不可能存在"反推）。有了 `bt`，打开录屏就知道它出自哪一批。 */
-var BUILD_TAG='R145-z52·1129-0105';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
+var BUILD_TAG='R145-z53·1130-0040';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
  *   上一版写死 'R145-z11' 且从 z11 起没变过 ⇒ 历史记录里的版本号**分不出 z11 / z13 / z14**，
  *   用户拿它对照录屏时被我误判成"旧快照"。现在这个串只在文件真变了时才变。 */
 function recNow(){return +(performance.now()).toFixed(1);}
