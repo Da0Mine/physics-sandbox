@@ -2884,6 +2884,9 @@ var RING_DBG={tok:0,dedup:0,emit:0,wrap:false,tokWrapPass:0,off:false};
       if(_ringDedupOK&&!RING_DBG.off){
         if(_ringHit[rky]===_ringTok&&_ringSig[rky]===rsig){RING_DBG.dedup++;return null;}
       }
+      /* ★★★2026-11-30：给「本子步被环解析通道撞到的球」打标 —— `ringGateApply` 靠它
+         把「环 vs 圆」这一族接触单独圈出来（不能靠 `er` 判，那会误伤地面/理想弹性球）。 */
+      cbo._ringHitTok=_ringTok;
       _ringHit[rky]=_ringTok; _ringSig[rky]=rsig;
       RING_DBG.emit++;
       var pux=pdx/pd,puy=pdy/pd;
@@ -9742,8 +9745,16 @@ DD.addEventListener('pointerup',function(e){
         // 顺带修掉用户⑨「非圆形摩擦调 0 也滑不动」：初速度恒为 0，μ 再小也无从谈起 ——
         // 两条反馈是同一个根因（抛出去 0 速度）。
         // 单位：B.vx 是 px/s（手写通道口径），Matter 的 velocity 是 px/帧 → /60，与圆形同口径。
-        var spW=Math.hypot(grab.svx,grab.svy);
-        if(spW>20){var f2w=clamp(1-spW/6000,0.5,1);B.vx=grab.svx*f2w;B.vy=grab.svy*f2w;}
+        /* ★★★2026-11-30（bug `1792813397044`，用户：「在圆轨道里面放置物品会被瞬移到外面」
+           「弹跳的能量不守恒」「碰轨道上半部分就直接弹飞」）：
+           **静态/固定体绝不能接收「松手初速度」**。实测：拖动一个 `isStatic:true` 的环、松手时
+           指针速度被下面这行注进环 ⇒ 环获得 148px/s（静态体本不该有速度）⇒ 球在腔内被一面
+           「会动的墙」反复撞击 ⇒ 速度 714→1356→1419 越弹越快、最后被甩出环外。
+           环在产品的语义里是**被拖的夹具**，松手就该停住，不该带着惯性飞出去。 */
+        var _wDropStatic=!!(B.fixed||(B.mb&&B.mb.isStatic));
+        var spW=_wDropStatic?0:Math.hypot(grab.svx,grab.svy);
+        if(_wDropStatic){B.vx=0;B.vy=0;B.om=0;}
+        else if(spW>20){var f2w=clamp(1-spW/6000,0.5,1);B.vx=grab.svx*f2w;B.vy=grab.svy*f2w;}
         else{B.vx=0;B.vy=0;}
         releaseConstrainVel(B);     // R104-5/9：速度先落在绳/铰链的可行域里（见该函数）
         // R71⑯（用户：「黏附功能：弧/手绘线条接近地面且即将水平时自动吸附成与地面平滑相接」）：
@@ -18332,6 +18343,43 @@ function circleRollStep(list,dt){  if(!list||!MW||!MW.engine)return;
  *   1px/step = 60px/s)}。探针直接读。 */
 var W_EGATE_ON=true;
 var W_EGATE_STAT={n:0,max:0,m:0};
+/* ★★★2026-11-30（bug `1792813397044`，用户：「圆轨道里面放置物体也会被排斥出去」
+   「弹跳的运动能量不守恒」「碰轨道上半部分就直接弹飞」）：
+   **环内的球会越弹越快（实测 710→1304→1280→1003px/s，d 在 2~74 之间摆，腔半径 84）。**
+   根因：`wEnergyGate` 的门槛是 `if(er>0.001)continue;` —— **只保护非弹性体**，
+   而本 bug 的球 e=0.52 ⇒ 增能闸对它**完全不生效**；环又是 48 段 part 的复合静态体，
+   解析通道每子步吐一条接触，位置修正被 `Resolver` 折算成速度 ⇒ 逐次累积。
+   ★为什么不能直接放宽 `er`：`_verify_r143k_envrest.py` E2（理想光滑球 e=1 的反弹高度）
+     与 `_diag_r119d/h`（地面反弹系数）会当场红 —— 那是**正常弹性反弹**，不该削。
+   ★也为什么不能只在解析通道里改 `depth`：试过 `_PDCAP` 6→1.2（球被环壁穿过去）、
+     `pdep/=positionIterations`（结果不稳定）、改 `supports` 落点（球被钉住）。
+   ⇒ 本闸**只作用于「环 vs 圆」**（靠解析通道打的 `_ringHitTok` 标记），
+     且**只限总速度大小、不碰方向**（方向错了会像前两次那样把球钉住或弹飞）。 */
+var _ringGatePrev={};
+function ringGateSnap(){
+  for(var i=0;i<bodies.length;i++){
+    var B=bodies[i];
+    if(!B||B.dead||!B.mb||B.mb.isStatic)continue;
+    var v=B.mb.velocity;
+    B._rg0=Math.sqrt(v.x*v.x+v.y*v.y);   // 子步前的总速度（Matter 口径 px/step）
+  }
+}
+function ringGateApply(dt){
+  var gdt=GRAV*dt/60;                     // 一个子步的重力增量
+  for(var i=0;i<bodies.length;i++){
+    var B=bodies[i];
+    if(!B||B.dead||!B.mb||B.mb.isStatic)continue;
+    if(B.mb._ringHitTok!==_ringTok)continue;   // ★本子步被环解析通道撞到过
+    var v=B.mb.velocity, sp=Math.sqrt(v.x*v.x+v.y*v.y);
+    var sp0=(B._rg0==null)?sp:B._rg0;
+    var cap=sp0+gdt*1.5+0.02;
+    if(sp>cap&&sp>1e-6){
+      var k=cap/sp;
+      Matter.Body.setVelocity(B.mb,{x:v.x*k, y:v.y*k});
+      RING_DBG.gate=(RING_DBG.gate||0)+1;
+    }
+  }
+}
 function wGateSnap(){
   for(var i=0;i<bodies.length;i++){
     var B=bodies[i];
@@ -19228,6 +19276,7 @@ function stepMatter(dt){
       if(CB)circleRollSnap(CB);        // R130：必须在 update 之前（量的是接近速度）
       /* ★★R143-z6：非弹性接触的增能闸 —— 子步前快照（必须在 update 之前，
        *   与 circleRollSnap 同一个理由：量的是**碰撞前**的速度）。 */
+      if(W_EGATE_ON)ringGateSnap();   // 环专用闸的子步前快照（必须在 Engine.update 之前）
       if(W_EGATE_ON)wGateSnap();
       /* ★★R131-60：a 赋予的持续加速度**逐子步**施力（必须紧挨 Engine.update 之前：
        *  Matter 每次 update 结束清 force ⇒ 每帧只施一次会只剩 1/4，见 applyGivenAccel 的注释）。 */
@@ -19275,6 +19324,7 @@ function stepMatter(dt){
        *   而 `elasticContactFix` 是 e≥1 的**补能**通道，两者作用域互斥（本闸只碰 e≈0），
        *   放它前面可以让"补能"看到的是已经干净的速度。 */
       if(W_EGATE_ON)wEnergyGate(ROD_SUB_DT);
+      if(W_EGATE_ON)ringGateApply(ROD_SUB_DT);   // 环专用闸：只限总速度大小，不碰方向
       if(EL.length||EL_Z.length)elasticContactFix(PRE,EL);
     }
     MW.acc-=1/60;n++;
@@ -22293,7 +22343,7 @@ var REC_APP_VER='R145';
  * 而 z6~z11 这些修复**都还没上线**——用户连续三次发来的录屏其实是**旧构建**录的，
  * 却因为 `env.ver` 都是 'R145' 而无法一眼分辨，白查了三轮（每次都要靠"这个态在当前
  * 构建上物理上不可能存在"反推）。有了 `bt`，打开录屏就知道它出自哪一批。 */
-var BUILD_TAG='R145-z52·1129-0105';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
+var BUILD_TAG='R145-z54·1130-1718';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
  *   上一版写死 'R145-z11' 且从 z11 起没变过 ⇒ 历史记录里的版本号**分不出 z11 / z13 / z14**，
  *   用户拿它对照录屏时被我误判成"旧快照"。现在这个串只在文件真变了时才变。 */
 function recNow(){return +(performance.now()).toFixed(1);}
