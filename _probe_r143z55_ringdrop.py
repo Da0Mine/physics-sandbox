@@ -106,7 +106,7 @@ def main():
           Matter.Body.setVelocity(mb,{x:0,y:0});
           Matter.Sleeping.set(mb,false);      // ★必须唤醒：sleeping 体不积分，会误判成「不动」
           var e0=null, e1=null;
-          for(var f=0;f<200;f++){
+          for(var f=0;f<600;f++){   // e=0.52 会弹几下才停，200 帧不够
             try{stepMatter(1/60);}catch(err){}
             var sp=Math.hypot(mb.velocity.x,mb.velocity.y)*60;
             // ★屏幕坐标 y 向下 ⇒ 重力势能是 **−m·g·y**（y 增大势能减小）。
@@ -196,6 +196,68 @@ def main():
                json.dumps(b1, ensure_ascii=False) + " 期望d≈%.1f" % need1)
         else:
             print("SKIP B1（录屏文件不存在或帧数不足）")
+
+        # ---------- A5/A6/A7：材质参数真的生效（用户 2026-11-30 报「调弹性/摩擦都不变」）----------
+        # 根因（已修，见提交）：`bodyIsCurved` 把 49 段的环判成「离散曲线」⇒
+        #   `refreshAllPairs` L17384 对「任一方是曲线」的配对无条件 `pr.restitution=1`
+        #   ⇒ 球撞环永远完全弹性，用户调的 e 一个字节都进不去。
+        mat = pg.evaluate("""()=>{
+          var R=window.__R, C=window.__C, mb=C.mb;
+          if(R.mb)Matter.Body.setStatic(R.mb,true);
+          var ringIn=R.mb.parts[1]._ringIn, rrr=mb._circleR;
+          function shoot(e){
+            C.wBounc=e; applyWBounc(C);
+            var d0=ringIn-rrr-60;
+            Matter.Body.setPosition(mb,{x:R.x, y:R.y+d0}); C.x=R.x; C.y=R.y+d0;
+            Matter.Body.setVelocity(mb,{x:0, y:300/60});
+            Matter.Sleeping.set(mb,false);
+            var vi=null,vo=null;
+            for(var f=0;f<40;f++){
+              var v0=mb.velocity.y*60;
+              try{stepMatter(1/60);}catch(err){}
+              var v1=mb.velocity.y*60;
+              if(v0>0&&v1<0){vi=v0;vo=Math.abs(v1);break;}
+            }
+            return vi?+(vo/vi).toFixed(3):null;
+          }
+          var elas={e01:shoot(0.1), e03:shoot(0.3), e09:shoot(0.9)};
+          function fricTest(mu){
+            C.wFrict=mu; applyWFrict(C);
+            var d0=ringIn-rrr-2;
+            Matter.Body.setPosition(mb,{x:R.x,y:R.y+d0}); C.x=R.x; C.y=R.y+d0;
+            Matter.Body.setVelocity(mb,{x:400/60,y:0});
+            Matter.Sleeping.set(mb,false);
+            var v1=null;
+            for(var f=0;f<40;f++){ try{stepMatter(1/60);}catch(err){} }
+            v1=Math.abs(mb.velocity.x*60);
+            return Math.round(v1);
+          }
+          var fr={lo:fricTest(0.02), hi:fricTest(0.6)};
+          // 恢复默认，测包含性
+          C.wBounc=0.52; applyWBounc(C); C.wFrict=0.08; applyWFrict(C);
+          Matter.Body.setPosition(mb,{x:R.x,y:R.y+40}); C.x=R.x; C.y=R.y+40;
+          Matter.Body.setVelocity(mb,{x:0,y:0}); Matter.Sleeping.set(mb,false);
+          var maxD=0;
+          for(var f2=0;f2<180;f2++){ try{stepMatter(1/60);}catch(err){}
+            var dd=Math.hypot(mb.position.x-R.x,mb.position.y-R.y); if(dd>maxD)maxD=dd; }
+          return {elas:elas, fr:fr, maxD:Math.round(maxD),
+                  ringIn:Math.round(ringIn),
+                  finalD:Math.round(Math.hypot(mb.position.x-R.x,mb.position.y-R.y))};
+        }""")
+        el = mat["elas"]
+        ok_e = (el["e01"] is not None and el["e03"] is not None and el["e09"] is not None
+                and abs(el["e01"] - 0.1) < 0.08
+                and abs(el["e03"] - 0.3) < 0.10
+                and abs(el["e09"] - 0.9) < 0.12
+                and el["e01"] < el["e03"] < el["e09"])
+        ck("A5 弹性系数**真的生效**（e=0.1/0.3/0.9 的反弹比单调且接近设定值）", ok_e,
+           json.dumps(el, ensure_ascii=False))
+        ck("A6 摩擦系数**真的生效**（μ=0.6 时切向速度远小于 μ=0.02）",
+           mat["fr"]["hi"] < mat["fr"]["lo"] * 0.5,
+           "μ=0.02→%s  μ=0.6→%s" % (mat["fr"]["lo"], mat["fr"]["hi"]))
+        ck("A7 球**不被瞬移出环外**（maxD 不越过内径）",
+           mat["maxD"] <= mat["ringIn"] + 5,
+           "maxD=%d 内径=%d 最终d=%d" % (mat["maxD"], mat["ringIn"], mat["finalD"]))
 
         # ---------- C ----------
         ck("C 无 JS 异常", not errs, errs[:2])
