@@ -135,6 +135,16 @@ SET_PAIR = r"""(arg)=>{
     if(!lab||lab.textContent.indexOf(arg.label)<0)continue;
     var pane=rs[i].querySelector('.ppairs');
     if(!pane)return {err:'no-pane'};
+    /* ★2026-11-30 用户改版：全局值在**头部常驻输入框**（收起态就能改），
+       展开的配对表只列「地面/墙/各物体」。idx<0 ⇒ 写头部那个框。 */
+    if(arg.idx<0){
+      var hs=Array.prototype.slice.call(rs[i].querySelectorAll('.ppc')).filter(function(el){return !el.closest('.ppairs');});
+      if(!hs.length)return {err:'no-global'};
+      var gi=hs[0];
+      gi.value=(arg.val===null?'':String(arg.val));
+      gi.dispatchEvent(new Event('change',{bubbles:true}));
+      return {ok:true,now:gi.value,global:true};
+    }
     var prs=pane.querySelectorAll('.pprow');
     if(arg.idx>=prs.length)return {err:'idx',n:prs.length};
     var inp=prs[arg.idx].querySelector('.ppc');
@@ -288,8 +298,10 @@ def main():
               "open=%s" % pairs.get("open"))
         s.chk("B2 表头写的是摩擦系数那一项（不是别的通道）",
               "摩擦" in (pairs.get("head") or ""), "head=%s" % pairs.get("head"))
-        s.chk("B3 逐物行 = 本体默认 + 地面 + 墙（+ 场上其它物体）",
-              len(names) >= 3 and names[0] == "本体默认" and names[1] == "地面" and names[2] == "墙",
+        # ★2026-11-30 用户改版：全局（本体默认）已提到头部常驻输入框，展开表只列对端。
+        s.chk("B3 逐物行 = 地面 + 墙（+ 场上其它物体）；不再重复「本体默认」",
+              len(names) >= 2 and names[0] == "地面" and names[1] == "墙"
+              and "本体默认" not in names,
               "%s" % names)
         P2 = pg.evaluate(PANEL)
         rm2 = panel_row(P2, "摩擦")
@@ -309,15 +321,15 @@ def main():
               st0["wFrict"] is None and st0["groundOv"] is None
               and abs(st0["eff"] - 0.08) < 1e-9, "%s" % st0)
 
-        pg.evaluate(SET_PAIR, {"label": "摩擦", "idx": 0, "val": 0.3})
+        pg.evaluate(SET_PAIR, {"label": "摩擦", "idx": -1, "val": 0.3})   # 头部全局框
         pg.wait_for_timeout(250)
         st1 = pg.evaluate(MUSTATE)
-        print("  本体默认填 0.3 → wFrict=%s eff=%s" % (st1["wFrict"], st1["eff"]))
-        s.chk("C1 「本体默认」行写入本体字段 B.wFrict",
+        print("  头部全局框填 0.3 → wFrict=%s eff=%s" % (st1["wFrict"], st1["eff"]))
+        s.chk("C1 头部**全局输入框**写入本体字段 B.wFrict",
               st1["wFrict"] is not None and abs(st1["wFrict"] - 0.3) < 1e-9,
               "wFrict=%s" % st1["wFrict"])
 
-        pg.evaluate(SET_PAIR, {"label": "摩擦", "idx": 1, "val": 0.2})     # 地面
+        pg.evaluate(SET_PAIR, {"label": "摩擦", "idx": 0, "val": 0.2})     # 地面（展开表第 0 行）
         pg.wait_for_timeout(250)
         st2 = pg.evaluate(MUSTATE)
         print("  地面行填 0.2 → pOv=%s groundOv=%s" % (st2["pOv"], st2["groundOv"]))
@@ -329,7 +341,7 @@ def main():
             s.chk("C3 覆盖里带着 mu 字段（数据结构与 e 并列）",
                   gk is not None and "mu" in gk, "entry=%s" % gk)
 
-        pg.evaluate(CLICK_X, {"label": "摩擦", "idx": 1})                  # 清空地面
+        pg.evaluate(CLICK_X, {"label": "摩擦", "idx": 0})                  # 清空地面
         pg.wait_for_timeout(250)
         st3 = pg.evaluate(MUSTATE)
         s.chk("C4 「×」清空该对覆盖 → 回到 null（跟随默认规则）",

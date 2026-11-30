@@ -214,7 +214,7 @@ body.touch-panel-folded #panelToggle{transform:translateY(0);}
 .ptitle,.pval,.plab,.pown,.prhead{cursor:grab}
 .pclose{cursor:pointer;background:none;border:none;color:#F4F1EA;font-size:18px;padding:0 4px;border-radius:8px;line-height:1}
 .pclose:hover{background:rgba(244,241,234,.14)}
-.plab{font-size:13px;font-style:italic;letter-spacing:.4px;color:#D8CBB0}
+.plab{font-size:13px;font-style:italic;letter-spacing:.4px;color:#D8CBB0;white-space:nowrap;flex:none}
 .ptitle{font-style:italic;font-size:16px;letter-spacing:.5px;color:#C9A86A}
 .pval{font-size:11px;opacity:.5;margin-bottom:6px;font-family:Consolas,Menlo,monospace;font-style:normal;letter-spacing:.5px}
 .prhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -12376,7 +12376,7 @@ function renderParamPanel(){
     var own=document.createElement('span');
     own.className='pown';own.textContent=PARAM_OWNER[ids[i]]||'';
     own.title='该参数归属的对象';
-    own.style.cssText='opacity:.55;font-size:10px;margin-left:6px;white-space:nowrap';
+    own.style.cssText='opacity:.55;font-size:10px;margin-left:4px;white-space:nowrap';
     var val=document.createElement('span');
     val.className='prval';
     head.appendChild(lab);head.appendChild(own);head.appendChild(val);
@@ -13242,7 +13242,23 @@ function bodyOfMb(mb){
      · `pts` 点数 ≥ 12 —— 离散弧 / 画笔曲线（一块矩形只有 4~5 个点，圆是 48 点但圆本身
        没有"段间拐角"…★这里必须把 circle 排除，否则球自己会被判成曲线，
        于是"球 vs 平板"那一对又被抬成完全弹性，用户的 bug 原样复发）。 */
-function bodyIsCurved(B){
+/* ★★★2026-11-30（用户：「给一个球调节它的弹性系数，它在圆轨道里怎么调都不变」第 n 轮）：
+   **器件自己绕自身中心的外圈（环/圆/椭圆/闭合曲线）必须豁免**。
+   它跟「圆轨道」长得一样，但物理上是**容器的壁**：球撞它用的是球自己的 μ/e，
+   它跟球之间**不存在「配对」这回事**。旧版把它当「曲线」⇒ `refreshAllPairs` 里
+   「任一方是曲线 ⇒ restitution=1」把用户的 e 整条吃掉（实测 e=0.1 与 e=0.9 完全同）。
+   判据：外圈 = 路过 bodyRing（球 widget 的环绕圈 / 闭合曲线的环），且不是整圆。 */
+function isSelfRing(id){
+  var b=BODIES[id]; if(!b||!b.wshape)return false;
+  if(b.wshape==='ring'||b.wshape==='circle'||b.wshape==='ellipse')return false;
+  return !!bodyRing[id];
+}
+
+function bodyIsCurved(gs,id){
+  /* 双形态：不接受任何前导**空行注释块**干扰 ⇒ 直接把参数当 id 时在这里解析。
+     传 id（字符串）时取 BODIES 实例；判「这是不是器件自己的外圈」。 */
+  var B=(typeof gs==='string')?BODIES[gs]:gs;
+  if(id!=null && isSelfRing(id))return false;
   /* ★★★2026-11-30（bug `1792813397044`，用户：「给一个球调节它的弹性系数，结果怎么调，
      它在圆轨道里的弹跳都不变，还有摩擦系数也是」）：
      **环必须是「不是曲线」**。环在 Matter 里是 49 段小矩形拼的复合体，
@@ -13331,12 +13347,40 @@ function appendPairRow(spec,field){
   own.className='pown';own.textContent=PARAM_OWNER[spec.key]||'';
   own.title='该参数归属的对象';
   own.style.cssText='opacity:.55;font-size:10px;margin-left:6px;white-space:nowrap';
-  var val=document.createElement('span');
-  val.className='prval';val.textContent=fmtVal(paramV(B,spec.key),spec);
+  /* ★★★2026-11-30（用户：「将物理参数的框的层级调节一下，比如摩擦系数，二级菜单直接显示
+     调节全局的框，里面展开才显示调节各项系数的，那个弹性系数也是如此」）：
+     **全局值直接做成常驻输入框**（收起态就能改），展开的「配对 ▾」里只列**各个对端**
+     （地面 / 墙 / 场上各物体），不再把「本体默认」这一行混在里面。
+     旧版是把当前值画成一个只读 `span`，全局值也必须展开才能在配对表第一行找到 ⇒
+     「想调全局还得先展开」，正是用户嫌层级乱的地方。 */
+  var val=document.createElement('input');
+  val.className='ppc';val.type='number';val.min=0;
+  val.max=(spec.max!=null)?spec.max:1;
+  val.step=(spec.step!=null)?spec.step:0.01;
+  val.style.cssText='width:52px;margin-left:auto;font-size:12px;padding:2px 4px';
+  var _gv=paramV(B,spec.key);
+  if(_gv===null||_gv===undefined||isNaN(+_gv)){val.value='';}
+  else{val.value=Math.round(+_gv*1000)/1000;}
+  val.title='全局（本体默认）——对所有物体生效；要用单个物体单独设，点右侧「配对 ▾」';
+  val.onchange=function(){
+    var raw=val.value;
+    if(raw===''||raw===null||isNaN(+raw)){
+      var dv=paramDefVal(B,spec);
+      if(dv===null||dv===undefined||isNaN(+dv)){val.value='';}
+      else{val.value=Math.round(+dv*1000)/1000;}
+      applyParam(B,spec,dv);
+      return;
+    }
+    var v=clamp(+raw,0,(spec.max!=null)?spec.max:1);
+    val.value=Math.round(v*1000)/1000;
+    applyParam(B,spec,v);
+  };
   var dd=document.createElement('button');
   dd.className='pdd';dd.type='button';dd.textContent='配对 ▾';
   dd.title='展开：逐个物体设置这一对的碰撞系数（空 = 跟随默认规则）';
-  head.appendChild(lab);head.appendChild(own);head.appendChild(val);head.appendChild(dd);
+  /* ★2026-11-30：头部不再放 `own`（「本体」）标注 —— 这个框本身就是全局/本体，标签已说明；
+     留着会把「配对 ▾」挤出面板（实测被裁到只露一角）。 */
+  head.appendChild(lab);head.appendChild(val);head.appendChild(dd);   // ★2026-11-30：不再放 own「本体」标注（这个框本身就是本体，标签已说明；留着会把「配对 ▾」挤出面板）
   row.appendChild(head);
 
   var pane=document.createElement('div');
@@ -13350,6 +13394,9 @@ function appendPairRow(spec,field){
   if(pairOpenField===field){pane.classList.add('on');dd.classList.add('open');dd.textContent='配对 ▴';}
   var peers=pairPeers(B);
   for(var i=0;i<peers.length;i++){
+    /* ★★★2026-11-30：全局（`key===null` = 本体默认）已经在头部做成常驻输入框了，
+       展开的配对表里**不再重复列它** —— 否则同一个值有两个入口，层级还是乱的。 */
+    if(peers[i]&&peers[i].key===null)continue;
     (function(pe){
       var pr=document.createElement('div');
       pr.className='pprow';
@@ -19480,6 +19527,15 @@ function inClosedW(B,x,y,rad){
      一块闭合薄矩形，弧压上去时中心正好落在它内部 ⇒ 被当成「在腔体里」往外推 ⇒
      倾角停在 -0.099rad、贴地吸附不再触发。传送带（belt）才是要挡的"机器内部"。 */
   if(!B||B.dead||B.kind!=='W'||B.closed===false||B.gnd||!B.pts||B.pts.length<3)return false;
+  /* ★★★2026-11-30（用户：「在圆轨道里面放置物品，还是会被瞬移到圆轨道的外面」
+     —— 指的是**生成/放置物体时避免与实心体重叠的位移逻辑**，不是碰撞那条线）：
+     **环是空心轨道，不是实心容器**。`inClosedW` 用「点是否在多边形内」判断，而环的 `B.pts`
+     只是**外轮廓**（一个大多边形）⇒ 球放在腔里时那个点就落在轮廓内部 ⇒ 被判成「埋在实心体里」
+     ⇒ `pushOutOfClosedW` 把它推到轮廓外。实测：球心放在环心 (753,285)，被推到 (588,532)，
+     **位移 297px**（环半径才 127，即直接甩到环外）。
+     ⇒ 环不参与「推出重叠」：它的腔本来就是空的，物体该留在里面。
+     （真要把球塞进**壁厚**里，交给解析碰撞通道挤出，那是它该干的事。） */
+  if(B.wshape==='ring')return false;
   var vs=bndPtsObj(B);
   if(!vs.length)return false;
   if(_pipObj(vs,x,y))return true;

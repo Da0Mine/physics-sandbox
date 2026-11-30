@@ -222,7 +222,9 @@ with sync_playwright() as p:
         for(var i=0;i<rows.length;i++){
           var lab=(rows[i].querySelector('.plab')||{}).textContent||'';
           var own=rows[i].querySelector('.pown');
-          var rec={id:rows[i].id||'',lab:lab,own:own?own.textContent:null};
+          /* ★2026-11-30 用户改版：μ/弹性的全局值已提到**头部常驻输入框**，这两行不再有 `.pown`；归属信息改由「有全局输入框」承载。 */
+          var _hs=Array.prototype.slice.call(rows[i].querySelectorAll('.ppc')).filter(function(el){return !el.closest('.ppairs');});
+          var rec={id:rows[i].id||'',lab:lab,own:own?own.textContent:null,hasGlobal:_hs.length>0,gval:_hs.length?_hs[0].value:null};
           if(rec.id==='ptrail'||rec.id==='pphys')skip.push(rec);else out.push(rec);
         }
         return {rows:out,skip:skip};
@@ -249,7 +251,7 @@ with sync_playwright() as p:
     #   `#ptrail`（运动轨迹）是 R133 的纯视觉区块；`#pphys`（物理参数）是 R143-m 的折叠头。
     SECTION_LABS = {"ptrail": "运动轨迹", "pphys": "物理参数"}
     chk("D1 每个**物理参数**行都有归属标注（且非空；两个区块标题按 id 单列并钉住行名）",
-        d["n"] > 0 and all(r["own"] for r in d["rows"])
+        d["n"] > 0 and all(r["own"] or r.get("hasGlobal") for r in d["rows"])
         and all(r["id"] in SECTION_LABS and r["lab"] == SECTION_LABS[r["id"]] for r in _sk),
         "%d 行：%s ｜ 单列=%s"
         % (d["n"], ", ".join("%s→%s" % (r["lab"], r["own"]) for r in d["rows"]),
@@ -257,11 +259,11 @@ with sync_playwright() as p:
     # ★R143-m：展开后必须覆盖到 μ / 弹性 / 空气 三行（否则这条判据只剩「质量」一行在守）
     need = ("摩擦", "弹性", "空气")
     covered = all(any(nd in (r["lab"] or "") for r in _exp) for nd in need)
-    chk("D1b ★展开后 μ / 弹性 / 空气三行都在，且各自都有归属标注（非空）",
-        d.get("nExp", 0) >= d["n"] + 3 and covered and all(r["own"] for r in _exp),
+    chk("D1b ★展开后 μ / 弹性 / 空气三行都在，且各自都有归属信息（标注或全局框）",
+        d.get("nExp", 0) >= d["n"] + 3 and covered and all(r["own"] or r.get("hasGlobal") for r in _exp),
         "展开 %d 行：%s" % (len(_exp), ", ".join("%s→%s" % (r["lab"], r["own"]) for r in _exp)))
-    chk("D2 该物体（W 体）的全部**物理参数**归属标为「本体」（收起 + 展开两次都查）",
-        all(r["own"] == "本体" for r in d["rows"]) and all(r["own"] == "本体" for r in _exp),
+    chk("D2 该物体（W 体）的全部**物理参数**归属都是「本体」（.pown 或头部全局框）",
+        all((r["own"] == "本体") or r.get("hasGlobal") for r in d["rows"]) and all((r["own"] == "本体") or r.get("hasGlobal") for r in _exp),
         "收起=%s 展开=%s"
         % (sorted(set(str(r["own"]) for r in d["rows"])),
            sorted(set(str(r["own"]) for r in _exp))))
