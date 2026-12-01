@@ -26563,6 +26563,18 @@ function settleNewBoundary(B){
     for(var i=0;i<bodies.length;i++){
       var O=bodies[i];
       if(O===B||O.dead||O.kind!=='W')continue;
+      /* ★★★2026-12-01（用户：「在圆轨道里面放置物品，还是会被瞬移到圆轨道的外面」
+         —— 指的是**生成物体时的落位避让**，不是碰撞）：
+         环是**空心轨道**，但它的 `hw/hh` 是**整个外接矩形**（≈环半径）⇒ 上面的 AABB 判据会把
+         「球在腔里」误判成「压在环上」⇒ `free()` 假 ⇒ 后面 168 个方向尝试全失败
+         ⇒ 兜底 `put(B.x, groundY-hh-2)` 把它扔到地面（环外）。
+         实测：球画在环心 (754,286)，出来在 (604,386)，dist=180 > 环半径 128。
+         ⇒ 对环改用径向判据：**球心到环心距离 + 球半径 ≤ 内腔半径 ⇒ 在腔内 ⇒ 不算重叠**。 */
+      if(O.wshape==='ring'&&O.rad){
+        var _od=Math.hypot(O.x-x,O.y-y);
+        var _inR=(O.mb&&O.mb.parts&&O.mb.parts[1]&&O.mb.parts[1]._ringIn)||(O.rad-BND_INK);
+        if(_od+hw<=_inR)continue;   // 球整体在空腔里 ⇒ 与环不重叠
+      }
       if(Math.abs(O.x-x)<((O.hw||0)+hw)*0.94&&Math.abs(O.y-y)<((O.hh||0)+hh)*0.94)return false;
     }
     return true;

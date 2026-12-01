@@ -259,6 +259,28 @@ def main():
            mat["maxD"] <= mat["ringIn"] + 5,
            "maxD=%d 内径=%d 最终d=%d" % (mat["maxD"], mat["ringIn"], mat["finalD"]))
 
+        # ---------- A8：落位避让不把环内物体扔掉（2026-12-01 用户第 N 次报）----------
+        # 根因：`settleNewBoundary` 的 `free()` 用 AABB 判重叠，而环的 hw/hh 是整个外接矩形
+        #   ⇒ 腔内物体被判「压在环上」⇒ 168 个方向全失败 ⇒ 兜底扔到地面（环外）。
+        #   修法：对环改用径向判据（球心距 + 球半径 ≤ 内腔半径 ⇒ 在腔内 ⇒ 不算重叠）。
+        settle = pg.evaluate("""()=>{
+          clearAll(); ensureMatter();
+          TOOL.cont=false; TOOL.mode=null; TOOL.shape='ring';
+          TOOL.drag={x0:626,y0:158,x1:880,y1:412}; finishShapeDrag();
+          var R=bodies.filter(function(b){return b.wshape==='ring';})[0];
+          TOOL.shape='circle';
+          TOOL.drag={x0:R.x-16,y0:R.y-16,x1:R.x+16,y1:R.y+16}; finishShapeDrag();
+          TOOL.mode=null; TOOL.shape=null;
+          var C=bodies.filter(function(b){return b.wshape==='circle';})[0];
+          if(!C)return {noBall:true};
+          return {dist:Math.round(Math.hypot(C.x-R.x,C.y-R.y)),
+                  ringRad:Math.round(R.rad), ballRad:Math.round(C.rad),
+                  inside:Math.hypot(C.x-R.x,C.y-R.y) < R.rad-C.rad};
+        }""")
+        ck("A8 在环腔内画球，落位避让**不把它扔出环外**",
+           (not settle.get("noBall")) and settle.get("inside") is True,
+           json.dumps(settle, ensure_ascii=False))
+
         # ---------- C ----------
         ck("C 无 JS 异常", not errs, errs[:2])
         br.close()
