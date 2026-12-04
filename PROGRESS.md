@@ -2,9 +2,9 @@
 
 ## 恢复块
 - **目标**：修 `index.html`（单文件物理沙盒，~2.05 MB）里用户反馈的 bug，每条都要"真修 + 判据 + 回归"。
-- **当前阶段**：z57 已提交并推送（`fc423b7`，修 `settleNewBoundary` 把环内物体扔到环外）；bug 回收站第八批 12 条已拉取，11 条录屏全部渲染进 `bug_videos/`。
+- **当前阶段**：z59 本地已提交（未推送）——① 黑洞吸附 W 体卡顿（速度口径同步 + sleepThreshold=0 禁睡 + 按需唤醒）② 公式放置改为「鼠标选中跟随/点击落地 + 触摸两步点选」。全量回归 126 pass / 2 flaky / 0 fail。
 - **已完成（本轮）**：见下 `## 已完成`。
-- **下一步**：等用户验收第八批视频（`bug_videos/<13位>.mp4`）。若要同步进产品内「Bug 修复列表」再跑 `_gen_bugfix.py`。
+- **下一步**：等用户真机验收 z59（黑洞吸附是否不再一卡一卡；鼠标点面板符号是否「跟随→点击落地」）。**已本地提交未推送** —— 用户说「提交/推送」再 push。
 - **决策**：不拆分 HTML（保留"源码拆分 + 构建合并"这个 B 选项，以后要做再谈）。
 - **未决风险**：`_probe_r72.py` G3 / `_diag_r109.py` G2 是**既有 flaky**（原版也会红，已用 `git show HEAD` 对照证实）。
 - **关键文件**：`index.html` / `_gen_bugfix.py` / `_safe_edit.py` / `_fastcheck.sh`。
@@ -14,17 +14,17 @@
 按用户逐条反馈修产品 bug；每次改动都要有判据脚本 + 全量回归，且**只本地提交、不推送**。
 
 ## 已完成（最近 5 条）
+- z59（12-05）**黑洞吸附大型形状「一卡一卡」**：`stepBlackHole` 对 W 体用 `setVelocity` 每帧写回、并从 Matter 回写真实速度 ⇒ 两套速度口径打架；且默认 `sleepThreshold=60` 让**低速段被 Matter 判睡**（录屏分档：0~50px/s 段 0 位移 38%，≥50px/s 段 0%）。修：施力前同步真实速度、黑洞作用中的体 `sleepThreshold=0` 永不休眠（离开 reach 恢复 60）、唤醒改按需。判据 `_probe_bh_stutter.py`/`_probe_bh_low_speed.py` 全绿。
+- z59（12-05）**公式放置交互**：鼠标点面板符号改为「选中→跟随指针→点击画布落地」三态（`MOUSE_FOLLOW` + `MOUSE_PENDING` 待定分流：移动>12px 仍是原「拖出合并」，轻点才跟随）；触摸端沿用 `TOUCH_PENDING` 两步点选。判据 `_probe_glyph_follow_place.py` F1–F4 全绿；`_verify_r57.py`（vt→杆/kx→弹簧）33/0 未被破坏。
 - z58（12-01）bug 回收站「纯建议」单独立账：新建 `bug_videos/建议清单.md`，首次收录历史全部建议 2 条（`1795781819999` 电学元件 / `1795852185750` 传送带串联），规则写死「以后只追加新增、不改旧行」。
 - z57（12-01）**「在圆轨道里面放置物品会被瞬移到环外」真因**：`settleNewBoundary` 的 `free()` 用 AABB 判重叠，环的 `hw/hh` 是整个外接矩形 ⇒ 腔内物体被判「压在环上」⇒ 168 个方向全失败 ⇒ 兜底 `put(B.x,groundY-hh-2)` 扔到地面。修：对 `wshape==='ring'` 改用径向判据（球心距+球半径 ≤ 内腔半径 ⇒ 在腔内不算重叠）。真实鼠标验证 5 个位置全部 `inside:true`；新增判据 A8；回归 123 pass / 0 fail。
 - z44（11-27 晚）复制组合体出 `m(m+c)`：`copyBody` 照抄 `src.mem`，而手工拼的体 `mem` 已含 `massG` ⇒ 副本两个 m。修：跳过与 `src.massG` 同对象的项 —— 10 个预设 + 手工 mg/GMm/mc² 全部 glyphs 一致。
-- z44（11-27 晚）长度输入框仍能输负号：**上次改错对象**（改的是 `mkSizeNum` 尺寸框）。真身是参数面板的 `nu`：补 `min/max`（÷siK 换算成米）、`keydown` 吞 `-`、`applyParam` 对 4 个长度 key 按 spec 钳制（原来 `-4` 会让杆长变 **1px**）、blur 从真值回读。
-- z43（11-27 下午）「c 覆盖在界面上方」：存在「三不管」字形（`body=null` + 不在 `freeL` + 非面板）没人摆位，停在初始位置形成 42×48 透明命中区。修：`syncGlyphs` 每帧隐藏（排除正在拖/面板/属体/自由字母）。
 
 ## 进行中
-- （空）本轮 z57 与第八批渲染均已完成。
+- （空）z59 已完成并本地提交；全量回归 126 pass / 2 flaky / 0 fail。
 
 ## 下一步
-等用户验收第八批的 11 个视频（`bug_videos/<13位>.mp4`，索引 `bug_videos/_index.json` 共 166 条）。若要同步进产品内「Bug 修复列表」：把第八批并入 `_gen_bugfix.py` 的 ROWS → 生成 `_bugfix_list.js.txt` → 替换 `index.html` 的 `var BUGFIX_LIST=[…]` → 跑 `_verify_r132_10o_fixlist.py`。
+等用户真机验收 z59（黑洞吸附是否不再一卡一卡；鼠标点面板符号是否「跟随→点击落地」）。**已本地提交未推送** —— 用户说「提交/推送」再 push。
 （`bug_reports/`、`bug_videos/` 被 .gitignore 排除；`game_mode/` 由另一会话维护，不碰。）
 
 ## 坑与未决
