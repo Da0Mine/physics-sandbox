@@ -2,9 +2,9 @@
 
 ## 恢复块
 - **目标**：修 `index.html`（单文件物理沙盒，~2.05 MB）里用户反馈的 bug，每条都要"真修 + 判据 + 回归"。
-- **当前阶段**：z44 已改完、判据 10/0、fastcheck 7/7，**全量回归在跑**。
-- **已完成（本轮 z40→z44）**：见下 `## 已完成`。
-- **下一步**：回归绿 ⇒ `git commit`（**不推送**，用户没说「提交」）。若用户报新 bug 继续。
+- **当前阶段**：z57 已提交并推送（`fc423b7`，修 `settleNewBoundary` 把环内物体扔到环外）；bug 回收站第八批 12 条已拉取，11 条录屏全部渲染进 `bug_videos/`。
+- **已完成（本轮）**：见下 `## 已完成`。
+- **下一步**：等用户验收第八批视频（`bug_videos/<13位>.mp4`）。若要同步进产品内「Bug 修复列表」再跑 `_gen_bugfix.py`。
 - **决策**：不拆分 HTML（保留"源码拆分 + 构建合并"这个 B 选项，以后要做再谈）。
 - **未决风险**：`_probe_r72.py` G3 / `_diag_r109.py` G2 是**既有 flaky**（原版也会红，已用 `git show HEAD` 对照证实）。
 - **关键文件**：`index.html` / `_gen_bugfix.py` / `_safe_edit.py` / `_fastcheck.sh`。
@@ -14,17 +14,17 @@
 按用户逐条反馈修产品 bug；每次改动都要有判据脚本 + 全量回归，且**只本地提交、不推送**。
 
 ## 已完成（最近 5 条）
+- z58（12-01）bug 回收站「纯建议」单独立账：新建 `bug_videos/建议清单.md`，首次收录历史全部建议 2 条（`1795781819999` 电学元件 / `1795852185750` 传送带串联），规则写死「以后只追加新增、不改旧行」。
+- z57（12-01）**「在圆轨道里面放置物品会被瞬移到环外」真因**：`settleNewBoundary` 的 `free()` 用 AABB 判重叠，环的 `hw/hh` 是整个外接矩形 ⇒ 腔内物体被判「压在环上」⇒ 168 个方向全失败 ⇒ 兜底 `put(B.x,groundY-hh-2)` 扔到地面。修：对 `wshape==='ring'` 改用径向判据（球心距+球半径 ≤ 内腔半径 ⇒ 在腔内不算重叠）。真实鼠标验证 5 个位置全部 `inside:true`；新增判据 A8；回归 123 pass / 0 fail。
 - z44（11-27 晚）复制组合体出 `m(m+c)`：`copyBody` 照抄 `src.mem`，而手工拼的体 `mem` 已含 `massG` ⇒ 副本两个 m。修：跳过与 `src.massG` 同对象的项 —— 10 个预设 + 手工 mg/GMm/mc² 全部 glyphs 一致。
 - z44（11-27 晚）长度输入框仍能输负号：**上次改错对象**（改的是 `mkSizeNum` 尺寸框）。真身是参数面板的 `nu`：补 `min/max`（÷siK 换算成米）、`keydown` 吞 `-`、`applyParam` 对 4 个长度 key 按 spec 钳制（原来 `-4` 会让杆长变 **1px**）、blur 从真值回读。
 - z43（11-27 下午）「c 覆盖在界面上方」：存在「三不管」字形（`body=null` + 不在 `freeL` + 非面板）没人摆位，停在初始位置形成 42×48 透明命中区。修：`syncGlyphs` 每帧隐藏（排除正在拖/面板/属体/自由字母）。
-- z43（11-27 下午）mc² 爆炸清不干净：`explodeBody` 只清 `B.glyphs`，加固成 `glyphs ∪ massG ∪ mem` 并集。
-- z42（11-27 中午）mc²/GMm 拼不出 + 万有引力吸错对象：`canMergeRaw` 的 c 与 G 两处守卫用的是 `B.mem.length`（含 massG）⇒ 第二个 c / G 被拒；`stepGravity` 对所有 `kind` 为空的体施加引力 ⇒ 新增 `isLoneMassBody`（只质点 + `isMVR`）。
 
 ## 进行中
-- `bash _reg_all.sh quick`（`_o_reg_z44.log`）—— 全量回归。
+- （空）本轮 z57 与第八批渲染均已完成。
 
 ## 下一步
-回归绿后 `git commit`：`index.html` + `_probe_r143z44_copyneg.py` + `_reg_all.sh` + `_fastcheck.sh` + `PROGRESS.md`。
+等用户验收第八批的 11 个视频（`bug_videos/<13位>.mp4`，索引 `bug_videos/_index.json` 共 166 条）。若要同步进产品内「Bug 修复列表」：把第八批并入 `_gen_bugfix.py` 的 ROWS → 生成 `_bugfix_list.js.txt` → 替换 `index.html` 的 `var BUGFIX_LIST=[…]` → 跑 `_verify_r132_10o_fixlist.py`。
 （`bug_reports/`、`bug_videos/` 被 .gitignore 排除；`game_mode/` 由另一会话维护，不碰。）
 
 ## 坑与未决
@@ -44,3 +44,5 @@
 - `_probe_r143z4{0,2,3,4}_*.py` —— 最近几轮的判据
 - `_gen_bugfix.py` / `_verify_r132_10o_fixlist.py` —— bug 列表生成器与守卫（33 条）
 - `PROGRESS-ARCHIVE-2026-11.md` —— 更早的批次（拉取回收站 + 批量渲染）
+- `_mk_bug_video.py` —— **唯一**正确的录屏渲染器（产品页 + `SB.buildFrame` 逐帧重建再截图）；输出 `bug_videos/<13位>.mp4`，索引 `bug_videos/_index.json`
+- `bug_videos/建议清单.md` —— 建议类提交台账（首次全量、以后只追加）
