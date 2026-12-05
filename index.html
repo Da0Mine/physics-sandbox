@@ -9039,8 +9039,12 @@ cv.addEventListener('pointerdown',function(e){
     var _ps=FORMULA_FOLLOW?FORMULA_FOLLOW.ps:(FORMULA_PENDING&&FORMULA_PENDING.ps);
     if(FORMULA_FOLLOW&&FORMULA_FOLLOW.B&&!FORMULA_FOLLOW.B.dead){
       var _lb=FORMULA_FOLLOW.B;FORMULA_FOLLOW=null;
-      try{( _lb.glyphs||[]).forEach(function(g){if(g&&g.el)g.el.style.opacity='';});}catch(_l1){}
-      try{_lb.fixed=false;if(_lb.mb)Matter.Body.setStatic(_lb.mb,false);}catch(_l2){}
+      try{(_lb.glyphs||[]).forEach(function(g){
+        if(!g||!g.el)return;
+        g.el.style.opacity='';
+        g.el.style.pointerEvents='';
+      });}catch(_l1){}
+      try{_lb.fixed=false;_lb._follow=false;if(_lb.mb)Matter.Body.setStatic(_lb.mb,false);}catch(_l2){}
       _lb.x=pointer.x;_lb.y=pointer.y;_lb.vx=0;_lb.vy=0;
       if(_lb.mb){Matter.Body.setPosition(_lb.mb,{x:pointer.x,y:pointer.y});Matter.Sleeping.set(_lb.mb,false);}
       ringGo(_lb.x,_lb.y);
@@ -10180,6 +10184,11 @@ function stepPhysics(dt){
     // （漏这一条的表现：按住端点不动，杆自己往下掉，用户看着像「手柄松了」）。
     if(rodLenFrozen(B))continue;
     if(B.kind==='W')continue;   // boundaries are integrated by the Matter layer (stepMatter)
+    /* ★★★2026-12-05（用户：「没放下时跟随鼠标移动……只能显示样式」）：
+       **跟随中的公式体必须完全跳过物理积分**。原来只靠 `frame()` 里把位置钉回指针，
+       但速度 `vx/vy` 照样在累积 ⇒ 攒到某一帧掉穿地面 ⇒ `walls` 判高速撞击 ⇒ `shatter`
+       把字母打散（实测跑 1.2s 后 `glyphs=[]`）。跳过积分后它就是一具"排版预览"。 */
+    if(B._follow)continue;
     if(B.shatterBlast){
       // mc² explosion blast: the whole body shatters into its own letters (already flung out
       // with a big outward kick whose speed decays fast via B.decay)
@@ -14142,6 +14151,10 @@ function stepExplode(dt){
   for(var i=0;i<bodies.length;i++){
     var B=bodies[i];
     if(!B.exploding)continue;
+    /* ★★★2026-12-05（用户：「还有其他的公式也是一样的啊」）：**跟随中的预览体不许爆炸**。
+       `mc²` 在 spawnWhole 时就 `B.exploding=true`，`stepExplode` 0.9s 后就会 `explodeBody(B)`
+       把字母打散 —— 与 2GM/c² 的提前坍塌同一个性质。放下后才允许变。 */
+    if(B._follow)continue;
     B.explT+=dt;
     var T=0.9;
     var k=clamp(B.explT/T,0,1);
@@ -14197,6 +14210,11 @@ function stepBlackHole(dt){
   for(var i=0;i<bodies.length;i++){
     var B=bodies[i];
     if(!B.bh)continue;
+    /* ★★★2026-12-05（用户：「公式只能显示样式，不能变化，就好像黑洞公式不能变黑洞，要放下后才变」）：
+       **跟随中的预览体不许进入黑洞坍塌**。`spawnWhole` 对史瓦西公式会立刻挂 `B.bh={stage:0}`，
+       而 `stepBlackHole` 的 stage 0 在 0.8s 内就会 `B.glyphs=[]`（把字母吞掉）——实测跟随 700ms
+       后 glyphs 由 6 变 0，预览整块消失。放下（`_follow=false`）之后才允许它开始变化。 */
+    if(B._follow)continue;
     var bh=B.bh;
     bh.age+=dt;bh.spin+=dt*(0.5+bh.r/60);
     if(bh.stage===0){
@@ -15942,6 +15960,9 @@ function render(){
   drawToolPreview();
 }
 function drawBlackHole(B){
+  /* ★2026-12-05（用户：「就好像黑洞公式不能变黑洞，要放下后才变」）：
+     **跟随中的预览体不画黑洞特效** —— 它还没放下，不该看起来"已经在变"。 */
+  if(B&&B._follow)return;
   var bh=B.bh,cx=B.x,cy=B.y;
   var r=Math.max(4,bh.r);
   // ---- 1) gravitational lens: concentric distorted rings around the hole ----
@@ -16110,6 +16131,7 @@ function stepGravity(dt){
   for(var i=0;i<bodies.length;i++){
     var B=bodies[i];
     if(B.kind)continue;
+    if(B._follow)continue;   // ★2026-12-05：跟随中的预览体不受重力（还没放下）
     if(B.bh)continue;   // black holes do not orbit anything
     if(B.isWell)continue;
     /* ★★2026-11-27（同上）：**引力只作用于质点** —— 孤立的单个 m/M 体，或双星/轨道整体（mv²/r，
@@ -26544,8 +26566,19 @@ fmgrid.addEventListener('click',function(e){
   if(!B)return;
   FORMULA_FOLLOW={ps:ps,B:B};
   /* 跟随期间：钉住不动 + 半透明预览 */
-  try{B.fixed=true;if(B.mb){Matter.Body.setStatic(B.mb,true);Matter.Sleeping.set(B.mb,false);}}catch(_f1){}
-  try{(B.glyphs||[]).forEach(function(g){if(g&&g.el)g.el.style.opacity='0.55';});}catch(_f2){}
+  try{
+    B.fixed=true;B._follow=true;
+    B.vx=0;B.vy=0;B.om=0;
+    if(B.mb){Matter.Body.setStatic(B.mb,true);Matter.Body.setVelocity(B.mb,{x:0,y:0});Matter.Sleeping.set(B.mb,false);}
+  }catch(_f1){}
+  try{(B.glyphs||[]).forEach(function(g){
+    if(!g||!g.el)return;
+    g.el.style.opacity='0.55';
+    /* ★★2026-12-05（用户：「还是有问题……没放下时跟随鼠标移动」）：**跟随中的字母必须不拦指针**。
+       否则公式就躺在指针下面，点击命中的是它自己（走 gdDown 抓取），我们那条
+       「画布点击 = 落地」的分支根本进不去 ⇒ 落地永远不生效（实测落地前后两张截图逐字节相同）。 */
+    g.el.style.pointerEvents='none';
+  });}catch(_f2){}
 });
 fmclose.addEventListener('click',closeFormulaMenu);
 fmask.addEventListener('click',closeFormulaMenu);

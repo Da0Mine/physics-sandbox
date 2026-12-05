@@ -131,7 +131,47 @@ def main():
 
         ck("G4 无 JS 异常", len(errs) == 0, str(errs[:2]))
 
+        # ===== G6：跟随中的史瓦西公式「不许提前变黑洞」（用户原话：放下后才变）=====
+        pg.evaluate("""()=>{
+          var b=document.querySelector('.tbtn[data-tool="formula"]');
+          if(b)b.click();
+        }""")
+        pg.wait_for_timeout(300)
+        it7 = pg.evaluate("""()=>{
+          var i=document.querySelectorAll('#fmgrid .fmitem')[7];
+          if(!i)return null; var r=i.getBoundingClientRect();
+          return {x:r.left+r.width/2,y:r.top+r.height/2};
+        }""")
+        if it7:
+            pg.mouse.click(it7["x"], it7["y"])
+            pg.wait_for_timeout(150)
+            pg.mouse.move(680, 320)
+            pg.wait_for_timeout(900)   # 旧版 0.8s 内就会把 glyphs 吞空
+            g6 = pg.evaluate("""()=>{
+              var f=FORMULA_FOLLOW, B=f&&f.B;
+              if(!B)return {err:'no follow'};
+              var g0=(B.glyphs||[])[0], e0=g0&&g0.el;
+              return {nGlyph:(B.glyphs||[]).length, follow:!!B._follow,
+                      pop:B.pop, tf:e0?getComputedStyle(e0).transform:null,
+                      infl:B.infl};
+            }""")
+            print("史瓦西跟随 900ms:", json.dumps(g6, ensure_ascii=False))
+            scaling_ok = (g6.get("tf") or "").startswith("matrix(1,")
+            ck("G6 跟随中的史瓦西公式**不提前变黑洞**（字母还在 + 正常大小 + 无光环膨胀）",
+               g6.get("nGlyph") == 6 and g6.get("follow") is True and scaling_ok
+               and abs((g6.get("infl") or 0) - 1) < 0.01,
+               json.dumps(g6, ensure_ascii=False)[:200])
+        else:
+            ck("G6 跟随中的史瓦西公式不提前变黑洞", False, "找不到公式项")
+
         # ===== 触摸板：点第一下选中 ⇒ 再点主界面放置 =====
+        # ★先清场 + 清掉上一段留下的跟随态（否则 follow 与 pending 共存，触摸落点被挡）
+        pg.evaluate("""()=>{
+          try{ if(FORMULA_FOLLOW&&FORMULA_FOLLOW.B&&FORMULA_FOLLOW.B.el){} }catch(e){}
+          FORMULA_FOLLOW=null; FORMULA_PENDING=null;
+          try{ clearAll(); }catch(e){}
+        }""")
+        pg.wait_for_timeout(300)
         pg.evaluate("()=>{ try{setUIMode('touch');}catch(e){} }")
         pg.wait_for_timeout(150)
         pg.evaluate("""()=>{

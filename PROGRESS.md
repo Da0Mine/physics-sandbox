@@ -2,9 +2,9 @@
 
 ## 恢复块
 - **目标**：修 `index.html`（单文件物理沙盒，~2.05 MB）里用户反馈的 bug，每条都要"真修 + 判据 + 回归"。
-- **当前阶段**：z61 本地已提交（未推送）——在 z60 基础上把**分流判据从「设备」改成「本次输入方式」**（`FM_PTYPE`）：带触摸屏的笔记本用鼠标点公式 ⇒ 走跟随；手指 ⇒ 两步点选。全量回归 126 pass / 2 flaky / 0 fail。
+- **当前阶段**：z62 已提交并推送——公式跟随预览的**全部提前变化通道**都封住（`stepPhysics` / `stepBlackHole` / `stepExplode` / `stepGravity` 四路都按 `B._follow` 跳过），全部 10 个预设公式逐一验证；放下后才正常变化。全量回归 127 pass / 1 flaky / 1 fail（r72 单跑两次 27/0，确认时序 flaky）。
 - **已完成（本轮）**：见下 `## 已完成`。
-- **下一步**：等用户真机验收 z61（黑洞吸附是否不再一卡一卡；**左上角公式**是否「跟随指针→点击画布落地」）。**已本地提交未推送** —— 用户说「提交/推送」再 push。
+- **下一步**：等用户真机验收 z62（黑洞吸附是否不再一卡一卡；**左上角公式**是否「跟随指针→点击画布落地」）。**已本地提交未推送** —— 用户说「提交/推送」再 push。
 - **决策**：不拆分 HTML（保留"源码拆分 + 构建合并"这个 B 选项，以后要做再谈）。
 - **未决风险**：`_probe_r72.py` G3 / `_diag_r109.py` G2 是**既有 flaky**（原版也会红，已用 `git show HEAD` 对照证实）。
 - **关键文件**：`index.html` / `_gen_bugfix.py` / `_safe_edit.py` / `_fastcheck.sh`。
@@ -14,11 +14,11 @@
 按用户逐条反馈修产品 bug；每次改动都要有判据脚本 + 全量回归，且**只本地提交、不推送**。
 
 ## 已完成（最近 5 条）
+- z62（12-05）**其他公式同样提前「变化」**（用户：「还有其他的公式也是一样的啊，你就修了一个吗」）：`_follow` 的跳过只加在了 `stepPhysics` / `stepBlackHole`，漏了另外两条通道 —— **`stepExplode`**（`mc²` 在 `spawnWhole` 时就 `exploding=true`，0.9s 后 `explodeBody` 把字母打散）与 **`stepGravity`**（公式体 `kind` 为空，会被引力积分/掉落）。补上后**全部 10 个预设公式**跟随 1.5s：字母数不变、`infl=1`、`transform=matrix(1,…)`；放下后 `mc²` 仍正常爆炸（n→0、infl→1.7）。判据 `_probe_formula_all_follow.py` A1–A4 全绿。
 - z61（12-05）**公式跟随在真机不生效的真因**：z60 用 `uiTouch()` 分流，而它判的是**设备**（`isTouchDevice()` = `maxTouchPoints>0`）——带触摸屏的笔记本恒为 true ⇒ 用户用鼠标点公式却被当成手指，走「只选中、不显示预览」那条。修：`#fmgrid` 的 `pointerdown` 记录本次 `pointerType`（`FM_PTYPE`），鼠标=跟随、手指=两步。判据改成 **`has_touch=True` 真实设备模拟 + 鼠标与 `touchscreen.tap` 两路**：G1–G5 全绿（跟随 0px、鼠标落点 2.2px、触摸 7.2px）。
 - z60（12-05）**左上角「公式示例」整体公式放置**（★修正 z59 的误解：z59 改的是**右上角单符号面板**，用户要的是**左上角整个公式**）：旧行为 = 点公式项直接 `spawnWhole(ps, W/2, H/2)` 扔到画布正中央。改为：鼠标端生成 fixed 半透明预览体**跟随指针**、点击画布才落地并恢复物理；触摸端只记 `FORMULA_PENDING`、下一次点画布才生成。判据 `_probe_formula_follow_place.py` G1–G5 全绿（跟随 0px、落点 4.3px、触摸 10.8px）。
 - z59（12-05）**黑洞吸附大型形状「一卡一卡」**：`stepBlackHole` 对 W 体用 `setVelocity` 每帧写回、并从 Matter 回写真实速度 ⇒ 两套速度口径打架；且默认 `sleepThreshold=60` 让**低速段被 Matter 判睡**（录屏分档：0~50px/s 段 0 位移 38%，≥50px/s 段 0%）。修：施力前同步真实速度、黑洞作用中的体 `sleepThreshold=0` 永不休眠（离开 reach 恢复 60）、唤醒改按需。判据 `_probe_bh_stutter.py`/`_probe_bh_low_speed.py` 全绿。
 - z59（12-05）**公式放置交互**：鼠标点面板符号改为「选中→跟随指针→点击画布落地」三态（`MOUSE_FOLLOW` + `MOUSE_PENDING` 待定分流：移动>12px 仍是原「拖出合并」，轻点才跟随）；触摸端沿用 `TOUCH_PENDING` 两步点选。判据 `_probe_glyph_follow_place.py` F1–F4 全绿；`_verify_r57.py`（vt→杆/kx→弹簧）33/0 未被破坏。
-- z58（12-01）bug 回收站「纯建议」单独立账：新建 `bug_videos/建议清单.md`，首次收录历史全部建议 2 条（`1795781819999` 电学元件 / `1795852185750` 传送带串联），规则写死「以后只追加新增、不改旧行」。
 
 ## 进行中
 - （空）z59 已完成并本地提交；全量回归 126 pass / 2 flaky / 0 fail。
