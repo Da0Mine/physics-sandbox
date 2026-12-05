@@ -31,14 +31,20 @@ def ck(name, ok, detail=""):
 def main():
     with sync_playwright() as pw:
         br = pw.chromium.launch()
-        pg = br.new_page(viewport={"width": 1432, "height": 751})
+        # ★2026-12-05：复现用户真机 —— 带触摸屏的笔记本（maxTouchPoints>0 ⇒ uiTouch() 为 true）
+        pg = br.new_page(viewport={"width": 1432, "height": 751}, has_touch=True)
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.goto((HERE / "index.html").as_uri())
         pg.wait_for_timeout(1200)
-        # ★headless 会被 isTouchDevice() 判成触摸 ⇒ 显式钉成电脑版（否则走 FORMULA_PENDING 分支）
-        pg.evaluate("()=>{ try{setUIMode('desktop');}catch(e){} }")
-        pg.wait_for_timeout(150)
+        # ★★不钉 UI_MODE：就是要它保持 auto（= 用户真机的"设备被判成触摸"状态），
+        #   验证分流已改成看**输入方式**而不是看设备。
+        envchk = pg.evaluate("""()=>({
+          uiMode:(typeof UI_MODE!=='undefined')?UI_MODE:null,
+          uiTouch:(typeof uiTouch==='function')?uiTouch():null,
+          maxTouchPoints:navigator.maxTouchPoints
+        })""")
+        print("设备态:", json.dumps(envchk, ensure_ascii=False))
 
         # 1) 打开左上角工具栏 → 点「公式示例」
         pg.click("#ttoggle")
@@ -139,7 +145,7 @@ def main():
           return {x:r.left+r.width/2, y:r.top+r.height/2};
         }""")
         if item:
-            pg.mouse.click(item["x"], item["y"])
+            pg.touchscreen.tap(item["x"], item["y"])   # ★真实手指（pointerType='touch'）
             pg.wait_for_timeout(250)
             stt = pg.evaluate("""()=>{
               var pd=(typeof FORMULA_PENDING!=='undefined')?FORMULA_PENDING:null;
@@ -149,7 +155,7 @@ def main():
             print("触摸点公式项后:", json.dumps(stt, ensure_ascii=False))
             tx2, ty2 = 660, 340
             n0 = stt.get("bodies")
-            pg.mouse.click(tx2, ty2)
+            pg.touchscreen.tap(tx2, ty2)
             pg.wait_for_timeout(60)
             stt2 = pg.evaluate("""(arg)=>{
               var best=null,bd=1e9;

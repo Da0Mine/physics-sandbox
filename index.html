@@ -22280,6 +22280,13 @@ function drawDeviceSnapHints(){
      · 触摸：只记住待放公式（FORMULA_PENDING），**下一次点画布**才在点击处生成。 */
 var FORMULA_FOLLOW=null;   // {ps, B} 鼠标端跟随中的公式体
 var FORMULA_PENDING=null;  // {ps}     触摸端已选中、等点画布放置
+/* ★★★2026-12-05（用户：「那个公式还是没有在点击后跟随鼠标运动」）：
+   真因不是跟随逻辑，是**分流判据用错了对象** —— `uiTouch()` 判的是「设备」：
+   `isTouchDevice()` = `maxTouchPoints>0`，而**带触摸屏的笔记本/一体机**恒为 true
+   ⇒ 用户用鼠标点公式，却被当成触屏，走了「只选中不显示预览」那条 ⇒ 看起来"不跟随"。
+   ⇒ 改成判**这一次点击的输入方式**（pointerdown 的 pointerType）：鼠标=跟随，手指=两步。 */
+var FM_PTYPE='mouse';
+fmgrid.addEventListener('pointerdown',function(e){FM_PTYPE=(e&&e.pointerType)||'mouse';});
 function openFormulaMenu(){
   fmgrid.innerHTML='';
   for(var i=0;i<WHOLE_PRESETS.length;i++){
@@ -26529,8 +26536,8 @@ fmgrid.addEventListener('click',function(e){
   var ps=WHOLE_PRESETS[+b.getAttribute('data-ix')];
   closeFormulaMenu();
   /* ★2026-12-05：不再直接扔到正中央（见 FORMULA_FOLLOW 处的长注）。 */
-  if(uiTouch()){
-    FORMULA_PENDING={ps:ps};       /* 触摸：等下一次点画布 */
+  if(FM_PTYPE==='touch'){
+    FORMULA_PENDING={ps:ps};       /* 真·手指：等下一次点画布（沿用两步点选） */
     return;
   }
   var B=spawnWhole(ps,pointer.x,pointer.y);
