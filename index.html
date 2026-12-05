@@ -8720,35 +8720,6 @@ var dblState={t:0,x:0,y:0,body:null};
 var hoverB=null;
 function easeOutBack(k){k-=1;return 1+k*k*((2.2)*k+1+2.2);}
 var TOUCH_LETTER=null;   // ★R131-27c：触屏下面板中被点选的符号（等第二次点画布放置）
-/* ★★★2026-12-04（用户：「电脑版是选中后公式跟随鼠标移动，点击后才真正放置到点击位置，
-   而触摸板则是点第一下选中了那个公式，然后在主界面点哪儿放哪儿」）：
-   鼠标端新增「选中 → 跟随指针 → 点击画布落地」三态；触摸端沿用 TOUCH_PENDING/TOUCH_LETTER。 */
-var MOUSE_FOLLOW=null;
-/* ★2026-12-04：把「轻点面板符号」转成「跟随指针」态（详见 gdDown dock 分支的注释）。 */
-function startMouseFollow(d){
-  if(!d)return;
-  if(MOUSE_FOLLOW){
-    try{var _oe=MOUSE_FOLLOW.d&&MOUSE_FOLLOW.d.el;if(_oe&&_oe.parentNode)_oe.parentNode.removeChild(_oe);}catch(_a){}
-    try{if(MOUSE_FOLLOW.src&&MOUSE_FOLLOW.src.el)MOUSE_FOLLOW.src.el.classList.remove('mouse-pick');}catch(_b){}
-    MOUSE_FOLLOW=null;
-  }
-  var mf=GD(d.ch);
-  mf.cat=1;mf.pop=0;mf.state='follow';mf.body=null;
-  mf.w=F*0.7;mf.h=F;
-  if(typeof d.vGive!=='undefined')mf.vGive=d.vGive;
-  if(typeof d.vAng!=='undefined')mf.vAng=d.vAng;
-  if(typeof d.aGive!=='undefined')mf.aGive=d.aGive;
-  if(typeof d.aAng!=='undefined')mf.aAng=d.aAng;
-  if(typeof d.qCharge!=='undefined')mf.qCharge=d.qCharge;
-  if(d.vLight){mf.vLight=true;mf.vGive=d.vGive;}
-  charDefFill(mf);
-  DD.body.appendChild(mf.el);
-  mf.el.style.pointerEvents='none';   /* 不挡点击（否则点击命中的是它自己） */
-  mf.wx=pointer.x;mf.wy=pointer.y;
-  place(mf,pointer.x,pointer.y,0,1,true);
-  MOUSE_FOLLOW={d:mf,src:d};
-  try{if(d.el)d.el.classList.add('mouse-pick');}catch(_c){}
-}
 /* ★★R131-59：把「触摸长按 = 右键菜单」的动作体从**画布**的 pointerdown 里抽出来。
  *  原来它只挂在 cv 上 ⇒ 手指**正好压在小字形上**时（`.char` 自己吃掉了 pointerdown，
  *  画布那条入口根本收不到）长按**完全没有反应**（_diag_r153 ② 实测 菜单=False）。
@@ -8796,7 +8767,7 @@ function touchLongPressFire(cand){
   }
   if(_mb&&!_mb.dead){openMenu(pointer.x,pointer.y,_mb,null);}
 }
-function gdDown(e,d,forceDrag){
+function gdDown(e,d){
   /* ★R131-58c（**撤销"每次按下都清 grab"**）：实测它会**打断正在进行的拖动**（连续操作/
    *  多指/合成事件下尤甚）⇒ 正是"时能拖时不能拖、抓两次才动"。残留清理交给 frame 里
    *  那条（只在**指针没按着**时才清，绝不会打断真拖动）。 */
@@ -8827,19 +8798,6 @@ function gdDown(e,d,forceDrag){
       if(TOUCH_LETTER===d){TOUCH_LETTER=null;if(d.el)d.el.classList.remove('touch-pick');return;}
       window.TOUCH_PENDING={d:d,x:e.clientX,y:e.clientY};
       return;
-    }
-    /* ★★★2026-12-04（用户：「电脑版是选中后公式跟随鼠标移动，点击后才真正放置」）：
-       **鼠标也走「待定分流」**（与触摸的 TOUCH_PENDING 同构）：这里只记下待定，
-       由后续手势决定 —— 移动 >12px ⇒ 照旧**拖出**（合并到目标的老用法必须保留，
-       否则 vt→杆 / kx→弹簧 这些「从面板拖到目标」的操作全废）；轻点（tap）⇒
-       在 pointerup 里转成「跟随指针」态。 */
-    if(!uiTouch()||e.pointerType!=='touch'){
-      /* forceDrag=true = 由 pointermove 的「移动>12px」分流调用 ⇒ **不要再记 pending**，
-         直接往下走原来的 dock 拖出逻辑（否则会自己再进 pending、永远拖不出来）。 */
-      if(!forceDrag){
-        window.MOUSE_PENDING={d:d,x:e.clientX,y:e.clientY,t:performance.now()};
-        return;
-      }
     }
     var rp=d.el.getBoundingClientRect();
     var cx=rp.left+rp.width/2,cy=rp.top+rp.height/2;
@@ -9074,16 +9032,23 @@ cv.addEventListener('pointerdown',function(e){
    *  刻意放在三条**工具**分支**之后**：画笔 / 形状 / 器件照旧可用，只掐掉「抓取」这一件事
    *  （免得把整个画布按下都锁死，连画图都做不了）。 */
   if(grabLocked())return;
-  /* ★★★2026-12-04：鼠标「跟随」模式的落点 —— 在画布点一下就把它转成正常拖放，
-     交给 pointerup 走完整流程（合并 / 赋予 / 落点拦截都在那边）。 */
-  if(MOUSE_FOLLOW&&MOUSE_FOLLOW.d&&!MOUSE_FOLLOW.d.dead){
-    var _mf2=MOUSE_FOLLOW.d;MOUSE_FOLLOW=null;
-    try{if(MOUSE_FOLLOW===null&&_mf2.src&&_mf2.src.el)_mf2.src.el.classList.remove('mouse-pick');}catch(_x3){}
-    try{_mf2.el.style.pointerEvents='';}catch(_x4){}
-    _mf2.state='grab';_mf2.wx=pointer.x;_mf2.wy=pointer.y;
-    placeLetter(_mf2);
-    grab={kind:'letter',obj:_mf2,gx:0,gy:0,lx:pointer.x,ly:pointer.y,t:performance.now(),svx:0,svy:0};
-    window.__lastDownLetter={d:_mf2,x:pointer.x,y:pointer.y,t:performance.now()};
+  /* ★★★2026-12-05（用户：「点击后才真正放置到点击位置」）：
+     画布上的这次点击 = **公式落地**：鼠标端把跟随体钉到此处并恢复物理；
+     触摸端则是「点第一下选中、这里点第二下放置」的那一下。 */
+  if(FORMULA_FOLLOW||FORMULA_PENDING){
+    var _ps=FORMULA_FOLLOW?FORMULA_FOLLOW.ps:(FORMULA_PENDING&&FORMULA_PENDING.ps);
+    if(FORMULA_FOLLOW&&FORMULA_FOLLOW.B&&!FORMULA_FOLLOW.B.dead){
+      var _lb=FORMULA_FOLLOW.B;FORMULA_FOLLOW=null;
+      try{( _lb.glyphs||[]).forEach(function(g){if(g&&g.el)g.el.style.opacity='';});}catch(_l1){}
+      try{_lb.fixed=false;if(_lb.mb)Matter.Body.setStatic(_lb.mb,false);}catch(_l2){}
+      _lb.x=pointer.x;_lb.y=pointer.y;_lb.vx=0;_lb.vy=0;
+      if(_lb.mb){Matter.Body.setPosition(_lb.mb,{x:pointer.x,y:pointer.y});Matter.Sleeping.set(_lb.mb,false);}
+      ringGo(_lb.x,_lb.y);
+    }else if(FORMULA_PENDING){
+      FORMULA_PENDING=null;
+      var _pb=spawnWhole(_ps,pointer.x,pointer.y);
+      if(_pb)ringGo(_pb.x,_pb.y);
+    }
     return;
   }
   /* ★★R131-59 的「按下必须先用本次事件的坐标刷新 pointer，再做命中扫描」**已上移到本函数入口**
@@ -9234,17 +9199,6 @@ DD.addEventListener('pointermove',function(e){
   }
   /* ★R131-27 触摸版：一旦移动就不是长按（长按=右键的语义要求手指不动） */
   if(TOUCH_LP){clearTimeout(TOUCH_LP);TOUCH_LP=null;}
-  /* ★2026-12-04：鼠标的同一套分流 —— 按住移动 >12px ⇒ 走原 dock 拖出（合并到目标的老用法） */
-  if(window.MOUSE_PENDING){
-    var _mp=window.MOUSE_PENDING;
-    if(Math.hypot(e.clientX-_mp.x,e.clientY-_mp.y)>12){
-      window.MOUSE_PENDING=null;
-      gdDown({clientX:_mp.x,clientY:_mp.y,button:0,pointerType:'mouse'},_mp.d,true);
-      if(grab&&grab.kind==='letter'){pointer.x=e.clientX;pointer.y=e.clientY;}
-    }else{
-      return;   /* 还没超过阈值：保持待定，不做其它命中/拖拽 */
-    }
-  }
   /* ★R131-28b：面板符号「按住拖」——待定手势移动超 12px ⇒ 执行原 dock 拖出 */
   if(window.TOUCH_PENDING){
     var _tp=window.TOUCH_PENDING;
@@ -9265,12 +9219,6 @@ DD.addEventListener('pointermove',function(e){
   // refreshHover() 统一负责。
   if(TOOL.stroke){TOOL.stroke.pts.push([pointer.x,pointer.y]);return;}
   if(TOOL.drag){TOOL.drag.x1=pointer.x;TOOL.drag.y1=pointer.y;return;}
-  /* ★2026-12-04：鼠标跟随态 —— 公式粘在指针上（不按也跟），直到点击画布才落地。 */
-  if(MOUSE_FOLLOW&&MOUSE_FOLLOW.d&&!MOUSE_FOLLOW.d.dead){
-    MOUSE_FOLLOW.d.wx=pointer.x;MOUSE_FOLLOW.d.wy=pointer.y;
-    place(MOUSE_FOLLOW.d,pointer.x,pointer.y,0,1,true);
-    return;
-  }
   if(trashDrag.active){
     trash.style.left=(pointer.x-17)+'px';
     trash.style.top=(pointer.y-17)+'px';
@@ -9543,12 +9491,6 @@ DD.addEventListener('pointermove',function(e){
 DD.addEventListener('pointerup',function(e){
   pointer.x=e.clientX;pointer.y=e.clientY;
   window.__lastDownLetter=null;
-  /* ★2026-12-04：鼠标**轻点**面板符号（移动 ≤12px）⇒ 转成「跟随指针」态（详见 gdDown dock 分支）。
-     移动 >12px 的情况已在 pointermove 里当「拖出」处理，MOUSE_PENDING 那时已清空。 */
-  if(window.MOUSE_PENDING){
-    var _mpp=window.MOUSE_PENDING;window.MOUSE_PENDING=null;
-    try{startMouseFollow(_mpp.d);}catch(_mpe){}
-  }
   /* ★★R131-30（用户：「物体中心移到杆端有红点但吸附不了——移动杆到中心才吸」）：
    *  松手时对**未锚定的杆端**统一跑一次吸附检测——不管这次拖的是杆还是物体，
    *  只要杆端此刻靠近某宿主就吸上（红点预览与吸附从此一致）。 */
@@ -14365,10 +14307,9 @@ function stepBlackHole(dt){
       var tx2=-uy2,ty2=ux2;            // tangential (spiral)
       var pull=(fall?1600:(src?5000:20000))*bh.r/(d*d)*(dt*60)*taper;
       var _am=_asmMult[O.i]||1;
-      /* ★★★2026-12-04（bug 1792837834728：用户「黑洞吸附大型形状时，形状一卡一卡的，好像拖一下停一下」）
-         —— 与 R131-45「a 赋予圆一卡一卡」、R132-9zk「电荷场一卡一卡」同族：`O.vx/vy` 原来自己
-         累积、从不从 Matter 回写，再每帧 `setVelocity` 写回 ⇒ 两套速度口径互相覆盖。
-         ⇒ W 体（非 fixed）施力前先同步真实速度，`O.vx/vy` 就退化成「本帧真实速度」，不再是覆盖。 */
+      /* ★★★2026-12-04（bug 1792837834728：「黑洞吸附大型形状时一卡一卡」）—— 与 R131-45 / R132-9zk 同族：
+         `O.vx/vy` 原来自己累积、从不从 Matter 回写，再每帧 `setVelocity` 写回 ⇒ 两套速度口径互相覆盖。
+         ⇒ W 体（非 fixed）施力前先同步真实速度。 */
       if(O.kind==='W'&&O.mb&&!O.fixed){
         O.vx=(O.mb.velocity.x||0)*60;O.vy=(O.mb.velocity.y||0)*60;
       }
@@ -14383,12 +14324,9 @@ function stepBlackHole(dt){
       if(O.kind==='W'&&O.mb){
         if(O.fixed){Matter.Body.setPosition(O.mb,{x:O.x+O.vx*dt,y:O.y+O.vy*dt});}
         else{
-          /* ★★★2026-12-04（bug 1792837834728）**黑洞作用中的体禁睡**：Matter 默认
-             sleepThreshold=60，远距离吸力小、速度低时会被判「静止」直接睡掉 ⇒ 整帧位置不动。
-             录屏实测按速度分档：0~50px/s 段 0 位移占 38%，50px/s 以上 0% —— **卡顿几乎全在低速段**，
-             正是这条。用 sleepThreshold=0 让它永不休眠（离开 reach 时恢复 60）；
-             唤醒也改成按需（`if(isSleeping)`），不再每帧无条件 `Sleeping.set(false)`（会反复
-             重置睡眠计时，是 R131-45 记过的另一半病根）。 */
+          /* ★★★2026-12-04：**黑洞作用中的体禁睡**（Matter 默认 sleepThreshold=60，低速段会被判睡
+             ⇒ 整帧位置不动；录屏分档：0~50px/s 段 0 位移 38%，≥50px/s 段 0%）。离开 reach 时恢复 60；
+             唤醒改按需，不再每帧 Sleeping.set(false) 反复重置计时。 */
           if(O.mb.sleepThreshold!==0)O.mb.sleepThreshold=0;
           Matter.Body.setVelocity(O.mb,{x:O.vx/60,y:O.vy/60});
           if(O.mb.isSleeping)Matter.Sleeping.set(O.mb,false);
@@ -22335,6 +22273,13 @@ function drawDeviceSnapHints(){
     }
   }
 }
+/* ★★★2026-12-05（用户：「左上角的公式……电脑版是选中后公式跟随鼠标移动，点击后才真正放置到
+   点击位置；触摸板则是点第一下选中，然后在主界面点哪儿放哪儿」）：
+   旧行为 = 点「公式示例」里的项就 `spawnWhole(ps, W/2, H/2)` **直接扔到画布正中央**。改成：
+     · 鼠标：生成一个**跟随指针**的预览体（fixed），移动时钉在指针上，**点击画布才落地**；
+     · 触摸：只记住待放公式（FORMULA_PENDING），**下一次点画布**才在点击处生成。 */
+var FORMULA_FOLLOW=null;   // {ps, B} 鼠标端跟随中的公式体
+var FORMULA_PENDING=null;  // {ps}     触摸端已选中、等点画布放置
 function openFormulaMenu(){
   fmgrid.innerHTML='';
   for(var i=0;i<WHOLE_PRESETS.length;i++){
@@ -26582,9 +26527,18 @@ function closeToolsSoft(){setToolMode(null);tSub.classList.remove('on');dSub.cla
 fmgrid.addEventListener('click',function(e){
   var b=e.target.closest('.fmitem');if(!b)return;
   var ps=WHOLE_PRESETS[+b.getAttribute('data-ix')];
-  var B=spawnWhole(ps,W/2,H/2);          // 正中央
   closeFormulaMenu();
-  if(B)ringGo(B.x,B.y);
+  /* ★2026-12-05：不再直接扔到正中央（见 FORMULA_FOLLOW 处的长注）。 */
+  if(uiTouch()){
+    FORMULA_PENDING={ps:ps};       /* 触摸：等下一次点画布 */
+    return;
+  }
+  var B=spawnWhole(ps,pointer.x,pointer.y);
+  if(!B)return;
+  FORMULA_FOLLOW={ps:ps,B:B};
+  /* 跟随期间：钉住不动 + 半透明预览 */
+  try{B.fixed=true;if(B.mb){Matter.Body.setStatic(B.mb,true);Matter.Sleeping.set(B.mb,false);}}catch(_f1){}
+  try{(B.glyphs||[]).forEach(function(g){if(g&&g.el)g.el.style.opacity='0.55';});}catch(_f2){}
 });
 fmclose.addEventListener('click',closeFormulaMenu);
 fmask.addEventListener('click',closeFormulaMenu);
@@ -28500,6 +28454,13 @@ function frame(now){
      ★放在**始终执行**这一段：Δt 时间倍率 = 0 时黑洞仍在场，托盘同样必须锁着。 */
   syncTrayLock();
   refreshHover();
+  /* ★2026-12-05：鼠标端的「公式跟随」—— 每帧把预览体钉到指针处（覆盖任何物理积分），
+     直到用户在画布点击落地（见 cv pointerdown 里的收尾）。 */
+  if(FORMULA_FOLLOW&&FORMULA_FOLLOW.B&&!FORMULA_FOLLOW.B.dead){
+    var _fb=FORMULA_FOLLOW.B;
+    _fb.x=pointer.x;_fb.y=pointer.y;
+    if(_fb.mb){Matter.Body.setPosition(_fb.mb,{x:pointer.x,y:pointer.y});Matter.Sleeping.set(_fb.mb,false);}
+  }
   syncGlyphs();
   /* ★★★R143-i（用户第三轮「杆拖钩还是没有被修复啊…这还是可以拖动且错位啊」的**真因**）：
      杆的 `B.x/B.y/B.th` 是**姿态缓存**，只在 `rodSyncAnchors` 末尾按当时的锚点算一次；
