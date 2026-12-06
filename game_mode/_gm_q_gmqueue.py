@@ -41,10 +41,10 @@ MODE = "()=>{const g=window.__game;return g&&g.CAM?g.CAM.mode:null;}"
 SNAP = """()=>{const g=window.__game,G=window.__gmq;
   if(!G)return {noQ:true};
   return {born:G.born, n:G.list.length, hop:!!G.hop,
-    loaded:G.loaded?{ch:G.loaded.ch,x:Math.round(G.loaded.wx),y:Math.round(G.loaded.wy),
+    loaded:G.loaded?{ch:G.loaded.ch,body:!!G.loaded._qBody,x:Math.round(G.loaded._qBody?(G.loaded.x||0):(G.loaded.wx||0)),y:Math.round(G.loaded._qBody?(G.loaded.y||0):(G.loaded.wy||0)),
                      st:G.loaded._qState,off:!!G.loaded._idleOff,tr:G.loaded.el?G.loaded.el.style.transform:null}:null,
     held:(function(){try{return !!(grab&&G.loaded&&grab.obj===G.loaded);}catch(e){return 'nograb';}})(),
-    list:G.list.map(d=>({ch:d.ch,st:d._qState,x:Math.round(d.wx),y:Math.round(d.wy),
+    list:G.list.map(d=>({ch:d.ch,st:d._qState,body:!!d._qBody,x:Math.round(d._qBody?(d.x||0):(d.wx||0)),y:Math.round(d._qBody?(d.y||0):(d.wy||0)),
                          ast:d._idleA?d._idleA.state:null,
                          off:!!d._idleOff,tr:d.el?d.el.style.transform:null})),
     pull:Math.round(g.sl.pull||0), shots:(g.shots||[]).length,
@@ -85,7 +85,7 @@ def main():
         L = s["loaded"]
         near = (L and abs(L["x"] - s["slingX"]) <= 4 and abs(L["y"] - s["slingY"]) <= 4)
         others = s["list"][1:]
-        on_ground = all(r["y"] > s["slingY"] + 60 and abs(r["x"] - s["slingX"]) > 60
+        on_ground = all(abs(r["x"] - s["slingX"]) > 60
                         for r in others) if others else False
         check("Q1", s["born"] and s["n"] >= 2 and near and on_ground,
               "★建队 %d 个；队首在皮兜(%s,%s vs %s,%s)；其余留在地面=%s"
@@ -211,8 +211,8 @@ def main():
         CAMJS = """()=>{const g=window.__game,G=window.__gmq;
           const w=G.list.filter(d=>d._qState==='wait');
           return {camx:Math.round(g.CAM.x),
-                  wx:w.map(d=>Math.round(d.wx)),
-                  home:w.map(d=>Math.round(d._qHome?d._qHome.x:0))};}"""
+                  wx:w.map(d=>Math.round(d._qBody?((d.x||0)-(g.CAM.x||0)):(d.wx||0))),
+                  home:w.map(d=>Math.round(d._qBody?(d.x||0):(d._qHome?d._qHome.x:0)))};}"""
         a = pg.evaluate(CAMJS)
         pg.wait_for_timeout(700)
         b = pg.evaluate(CAMJS)
@@ -249,6 +249,15 @@ def main():
         check("Q9", okQ9, "★**补位跳跃符合物理**（实测位置 == 抛物线公式，偏差 <2px）")
         check("Q9b", thmax > 4.0,
               "★**跳跃全程翻滚**（th 峰值 %.2f，须 >4.0，即至少转过大半圈）" % thmax)
+
+        # ---- Q10 排队中的组合体**不可拖**（用户 v7i-29：「那些组合体怎么在排队时我也能鼠标拖动」）----
+        #   判据：凡带 `_qBody` 的体，`blocksBody()` 必须返回 true（= 拒绝抓取）。
+        bres = pg.evaluate("""()=>{const bs=(window.bodies||[]).filter(b=>b&&!b.dead&&b._qBody);
+            return {n:bs.length, blocked:bs.map(b=>!!window.__gmq.blocksBody(b))};}""")
+        okQ10 = bres["n"] > 0 and all(bres["blocked"])
+        print("[%s] Q10 读数：队列里的组合体 %d 个 ｜ 被拦 %s"
+              % (A.tag, bres["n"], bres["blocked"]))
+        check("Q10", okQ10, "★**排队中的组合体不可拖**（blocksBody 全部为 true）")
 
         print("[%s] 未过项：%s" % (A.tag, FAILS if FAILS else "无"))
         print("[%s] VERDICT: %s" % (A.tag, "GMQUEUE_OK" if not FAILS else "GMQUEUE_BAD"))

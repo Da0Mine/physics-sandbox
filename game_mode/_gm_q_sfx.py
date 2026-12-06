@@ -74,10 +74,10 @@ def main():
         loads = pg.evaluate(LOAD, keys)
         okL = [k for k, v in loads.items() if v.get("ok")]
         print("[%s] 加载：%s" % (A.tag, {k: v.get("dur") for k, v in loads.items()}))
-        check("S1", len(okL) == 6, "★6 个音效都能加载（%d/6）" % len(okL))
+        check("S1", len(okL) == len(keys), "★全部音效都能加载（%d/%d）" % (len(okL), len(keys)))
 
         okP = [k for k in keys if pg.evaluate(PLAY, k)]
-        check("S2", len(okP) == 6, "★6 个音效都能真正播放（%d/6）" % len(okP))
+        check("S2", len(okP) == len(keys), "★全部音效都能真正播放（%d/%d）" % (len(okP), len(keys)))
 
         # ---- S3 事件绑定：发射 → 飞行风声起；落地 → 停 ----
         pg.evaluate("()=>window.__sfx.reset()")
