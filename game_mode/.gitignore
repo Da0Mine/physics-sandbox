@@ -24,3 +24,6 @@ _tmp_reg_*/
 *.txt
 *.log
 _o_*.txt
+
+# ★v7i-27 音效是产品资源，必须入库（Sound skill / Mixkit free）
+!sounds/*.mp3

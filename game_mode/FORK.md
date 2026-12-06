@@ -6907,3 +6907,56 @@ A.dur.air = 2*Math.abs(A.vy0)/A.g;    // ≈ 0.93s（由物理反推，不再随
 ★**"提重力"不等于"提高度"**：地面跳的 `v₀` 是从峰高反推的（`√(2gh)`），
 所以 g 变大只会让**滞空变短**、峰高不变；补位跳的 `v₀` 是从飞行时长反推的（`gT/2`），
 所以 g 变大**峰高变小**。两种口径不同，看效果时要分清是哪一个在变。
+
+---
+
+## 六十五、第五十一批 / v7i-27：**接入音效层**（2026-11-20）
+
+### 65.0 用户原话
+
+> 「/sound 使用声音技能，给这里面配上合适的音效」
+
+### 65.1 选材（`sound` 技能，Mixkit 源）
+
+| 键 | 音效 | Mixkit id | 用途 |
+|---|---|---|---|
+| `launch` | Arrow whoosh | mx:1491 | 弹弓发射破空 |
+| `jump` | Video game spin jump | mx:2648 | 字符翻滚跳 / 补位跳 |
+| `click` | Select click | mx:1109 | 物品栏点击 |
+| `hit` | Wood hard hit | mx:2182 | 弹丸撞方块（木质） |
+| `land` | Hammer bounce | mx:836 | 弹丸落地 |
+| `smash` | Glass break with hammer thud | mx:759 | 方块碎裂 |
+
+★全部 **Mixkit free（免署名）**，适合随单文件分发。
+wav 源 1.46MB → 转 **96kbps mono mp3** 共 **86KB**（`-vn` 必加：源 wav 内嵌了
+mjpeg 封面流，不加会让 mp3 变成 1.3Mbps）。
+
+### 65.2 ★★★关键决定：用 `<audio>` 池，不用 Web Audio 解码
+
+本项目是**单文件 HTML 双击打开（`file://`）**。`decodeAudioData` 需要 `fetch`/`ArrayBuffer`，
+在 `file://` 下会被 CORS 拦死；而 `<audio src="sounds/x.mp3">` **能直接播相对路径**。
+⇒ 音频层做成 `<audio>` 元素池（每音效 ≤5 个，取空闲的复用），不用起 http 服务、也不用
+把音频 base64 内嵌进 HTML（能省 100KB+ 并保持单文件可读）。
+
+### 65.3 绑定（7 处）
+
+发射（`L._shot=true` 后）｜地面随机跳（`idlePick`）｜补位跳（`gmQueueStartHop`）｜
+方块碎裂（`stats.smashed++`）｜弹丸撞方块（`impact(bestB…)` 后）｜弹丸落地（`groundContact`）｜
+物品栏点击（`#gmitems` 冒泡委托）。
+
+音量都按**事件强度**给：撞击/落地按速度、碎裂按随机抖动、跳跃按随机音高（±12%），
+避免同一采样反复响的机械感。总音量 0.30~0.55，是点缀不是主角。
+
+### 65.4 判据 `_gm_q_sfx.py`（四条）
+
+S1 六个文件都能 `canplaythrough`（duration>0）｜S2 六个都能真播放（`currentTime` 前进）｜
+**S3 事件真的绑上**（随机跳/物品栏点击/发射各 +1）｜S4 静音开关生效。`SFX_OK`。
+
+### 65.5 教训
+
+1. ★★★**`file://` 与 `http://` 的差异要先想清楚**：音频解码这条链在 `file://` 下是断的，
+   `<audio>` 元素才是通的 —— 选型错了会做出"本地测试全绿、用户双击没声音"的东西。
+2. ★★**Mixkit 的 wav 里可能带 mjpeg 封面流**：转 mp3 必须 `-vn`，否则码率参数被忽略
+   （实测 96k 参数出来 1.3Mbps / 229KB）。
+3. ★★**判据要按"真实使用路径"验**：S2 用 `<audio>.play()` 而不是 AudioContext 解码，
+   与用户双击打开时走的是同一条路。
