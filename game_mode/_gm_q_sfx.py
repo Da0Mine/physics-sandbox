@@ -79,14 +79,8 @@ def main():
         okP = [k for k in keys if pg.evaluate(PLAY, k)]
         check("S2", len(okP) == 6, "★6 个音效都能真正播放（%d/6）" % len(okP))
 
-        # ---- S3 事件绑定 ----
+        # ---- S3 事件绑定：发射 → 飞行风声起；落地 → 停 ----
         pg.evaluate("()=>window.__sfx.reset()")
-        jump_ok = False
-        for _ in range(140):
-            if pg.evaluate(CNT).get("jump"):
-                jump_ok = True
-                break
-            pg.wait_for_timeout(100)
         slot = pg.evaluate("""()=>{const e=document.querySelector('[data-gmitem="m"]');
             if(!e)return null; const r=e.getBoundingClientRect();
             return {x:r.left+r.width/2,y:r.top+r.height/2};}""")
@@ -99,18 +93,27 @@ def main():
             return d?{x:Math.round(d.wx),y:Math.round(d.wy)}:null;}""")
         c = pg.evaluate("()=>({rx:__game.sl.rx,ry:__game.sl.ry,camx:__game.CAM.x})")
         SX, SY = c["rx"] - c["camx"], c["ry"]
-        launch_ok = False
+        launch_ok = flight_on = False
         if L:
             pg.mouse.move(L["x"], L["y"]); pg.wait_for_timeout(150)
             pg.mouse.down(); pg.wait_for_timeout(200)
             for i in range(1, 9):
                 pg.mouse.move(SX - 12 * i, SY + 5 * i); pg.wait_for_timeout(45)
-            pg.wait_for_timeout(150); pg.mouse.up(); pg.wait_for_timeout(1000)
+            pg.wait_for_timeout(150); pg.mouse.up(); pg.wait_for_timeout(220)
             launch_ok = bool(pg.evaluate(CNT).get("launch"))
+            # ★飞行风声应在飞行中处于播放状态
+            for _ in range(6):
+                if pg.evaluate("()=>!!window.__sfx.loops().flight"):
+                    flight_on = True
+                    break
+                pg.wait_for_timeout(60)
+            pg.wait_for_timeout(1600)
+        flight_off = not pg.evaluate("()=>!!window.__sfx.loops().flight")
         cnt = pg.evaluate(CNT)
-        print("[%s] 事件计数：%s" % (A.tag, cnt))
-        check("S3", jump_ok and click_ok and launch_ok,
-              "★事件绑定生效（随机跳=%s、物品栏点击=%s、发射=%s）" % (jump_ok, click_ok, launch_ok))
+        print("[%s] 事件计数：%s ｜ flight 起=%s 落地停=%s" % (A.tag, cnt, flight_on, flight_off))
+        check("S3", click_ok and launch_ok and flight_on and flight_off,
+              "★事件绑定生效（物品栏点击=%s、发射=%s、飞行风声起=%s、落地停=%s）"
+              % (click_ok, launch_ok, flight_on, flight_off))
 
         # ---- S4 静音开关 ----
         b0 = pg.evaluate("()=>window.__sfx.count()")

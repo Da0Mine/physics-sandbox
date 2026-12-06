@@ -4681,10 +4681,10 @@ function place(g,x,y,rot,sc,show,scy){
  *   · 音量克制（0.30~0.55），音效是点缀不是主角。
  *   · `window.__sfx` 暴露给验收/静音用（`__sfx.on(false)` 全关）。
  * ═══════════════════════════════════════════════════════════════════════ */
-var SFX_FILES={launch:'sounds/launch.mp3', jump:'sounds/jump.mp3',
+var SFX_FILES={launch:'sounds/launch.mp3', flight:'sounds/flight.mp3',
                click:'sounds/click.mp3',   hit:'sounds/hit.mp3',
                land:'sounds/land.mp3',     smash:'sounds/smash.mp3'};
-var SFX_VOL={launch:0.55, jump:0.45, click:0.45, hit:0.35, land:0.30, smash:0.50};
+var SFX_VOL={launch:0.55, flight:0.20, click:0.45, hit:0.40, land:0.38, smash:0.50};
 var SFX_POOL={}, SFX_ON=true, SFX_PLAYED=0, SFX_CNT={};
 function sfxPlay(name,vol,rate){
   if(!SFX_ON||!SFX_FILES[name])return;
@@ -4705,9 +4705,30 @@ function sfxPlay(name,vol,rate){
     SFX_PLAYED++; SFX_CNT[name]=(SFX_CNT[name]||0)+1;
   }catch(e){}
 }
+/* ★v7i-28：**循环音**（愤怒小鸟式的"飞行风声"）—— 发射时起、落地/消失时停。
+ *   `<audio loop>` 直接循环，不需要 Web Audio 的 BufferSource。 */
+var SFX_LOOP={};
+function sfxLoopStart(name,vol){
+  if(!SFX_ON||!SFX_FILES[name])return;
+  var a=SFX_LOOP[name];
+  if(!a){
+    try{ a=new Audio(SFX_FILES[name]); }catch(e){ return; }
+    a.loop=true; a.preload='auto';
+    SFX_LOOP[name]=a;
+  }
+  try{ a.volume=Math.max(0,Math.min(1,vol==null?SFX_VOL[name]:vol));
+       a.currentTime=0; var pr=a.play(); if(pr&&pr.catch)pr.catch(function(){}); }catch(e){}
+}
+function sfxLoopStop(name){
+  var a=SFX_LOOP[name];
+  if(!a)return;
+  try{ a.pause(); a.currentTime=0; }catch(e){}
+}
 window.__sfx={play:sfxPlay, on:function(v){SFX_ON=!!v;}, files:SFX_FILES,
               count:function(){return SFX_PLAYED;},
-              counts:function(){return SFX_CNT;}, reset:function(){SFX_CNT={};SFX_PLAYED=0;}};
+              counts:function(){return SFX_CNT;}, reset:function(){SFX_CNT={};SFX_PLAYED=0;},
+              loopStart:sfxLoopStart, loopStop:sfxLoopStop,
+              loops:function(){var o={};for(var k in SFX_LOOP)o[k]=!SFX_LOOP[k].paused;return o;}};
 
 function placeLetter(d){
   /* ★★★v7i-22：**队列成员的位置以 `_qLock` 为准**（在渲染入口一次性校正）。
@@ -18052,7 +18073,6 @@ init();
              g:GMQ_G, vy0:-GMQ_G*_T/2,
              dir:(_tx>_hx)?1:-1};
     d._qState='hop';
-    sfxPlay('jump', 0.42, 0.92+Math.random()*0.16);      /* ★v7i-27 补位跳过来 */
   }
   function gmQueueTick(dt){
     /* ★★v7i-20：测试钩子 —— 整个队列逻辑停摆（抓取闸门 + 位置吸回都关）。
@@ -18196,8 +18216,6 @@ init();
     A.flipDir=(Math.random()<0.5)?1:-1;
     A.dur={wind:0.09, air:2*Math.abs(A.vy0)/A.g, land:0.16};
     A.bounce=0;
-    /* ★v7i-27 起跳音（音高随机 ±12%，同一套采样反复响也不呆板） */
-    sfxPlay('jump', 0.30+Math.random()*0.12, 0.88+Math.random()*0.24);
   }
   /* 待机动画的唯一发布出口（多个字符共用；`place()` 内部有字符串比较，重复调安全） */
   function idlePublish(d,dx,dy,th,sx,sy){
@@ -18490,7 +18508,8 @@ init();
     var _lx=p.x+CAM.x, _ly=p.y;
     freeLetter(L,_lx,_ly,0,0,1);                    // 同一个字符就地转成自由字符（不另造一个）
     L._shot=true; L.gx=_lx; L.gy=_ly; L.gvx=0; L.gvy=0;
-    sfxPlay('launch');                                    /* ★v7i-27 发射破空声 */
+    sfxPlay('launch');                                    /* ★v7i-27 弹弓弹射（卡通弹簧"嘣"） */
+    sfxLoopStart('flight', 0.22);                         /* ★v7i-28 飞行风声（落地即停） */
     L._charge=chargeInit(p,pull);                   // ★蓄能段状态（末速仍 = pull·LAUNCH_K）
     /* ★★第八批-续（#35）：**复用旧弹丸时必须清掉"停演"状态**。
      *   停演的残弹**留在 `shots` 里**（为了不丢相机补偿）并且带 `_rest=true` ⇒ 如果玩家
@@ -18619,7 +18638,14 @@ init();
     /* ★只在下落时反弹：`gvy<=0`（上升/已停）说明这一下只是被"钳回地面线"，
      *   不动它 —— 否则会把正在上升的弹丸再次拽停，又变成"黏"。 */
     if(P.gvy>0){
-    sfxPlay('land', 0.16+Math.min(0.22, Math.abs(P.gvy)/2400));   /* ★v7i-27 落地：按冲击速度给音量 */
+    /* ★★v7i-28：**落地音要节流** —— 弹丸落地后会来回弹跳，`groundContact` 每帧都命中，
+     *   实测 1.6s 里响了 **39 次**（像机关枪）。按墙钟 180ms 限一次。 */
+    var _nowMs=(typeof performance!=='undefined'&&performance.now)?performance.now():Date.now();
+    if(!P._landAt||_nowMs-P._landAt>180){
+      P._landAt=_nowMs;
+      sfxPlay('land', 0.16+Math.min(0.22, Math.abs(P.gvy)/2400));
+    }
+    sfxLoopStop('flight');                                        /* ★v7i-28 落地 ⇒ 飞行风声停 */
       P.gvy=-P.gvy*GROUND_REST;
       /* ★★★这里必须按**幅值**判：反弹后 `gvy` 是**负数**，写成 `gvy<GROUND_VMIN` 的话
        *   任何负数都满足 ⇒ 反弹每次都被清零（第一次写就是这么错的，探针 `vy min=0.0` 抓住）。

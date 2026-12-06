@@ -6960,3 +6960,42 @@ S1 六个文件都能 `canplaythrough`（duration>0）｜S2 六个都能真播�
    （实测 96k 参数出来 1.3Mbps / 229KB）。
 3. ★★**判据要按"真实使用路径"验**：S2 用 `<audio>.play()` 而不是 AudioContext 解码，
    与用户双击打开时走的是同一条路。
+
+---
+
+## 六十六、第五十二批 / v7i-28：**音效调整（删跳跃 / 换撞击落地 / 加飞行风声）**（2026-11-20）
+
+### 66.0 用户原话
+
+> 「把跳跃的音效**删除**，**撞击和落地**的声音**换一种**，**发射飞行过程**能否采用**愤怒的小鸟**的那种音效」
+
+### 66.1 改了什么
+
+| 键 | 改前 | 改后 | 说明 |
+|---|---|---|---|
+| `jump` | Video game spin jump | **删除** | 用户明确不要跳跃音 |
+| `hit` | Wood hard hit（木头） | **Soft quick punch** | 更短促有冲击，不像木头那么闷 |
+| `land` | Hammer bounce（锤） | **Golem stomp**（裁前 0.65s） | 沉闷落地 |
+| `launch` | Arrow whoosh | **Cartoon spring** | 弹弓"嘣"的弹射感（愤怒小鸟那味） |
+| `flight` | — | **Transition windy swoosh**（3.2s，**loop**） | 发射时起、落地即停 |
+
+### 66.2 飞行风声的实现
+
+新增 `sfxLoopStart/sfxLoopStop`：`<audio loop>` 直接循环（不用 Web Audio 的 BufferSource）。
+发射成功 → `sfxLoopStart('flight', 0.22)`；`groundContact` 里 → `sfxLoopStop('flight')`。
+
+### 66.3 ★★踩到的坑：落地音每帧响
+
+第一版把 `sfxPlay('land')` 直接放在 `groundContact` 的 `if(P.gvy>0)` 里 —— 而弹丸落地后
+会**来回弹跳**，这个函数每帧都命中 ⇒ 实测 1.6s 里响了 **39 次**（像机关枪）。
+⇒ 按墙钟 **180ms 节流**，实测降到 5 次。
+
+### 66.4 判据调整
+
+`_gm_q_sfx.py` 的 S3 从"等随机跳"改成 **"发射 → 飞行风声起；落地 → 停"**
+（`__sfx.loops()` 读 `<audio>.paused`）。`SFX_OK`，事件计数 `click=1, launch=1, land=5`。
+
+### 66.5 教训
+
+★★**"每帧调用"的钩子不能直接放音效**：物理接触类函数在一帧里会被反复调用（贴合/弹跳/修正），
+凡是"事件感"的音效都必须**去重或节流**，否则音频层会瞬间打爆并发池。
