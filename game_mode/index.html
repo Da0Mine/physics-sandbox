@@ -4686,7 +4686,8 @@ var SFX_FILES={launch:'sounds/launch.mp3', flight:'sounds/flight.mp3',
                hit:'sounds/hit.mp3',       land:'sounds/land.mp3',
                smash:'sounds/smash.mp3'};
 var SFX_VOL={launch:0.55, flight:0.45, draw:0.42, click:0.45, hit:0.40, land:0.38, smash:0.50};
-var SFX_POOL={}, SFX_ON=true, SFX_PLAYED=0, SFX_CNT={}, SFX_DRAW_ON=0;
+var SFX_POOL={}, SFX_ON=true, SFX_PLAYED=0, SFX_CNT={}, SFX_DRAW_ON=0,
+    SFX_PULL_LAST=0, SFX_DRAW_IDLE=0;
 function sfxPlay(name,vol,rate){
   if(!SFX_ON||!SFX_FILES[name])return;
   var p=SFX_POOL[name]; if(!p)p=SFX_POOL[name]=[];
@@ -4717,13 +4718,34 @@ function sfxLoopStart(name,vol){
     a.loop=true; a.preload='auto';
     SFX_LOOP[name]=a;
   }
-  try{ a.volume=Math.max(0,Math.min(1,vol==null?SFX_VOL[name]:vol));
-       a.currentTime=0; var pr=a.play(); if(pr&&pr.catch)pr.catch(function(){}); }catch(e){}
+  /* ★★★v7i-30（2026-12-07）用户：「飞行的时候怎么有**好多个声音一起叠加**，还重复播放」——
+   *   原来这里无条件 `currentTime=0; play()`：同一发弹丸被多次调用（或因 `chargeStep`
+   *   每帧重入）就会反复重启。⇒ **已在播就直接返回**，只更新音量。 */
+  try{
+    a.volume=Math.max(0,Math.min(1,vol==null?SFX_VOL[name]:vol));
+    if(!a.paused)return;
+    a.currentTime=0;
+    var pr=a.play(); if(pr&&pr.catch)pr.catch(function(){});
+  }catch(e){}
 }
 function sfxLoopStop(name){
   var a=SFX_LOOP[name];
   if(!a)return;
   try{ a.pause(); a.currentTime=0; }catch(e){}
+}
+/* ★★★v7i-30：**飞行风声的兜底** —— 用户：「都**撞完了还一直播放**，在干啥啊」。
+ *   原来只在 `groundContact` 里停，但弹丸还可能：撞碎、超时消失、停演（`_rest`）、
+ *   被 `detonateFlying` 引爆 —— 那些路径都不经过 `groundContact` ⇒ 风声永远不停。
+ *   ⇒ 每个主循环检查一次：**场上没有"还在飞的"弹丸就停**。 */
+function sfxFlightGuard(){
+  var a=SFX_LOOP.flight;
+  if(!a||a.paused)return;
+  var flying=false;
+  for(var i=0;i<shots.length;i++){
+    var P=shots[i];
+    if(P&&!P._rest&&!P._landed){ flying=true; break; }
+  }
+  if(!flying)sfxLoopStop('flight');
 }
 window.__sfx={play:sfxPlay, on:function(v){SFX_ON=!!v;}, files:SFX_FILES,
               count:function(){return SFX_PLAYED;},
@@ -9298,6 +9320,10 @@ function blastBoundary(O,cx,cy){
  *  ★提成具名常量是为了**下次再调只改这一行**（原来 `300` 直接写在调用里，搜都不知道搜什么）。 */
 var MC2_BLAST_R=180;
 function explodeBody(B){
+  /* ★v7i-30：爆炸音放在**唯一执行点**（用户：「mc² 爆炸时怎么没有声音」）——
+   *   这里是所有爆炸路径的汇合处（落地引信 / 点屏引爆 / 连锁 blastAt），
+   *   放在调用方会漏掉自动引爆那条。 */
+  try{ sfxPlay('smash', 0.85, 0.82); }catch(_e){}
   var cx=B.x,cy=B.y;
   var i=bodies.indexOf(B);if(i>=0)bodies.splice(i,1);
   spawnExplosion(cx,cy);
@@ -17928,11 +17954,21 @@ init();
         var _lk=_heldNow?{x:_L.wx||0, y:_L.wy||0}
                         :(_L._qLock||{x:_L.wx||0, y:_L.wy||0});
         var _cl0=slingClampXY(_lk.x,_lk.y);
-        /* ★v7i-29 拉弓紧绷声（用户：「还要有拉弹弓时的**紧绷**的声音」）：
-         *   拉距过 18px 起循环、松手/取消立即停 —— 停下那一刻正好接 `launch` 的释放声。 */
-        var _pulling=(_cl0.d>18);
-        if(_pulling&&!SFX_DRAW_ON){ SFX_DRAW_ON=1; sfxLoopStart('draw', 0.45); }
-        else if(!_pulling&&SFX_DRAW_ON){ SFX_DRAW_ON=0; sfxLoopStop('draw'); }
+        /* ★★★v7i-30（2026-12-07）用户：「我**绷紧弹弓不动时**还有崩紧的声音，不应该**根据长度
+         *   变化**来选择播放吗」⇒ 拉弓声只在**拉距正在变化**时响；停住不动约 8 帧就停。
+         *   （原来是 `d>18` 就一直 loop，拉紧后不动会一直吱 —— 用户实测点名的 bug。） */
+        var _pd=Math.abs(_cl0.d-(SFX_PULL_LAST||0));
+        SFX_PULL_LAST=_cl0.d;
+        /* ★★v7i-30：**松手后必须把基准清零** —— 否则第二次拉弓时 `_pd`（本次与上次的差）
+         *   会从上一次的 max 拉距算起，前半段永远 <0.6 ⇒ **第二次拉弓不响**（判据 S5 抓到）。 */
+        if(_cl0.d<18){ SFX_PULL_LAST=0; }
+        if(_cl0.d>18&&_pd>0.6){
+          if(!SFX_DRAW_ON){ SFX_DRAW_ON=1; sfxLoopStart('draw', 0.42); }
+          SFX_DRAW_IDLE=0;
+        }else if(SFX_DRAW_ON){
+          SFX_DRAW_IDLE=(SFX_DRAW_IDLE||0)+1;
+          if(SFX_DRAW_IDLE>8){ SFX_DRAW_ON=0; sfxLoopStop('draw'); }
+        }
         sl.pdx=_cl0.x-slingScreenX(); sl.pdy=_cl0.y-sl.ry; sl.pull=_cl0.d;
         if(_cl0.clamped)slingPinHeld(_cl0.x,_cl0.y);
         return;
@@ -18055,6 +18091,12 @@ init();
       var B=bodies[bi];
       if(!B||B.dead||B._shotBody||B._q)continue;
       if(!B._ammoWhole)continue;
+      /* ★★★v7i-30：**mv²/r 不进队列** —— 用户实测：「mv²/r 自动上弹弓后，就**一直位于弹弓
+       *   正中央，弹弓的绳子跟随鼠标动**，好像我一上来就进入发射状态了」。
+       *   原因：mv²/r 有自己的一套"轨道中心 = 拉点 = 指针"的公转机制（`mv2rOrbitTick`），
+       *   它**本来就跟着指针走**、不需要抓取 —— 塞进队列反而变成"永远处于装填中"。
+       *   ⇒ 有 `mv2r` 标记的体照旧由它自己的弹弓旁机制管理。 */
+      if(B.mv2r||(typeof isMv2rBomb==='function'&&isMv2rBomb(B)))continue;
       B._qBody=true; nb++;
       cand.push(B);
     }
@@ -18183,7 +18225,12 @@ init();
     if(!GMQ.loaded&&!GMQ.hop&&GMQ.list.length){
       var h=GMQ.list[0];
       if(!h||h.dead){ GMQ.list.shift(); }
-      else if(h._qState==='wait'||!h._qState){ gmQueueStartHop(h); }
+      /* ★★★v7i-30：**只要它没在跳就让它跳** —— 用户实测：「下一个**消失了**，等了一会儿
+       *   **直接瞬移**到了弹弓上，这个上来的动画直接没了」。
+       *   原来条件只认 `wait`（`h._qState==='wait'||!h._qState`）⇒ 残留 `ready` 的成员
+       *   永远轮不到 hop，`loaded` 一直是空 ⇒ 卡住；直到被别处硬放上去（= 瞬移）。
+       *   ⇒ 放宽成"不在 hop 中就启动"。 */
+      else if(h._qState!=='hop'){ gmQueueStartHop(h); }
     }
     /* ③ waiting 成员：吸回站位（防被物理/风推走），并保持 free 态 */
     for(var i=0;i<GMQ.list.length;i++){
@@ -20432,6 +20479,8 @@ init();
        *   ① 那里刚更新完 `sl.pull`（动画要靠它做"拉弓即停"的门）；
        *   ② 排在渲染之前 ⇒ 本帧 `placeLetter` 读到的是本帧的偏移（不落后一帧）。 */
       gmIdleTick(dt);
+      /* ★v7i-30：飞行风声兜底（没有"还在飞"的弹丸就停，覆盖撞碎/超时/引爆等没走落地的路径） */
+      sfxFlightGuard();
       /* 玩法层的绘制必须与主程序 `render()` 用**同一套相机变换**，
        * 否则镜头一移开，弹弓与碎块就留在原地、与场景错位。 */
       camTransform(true);

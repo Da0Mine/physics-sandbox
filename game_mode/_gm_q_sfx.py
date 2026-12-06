@@ -79,6 +79,41 @@ def main():
         okP = [k for k in keys if pg.evaluate(PLAY, k)]
         check("S2", len(okP) == len(keys), "★全部音效都能真正播放（%d/%d）" % (len(okP), len(keys)))
 
+        # ---- S5 拉弓声必须**跟着拉距变化**（用户 v7i-30：「绷紧弹弓不动时还有崩紧的声音」）----
+        #   拉到 90px 后**停住不动**：draw 循环应在 ~0.7s 内自动停。
+        LP = "()=>window.__sfx.loops()"
+        pts = None
+        for _ in range(40):     # 等队首就位（S3 刚发射过，下一个在补位）
+            pts = pg.evaluate("""()=>{const G=window.__gmq;const d=G&&G.loaded;
+                if(!d||d._qBody||d._qState!=='ready')return null;
+                return {x:Math.round(d.wx),y:Math.round(d.wy)};}""")
+            if pts:
+                break
+            pg.wait_for_timeout(120)
+        okS5 = False
+        if pts:
+            c2 = pg.evaluate("()=>({rx:__game.sl.rx,ry:__game.sl.ry,camx:__game.CAM.x})")
+            AX, AY = c2["rx"] - c2["camx"], c2["ry"]
+            pg.mouse.move(pts["x"], pts["y"]); pg.wait_for_timeout(150)
+            pg.mouse.down(); pg.wait_for_timeout(180)
+            for i in range(1, 7):
+                pg.mouse.move(AX - 15 * i, AY + 6 * i); pg.wait_for_timeout(60)
+            on_drag = bool(pg.evaluate(LP).get("draw"))
+            pg.wait_for_timeout(800)                # 停住不动
+            off_still = not pg.evaluate(LP).get("draw")
+            okS5 = on_drag and off_still
+            print("[%s] S5 读数：拉动中 draw=%s ｜ 停住 0.8s 后 draw=%s"
+                  % (A.tag, on_drag, (not off_still)))
+            pg.mouse.up(); pg.wait_for_timeout(1200)
+        check("S5", okS5, "★**拉弓声跟着拉距变化**（拉动中响、停住 0.8s 内自动停）")
+        # ★S5 会发射掉一发、并进入 1s 发射冷却 ⇒ **重载页面**给 S3 一个干净状态
+        #   （否则 S3 的队首/冷却都被 S5 污染：实测 S3 的 launch 计数恒为 0）。
+        pg.reload()
+        t2 = 0
+        while t2 < 30000 and (pg.evaluate(MODE) or "") != "play":
+            pg.wait_for_timeout(300); t2 += 300
+        pg.wait_for_timeout(1600)
+
         # ---- S3 事件绑定：发射 → 飞行风声起；落地 → 停 ----
         pg.evaluate("()=>window.__sfx.reset()")
         slot = pg.evaluate("""()=>{const e=document.querySelector('[data-gmitem="m"]');
@@ -89,8 +124,17 @@ def main():
             pg.mouse.move(slot["x"], slot["y"]); pg.wait_for_timeout(80)
             pg.mouse.down(); pg.wait_for_timeout(60); pg.mouse.up(); pg.wait_for_timeout(400)
             click_ok = bool(pg.evaluate(CNT).get("click"))
-        L = pg.evaluate("""()=>{const G=window.__gmq;const d=G&&G.loaded;
-            return d?{x:Math.round(d.wx),y:Math.round(d.wy)}:null;}""")
+        L = None
+        # S5 可能刚发射过一发：既要等下一个队首就位，**也要等发射冷却（disarm）解除**
+        #   —— `tryLaunch` 在冷却期内会直接拒绝（实测 S3 的 launch 计数不增）。
+        for _ in range(60):
+            if pg.evaluate("()=>!window.__game.sl.disarm && (window.__game.sl.cancelCD||0)<=0"):
+                L = pg.evaluate("""()=>{const G=window.__gmq;const d=G&&G.loaded;
+                    if(!d||d._qBody||d._qState!=='ready')return null;
+                    return {x:Math.round(d.wx),y:Math.round(d.wy)};}""")
+                if L:
+                    break
+            pg.wait_for_timeout(120)
         c = pg.evaluate("()=>({rx:__game.sl.rx,ry:__game.sl.ry,camx:__game.CAM.x})")
         SX, SY = c["rx"] - c["camx"], c["ry"]
         launch_ok = flight_on = False
@@ -122,6 +166,10 @@ def main():
         b1 = pg.evaluate("()=>window.__sfx.count()")
         pg.evaluate("()=>window.__sfx.on(true)")
         check("S4", b0 == b1, "★静音开关生效（关掉后播放不计数：%s → %s）" % (b0, b1))
+
+        # ---- S6 飞行风声不得泄漏（用户 v7i-30：「都撞完了还一直播放」）----
+        leak = pg.evaluate("()=>!!window.__sfx.loops().flight")
+        check("S6", not leak, "★飞行风声不残留（退出后 flight 循环必须已停）")
 
         print("[%s] 页内错误：%s" % (A.tag, errs[:2] or "无"))
         print("[%s] 未过项：%s" % (A.tag, FAILS if FAILS else "无"))
