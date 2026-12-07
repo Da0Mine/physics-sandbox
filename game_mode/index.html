@@ -4681,11 +4681,10 @@ function place(g,x,y,rot,sc,show,scy){
  *   · 音量克制（0.30~0.55），音效是点缀不是主角。
  *   · `window.__sfx` 暴露给验收/静音用（`__sfx.on(false)` 全关）。
  * ═══════════════════════════════════════════════════════════════════════ */
-var SFX_FILES={launch:'sounds/launch.mp3', flight:'sounds/flight.mp3',
-               draw:'sounds/draw.mp3',     click:'sounds/click.mp3',
+var SFX_FILES={launch:'sounds/launch.mp3', click:'sounds/click.mp3',
                hit:'sounds/hit.mp3',       land:'sounds/land.mp3',
                smash:'sounds/smash.mp3'};
-var SFX_VOL={launch:0.55, flight:0.45, draw:0.42, click:0.45, hit:0.40, land:0.38, smash:0.50};
+var SFX_VOL={launch:0.55, click:0.45, hit:0.40, land:0.38, smash:0.50};
 var SFX_POOL={}, SFX_ON=true, SFX_PLAYED=0, SFX_CNT={}, SFX_DRAW_ON=0,
     SFX_PULL_LAST=0, SFX_DRAW_IDLE=0;
 function sfxPlay(name,vol,rate){
@@ -17954,21 +17953,7 @@ init();
         var _lk=_heldNow?{x:_L.wx||0, y:_L.wy||0}
                         :(_L._qLock||{x:_L.wx||0, y:_L.wy||0});
         var _cl0=slingClampXY(_lk.x,_lk.y);
-        /* ★★★v7i-30（2026-12-07）用户：「我**绷紧弹弓不动时**还有崩紧的声音，不应该**根据长度
-         *   变化**来选择播放吗」⇒ 拉弓声只在**拉距正在变化**时响；停住不动约 8 帧就停。
-         *   （原来是 `d>18` 就一直 loop，拉紧后不动会一直吱 —— 用户实测点名的 bug。） */
-        var _pd=Math.abs(_cl0.d-(SFX_PULL_LAST||0));
-        SFX_PULL_LAST=_cl0.d;
-        /* ★★v7i-30：**松手后必须把基准清零** —— 否则第二次拉弓时 `_pd`（本次与上次的差）
-         *   会从上一次的 max 拉距算起，前半段永远 <0.6 ⇒ **第二次拉弓不响**（判据 S5 抓到）。 */
-        if(_cl0.d<18){ SFX_PULL_LAST=0; }
-        if(_cl0.d>18&&_pd>0.6){
-          if(!SFX_DRAW_ON){ SFX_DRAW_ON=1; sfxLoopStart('draw', 0.42); }
-          SFX_DRAW_IDLE=0;
-        }else if(SFX_DRAW_ON){
-          SFX_DRAW_IDLE=(SFX_DRAW_IDLE||0)+1;
-          if(SFX_DRAW_IDLE>8){ SFX_DRAW_ON=0; sfxLoopStop('draw'); }
-        }
+        /* ★v7i-32：**拉弓（绷紧）声已按用户要求删除** —— 「那个弹弓拉伸的声音也删了」。 */
         sl.pdx=_cl0.x-slingScreenX(); sl.pdy=_cl0.y-sl.ry; sl.pull=_cl0.d;
         if(_cl0.clamped)slingPinHeld(_cl0.x,_cl0.y);
         return;
@@ -18090,13 +18075,17 @@ init();
     for(var bi=0;bi<bodies.length;bi++){
       var B=bodies[bi];
       if(!B||B.dead||B._shotBody||B._q)continue;
-      if(!B._ammoWhole)continue;
+      if(!B._ammoWhole&&!B._wholeCtl)continue;
       /* ★★★v7i-30：**mv²/r 不进队列** —— 用户实测：「mv²/r 自动上弹弓后，就**一直位于弹弓
        *   正中央，弹弓的绳子跟随鼠标动**，好像我一上来就进入发射状态了」。
        *   原因：mv²/r 有自己的一套"轨道中心 = 拉点 = 指针"的公转机制（`mv2rOrbitTick`），
        *   它**本来就跟着指针走**、不需要抓取 —— 塞进队列反而变成"永远处于装填中"。
        *   ⇒ 有 `mv2r` 标记的体照旧由它自己的弹弓旁机制管理。 */
-      if(B.mv2r||(typeof isMv2rBomb==='function'&&isMv2rBomb(B)))continue;
+      /* ★★★v7i-31（2026-12-07）用户：「最后的 **mv²/r 不补位，一直卡在那里**」——
+       *   上一版把它整个排除出队列导致它永远不排队。现在**恢复入队**，
+       *   配套改动：`mv2rOrbitTick` 只在**玩家抓住它时**才跑（否则它一到位就跟着指针公转，
+       *   就是 v7i-29 那句「好像我一上来就进入发射状态」）。 */
+      if(B._q)continue;
       B._qBody=true; nb++;
       cand.push(B);
     }
@@ -18222,7 +18211,10 @@ init();
       }
     }
     /* ② 队首不在弹弓上 ⇒ 让它跳过来（一次只有一个在跳） */
-    if(!GMQ.loaded&&!GMQ.hop&&GMQ.list.length){
+    if(!GMQ.loaded&&!GMQ.hop&&GMQ.list.length&&CAM.mode==='play'){
+      /* ★★★v7i-31：**等镜头回来再补位** —— 用户：「不应该在上一个一发射就补位，而是要等
+       *   **视角回来停住后**再补位」。发射后 `CAM.mode` 立刻进 `'follow'`（跟飞），
+       *   此时补位会发生在镜头外、玩家根本看不到那段跳跃动画。 */
       var h=GMQ.list[0];
       if(!h||h.dead){ GMQ.list.shift(); }
       /* ★★★v7i-30：**只要它没在跳就让它跳** —— 用户实测：「下一个**消失了**，等了一会儿
@@ -18231,6 +18223,19 @@ init();
        *   永远轮不到 hop，`loaded` 一直是空 ⇒ 卡住；直到被别处硬放上去（= 瞬移）。
        *   ⇒ 放宽成"不在 hop 中就启动"。 */
       else if(h._qState!=='hop'){ gmQueueStartHop(h); }
+    }
+    /* ★★★v7i-31：**动态入队** —— 队列只在进 play 时建立一次，而玩家随时可能从物品栏
+     *   拖出新的可发射体（mv²/r / mc² 等）。用户实测：「最后的 **mv²/r 不补位，一直卡在那里**」
+     *   —— 它根本不在队列里。⇒ 每帧补收：新的可发射体（`_ammoWhole` 或 `_wholeCtl`）
+     *   只要**没被玩家抓着**就纳入队尾。 */
+    for(var bi=0;bi<bodies.length;bi++){
+      var NB=bodies[bi];
+      if(!NB||NB.dead||NB._shotBody||NB._q)continue;
+      if(!NB._ammoWhole&&!NB._wholeCtl)continue;
+      if(grab&&grab.obj===NB)continue;          /* 正被拖着的不抢 */
+      NB._qBody=true; NB._q=true; NB._qState='wait';
+      NB._qHome={x:NB.x||0, y:NB.y||0};
+      GMQ.list.push(NB);
     }
     /* ③ waiting 成员：吸回站位（防被物理/风推走），并保持 free 态 */
     for(var i=0;i<GMQ.list.length;i++){
@@ -18759,7 +18764,7 @@ init();
       P._landAt=_nowMs;
       sfxPlay('land', 0.16+Math.min(0.22, Math.abs(P.gvy)/2400));
     }
-    sfxLoopStop('flight');                                        /* ★v7i-28 落地 ⇒ 飞行风声停 */
+    sfxLoopStop('flight');   /* v7i-32：flight 已删，这里变成空操作（保留以免影响旧调用） */
       P.gvy=-P.gvy*GROUND_REST;
       /* ★★★这里必须按**幅值**判：反弹后 `gvy` 是**负数**，写成 `gvy<GROUND_VMIN` 的话
        *   任何负数都满足 ⇒ 反弹每次都被清零（第一次写就是这么错的，探针 `vy min=0.0` 抓住）。
@@ -18772,9 +18777,12 @@ init();
   function stepBodyShot(P,dt,idx){
     var B=P._wbody;
     if(!B||B.dead){ if(B)B._shotBody=null; shots.splice(idx,1); return; }
-    /* ---- 1) 已点火（膨胀中）：不再积分，等 `stepExplode` 收尾 ---- */
-    /* ★★第十八批：mv²/r 不爆炸（碰撞效果和 m 一样）⇒ 永远不进 `exploding`。 */
-    if(B.exploding){ B.vx=0; B.vy=0; P.gvx=0; P.gvy=0; return; }
+    /* ★★★v7i-31（2026-12-07）用户：「mc² 撞到东西后爆炸确实没错，但怎么能**一碰到东西就粘在
+     *   那里**了，哪怕开始爆炸动画了也要像之前一样有**运动和碰撞**效果啊」。
+     *   ⇒ 原来这里是 `B.vx=0; B.vy=0; P.gvx=0; P.gvy=0; return;`（点火即冻结、连撞击都不再判）——
+     *     观感就是"碰到就粘住"。现在**不清速度、也不 return**，让它继续走正常弹道与碰撞；
+     *     重复点火由 `armBomb` 的 `if(B.exploding)return false` 兜住。
+     *   ★mv²/r 不爆炸（碰撞效果和 m 一样）⇒ 永远不进 `exploding`。 */
     var _isMv2r=!!P.mv2r;
     /* ★★需求⑰：**蓄能段**（见 `chargeStep`）—— 三种载荷同一条通道，区别只在"位置写回哪"：
      *   · mv²/r 的推进量是**轨道中心** ⇒ 走 `mv2rCenterToBody`（中心 → 绘制体位 +R）；
@@ -19108,9 +19116,8 @@ init();
       P._charge=null;
       P.gx=C.ex; P.gy=C.ey;
       P.gvx=-C.ux*C.p0*LAUNCH_K; P.gvy=-C.uy*C.p0*LAUNCH_K; /* ★末速 = pull·LAUNCH_K（逐位相等） */
-      /* ★v7i-29：**脱离弹弓的那一刻**才放飞行风声（用户：「在脱离弹弓就放飞行风声」）——
-       *   蓄能段结束 = 弹丸带着初速真正离弦，此时起 loop，落地由 `groundContact` 停。 */
-      sfxLoopStart('flight', 0.45);
+      /* ★v7i-32：飞行风声与拉弓声已按用户要求**全部删除**（「把物体飞行的声音都删了，
+       *   我听到两三个声音一起响，还有那个弹弓拉伸的声音也删了」）。 */
       return false;                            /* ★本帧剩下的交给正常弹道（不吞这一帧） */
     }
     P.gx=C.ex+C.ux*x; P.gy=C.ey+C.uy*x;
@@ -20428,7 +20435,10 @@ init();
              *   **平衡位置**，而不是**随着拉点动**」⇒ 拉点走到哪，虚线圆与整圈轨道就跟到哪。 */
             /* ★★需求⑲（本批）：拉点过**绷紧极限**；整段逻辑抽成 `mv2rOrbitTick`（唯一真源，
              *   另一处调用是"物品栏拖出来的游离 mv²/r"，见那里的长注释）。 */
-            mv2rOrbitTick(_w,dt);
+            /* ★★★v7i-31：**只有玩家抓着它时才公转** —— 否则队列把它送上弹弓后，
+             *   它会立刻跟着指针转（v7i-29 用户原话「好像我一上来就进入发射状态」）。 */
+            if(grab&&grab.obj===_w)mv2rOrbitTick(_w,dt);
+            else{ _w.x=sl.x+(_w._ammoDX||0); _w.y=groundY-(_w.hh||26); }
           }else{
             /* mc² 或 mv²/r 未挂弹弓：静止贴在弹弓旁 */
             _w.x=sl.x+_w._ammoDX;
