@@ -17921,7 +17921,12 @@ init();
        *   送上皮兜后（玩家没按鼠标）皮筋也一直指向光标。
        *   ⇒ 只有**真的抓着它**才用指针；否则用它自己的位置（皮筋保持松弛）。 */
       if(LB&&isMv2rBomb(LB)){
-        _p = (grab&&grab.obj===LB)
+        /* ★★★v7i-38（2026-12-07）用 **`__ptrDown`（指针真的按着）** 作为门，而不是只看 grab：
+         *   抓取对象在松手后可能仍残留（多条 pointerup 分支各清各的），
+         *   只要 `grab.obj` 没清干净，皮筋就还会跟鼠标 —— 这正是"改了还没好"的原因。
+         *   `__ptrDown` 是产品自己的"按下"真值，松手必为 false。 */
+        var _dragging=(typeof window!=='undefined' && window.__ptrDown===true);
+        _p = (_dragging && grab && grab.obj===LB)
              ? {x:pointer.x-CAM.x, y:pointer.y}
              : {x:(LB.x||0)-(CAM.x||0), y:(LB.y||0)};
       }
@@ -18027,8 +18032,12 @@ init();
        *   这里原来无条件 `g={指针位置}` —— mv²/r 的"轨道中心跟拉点"设计本来是给**拉弓**用的，
        *   但队列把它送上皮兜后玩家并没有按鼠标，`pointer` 只是随处停放的光标 ⇒ 皮筋跟着光标算。
        *   ⇒ **只有真的抓着它**才用指针；否则用它自己的位置（弦保持松弛）。 */
-      if(grab&&grab.obj===c.B){ g={x:pointer.x-CAM.x, y:pointer.y}; }
-      else{ g={x:(c.B.x||0)-(CAM.x||0), y:(c.B.y||0)}; }
+      /* ★v7i-38：同 loadPos —— 用 `__ptrDown`（指针真的按着）做门，避免 grab 残留 */
+      if(typeof window!=='undefined' && window.__ptrDown===true && grab && grab.obj===c.B){
+        g={x:pointer.x-CAM.x, y:pointer.y};
+      }else{
+        g={x:(c.B.x||0)-(CAM.x||0), y:(c.B.y||0)};
+      }
     }
     if(c.whole){
       if(!sl.loadWhole||sl.loadB!==c.B){
