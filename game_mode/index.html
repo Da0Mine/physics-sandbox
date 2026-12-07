@@ -17916,7 +17916,15 @@ init();
     if(sl.loadWhole){
       /* ★[外移 NM-0222] 原 L20494-20505（12 行）→ NOTES_MOVED.md ｜ 首行：/ * ★★★v7：「拉开点」的**唯一真源**。mv²/r 与 mc² 在这里分道： */
       var LB=sl.loadB;
-      if(LB&&isMv2rBomb(LB))_p={x:pointer.x-CAM.x, y:pointer.y};
+      /* ★★★v7i-37（2026-12-07）**这就是"弦跟鼠标"的真正源头** —— `drawSling` 画皮筋时
+       *   用的拉点正是这里返回的 `_p`。原来对 mv²/r **无条件**取指针位置，于是队列把它
+       *   送上皮兜后（玩家没按鼠标）皮筋也一直指向光标。
+       *   ⇒ 只有**真的抓着它**才用指针；否则用它自己的位置（皮筋保持松弛）。 */
+      if(LB&&isMv2rBomb(LB)){
+        _p = (grab&&grab.obj===LB)
+             ? {x:pointer.x-CAM.x, y:pointer.y}
+             : {x:(LB.x||0)-(CAM.x||0), y:(LB.y||0)};
+      }
       else _p=wholeScreenOf(LB);
     }else{
       _p=glyphScreenOf({d:sl.load, B:sl.loadB});
