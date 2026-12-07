@@ -4754,6 +4754,13 @@ window.__sfx={play:sfxPlay, on:function(v){SFX_ON=!!v;}, files:SFX_FILES,
               loops:function(){var o={};for(var k in SFX_LOOP)o[k]=!SFX_LOOP[k].paused;return o;}};
 
 function placeLetter(d){
+  /* ★★★v7i-35（2026-12-07）**组合体（整颗物理体）没有 `el`** —— 用户实测：
+   *   「mc² 和 mv²/r 跳到弹弓上后**弹弓直接消失**」。
+   *   根因：v7i-22 在这里加了 `_q/_qLock` 校正后，组合体也带上了 `_qLock`，于是被当字符走到
+   *   `d.el.parentNode` ⇒ **TypeError: Cannot read properties of undefined (reading 'parentNode')**
+   *   ⇒ 整个 `gameTick` 的绘制段被 catch 吞掉（`drawSling()` 正好在其中）⇒ 弹弓整帧不画。
+   *   ⇒ 没有 DOM 元素的直接返回。 */
+  if(!d||!d.el)return;
   /* ★★★v7i-22：**队列成员的位置以 `_qLock` 为准**（在渲染入口一次性校正）。
    *   为什么：`wx/wy` 在产品里被好几处写（速度积分、场源体、落地钳位…），
    *   队列每帧写的坐标下一帧就被覆盖 ⇒ 跳跃动画看不到、最后"啪"地瞬移到皮兜
@@ -19025,9 +19032,12 @@ init();
     if(!B||B.dead||B.exploding)return false;
     B.bombArm=true;
     B.exploding=true; B.explT=0; B.infl=1;
-    var i=shots.indexOf(P);
-    if(i>=0)shots.splice(i,1);
-    B._shotBody=null;
+    /* ★★★v7i-35（2026-12-07）用户：「mc² 撞到东西后爆炸确实没错，但怎么能**一碰到东西就
+     *   粘在那里**了，哪怕开始爆炸动画了也要像之前一样有**运动和碰撞**效果啊」。
+     *   根因：这里原来把 `P` 从 `shots` 摘掉 + `B._shotBody=null` ⇒ **再没人给它积分**
+     *   （`stepExplode` 的注释写着"velocity is NOT zeroed"，可那一层已经收不到它了）。
+     *   ⇒ **不移出 shots、不清 `_shotBody`**，让它继续按弹道飞、继续参与碰撞；
+     *     重复点火由第一句 `B.exploding` 兜住。 */
     return true;
   }
   /* ★★★v7i-8（需求 C/D）：**点屏技能** —— 把"发射后点击屏幕"从"只有引爆"扩成一张分派表。
@@ -20514,7 +20524,9 @@ init();
       /* 玩法层的绘制必须与主程序 `render()` 用**同一套相机变换**，
        * 否则镜头一移开，弹弓与碎块就留在原地、与场景错位。 */
       camTransform(true);
-      drawSling();
+      /* ★v7i-35 临时诊断：drawSling 若抛错会被外层 catch 吞掉（只 console.error 一次），
+       *   弹弓就整帧不画 —— 这里单独兜住并记到 window.__slErr。 */
+      try{ drawSling(); }catch(_e1){ window.__slErr=String((_e1&&_e1.stack)||_e1).slice(0,400); }
       drawShards();                                // 碎块画在最上层（弹弓之后）
       camTransform(false);
       navTick();                                   // §8b 视角按钮的显隐（走屏幕坐标，在还原之后）
