@@ -18015,7 +18015,12 @@ init();
      *   而不是体到弹弓的距离（= 旋转半径，恒定 55px）。
      *   ★`pointer.x/y` 在 play 态已被劫持为世界系（+CAM.x），需要转屏幕口径。 */
     if(c.mv2r){
-      g={x:pointer.x-CAM.x, y:pointer.y};
+      /* ★★★v7i-36（2026-12-07）用户：「mv²/r 跳到弹弓上后，**弹弓的弦直接就跟着鼠标移动了**」。
+       *   这里原来无条件 `g={指针位置}` —— mv²/r 的"轨道中心跟拉点"设计本来是给**拉弓**用的，
+       *   但队列把它送上皮兜后玩家并没有按鼠标，`pointer` 只是随处停放的光标 ⇒ 皮筋跟着光标算。
+       *   ⇒ **只有真的抓着它**才用指针；否则用它自己的位置（弦保持松弛）。 */
+      if(grab&&grab.obj===c.B){ g={x:pointer.x-CAM.x, y:pointer.y}; }
+      else{ g={x:(c.B.x||0)-(CAM.x||0), y:(c.B.y||0)}; }
     }
     if(c.whole){
       if(!sl.loadWhole||sl.loadB!==c.B){
