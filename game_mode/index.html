@@ -17945,10 +17945,19 @@ init();
       else if(_L._qBody){
         /* ★v7i-29：**组合体走整颗体通道**（`sl.loadWhole/loadB`），与字符的 `sl.load` 分流 */
         sl.load=null; sl.loadB=_L; sl.loadWhole=true;
-        var _lbx=((_L.x||0)-(CAM.x||0)), _lby=(_L.y||0);
-        var _clB=slingClampXY(_lbx,_lby);
-        sl.pdx=_clB.x-slingScreenX(); sl.pdy=_clB.y-sl.ry; sl.pull=_clB.d;
-        if(_clB.clamped)slingPinHeld(_clB.x,_clB.y);
+        /* ★★★v7i-34（2026-12-07）**不抓着就一律按拉距 0** —— 实测复现：
+         *   轮到 mc²/mv²/r 时 `sl.pull` 恒为 **396（= MAX_PULL）**，皮筋被拉到满屏，
+         *   观感就是"弹弓消失几秒"。根因是拿 `_L.x/_L.y`（体位置）算拉距，而体的坐标
+         *   与当前相机可能差一截（hop 落地那帧 `CAM.x` 还在变）。
+         *   ⇒ 只有**玩家真的抓住它**时才用它的位置算拉距；否则皮筋保持松弛。 */
+        if(grab&&grab.obj===_L){
+          var _lbx=((_L.x||0)-(CAM.x||0)), _lby=(_L.y||0);
+          var _clB=slingClampXY(_lbx,_lby);
+          sl.pdx=_clB.x-slingScreenX(); sl.pdy=_clB.y-sl.ry; sl.pull=_clB.d;
+          if(_clB.clamped)slingPinHeld(_clB.x,_clB.y);
+        }else{
+          sl.pdx=0; sl.pdy=0; sl.pull=0;
+        }
         return;
       }
       else{
