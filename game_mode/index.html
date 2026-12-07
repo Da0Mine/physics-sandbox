@@ -18140,8 +18140,14 @@ init();
     }
     if(!cand.length)return false;
     function sqx(o){ return o._qBody ? ((o.x||0)-(CAM.x||0)) : (o.wx||0); }
-    /* 按屏幕 x 降序：离弹弓（x 最大）最近的排最前 = 队首 */
-    cand.sort(function(a,b){ return sqx(b)-sqx(a); });
+    /* 按屏幕 x 降序：离弹弓（x 最大）最近的排最前 = 队首
+     * ★★★v7i-39（2026-12-07）用户：「我不是说了让你**改成那个（mv²/r）先上**吗」
+     *   ⇒ **mv²/r 永远排第一**（其余仍按离弹弓远近）。 */
+    cand.sort(function(a,b){
+      var am=!!(a._ammoMv2r||a.mv2r), bm=!!(b._ammoMv2r||b.mv2r);
+      if(am!==bm)return am?-1:1;
+      return sqx(b)-sqx(a);
+    });
     for(var j=0;j<cand.length;j++){
       var c=cand[j];
       c._q=true; c._qState='wait';
