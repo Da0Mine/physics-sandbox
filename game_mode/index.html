@@ -17351,7 +17351,7 @@ function gmAmmoConsume(id){
  * ═══════════════════════════════════════════════════════════════════════ */
 var GAME={screen:'title', levelId:null, stars:{}, best:{}, unlocked:1};
 window.__gmGame=GAME;                 /* ★探针出口：当前界面/关卡/存档 */
-var GM_UI={title:null, levels:null, result:null};
+var GM_UI={title:null, levels:null, result:null, hud:null};
 
 /* ---- 存档（P2 先立最小可用版，P4 再扩展计分） ---- */
 var GM_SAVE_KEY='gm_save';
@@ -17383,62 +17383,207 @@ function gmSkipTitle(){
   return (typeof window!=='undefined' && window.__gmSkipTitle===true);
 }
 
-function gmUiBase(){
-  return 'position:fixed;inset:0;display:none;flex-direction:column;'
-    +'align-items:center;justify-content:center;gap:22px;'
-    +'background:rgba(247,244,237,0.94);'
-    +'font-family:Georgia,"Times New Roman",serif;color:#26221c;'
-    +'z-index:60;user-select:none;-webkit-user-select:none;';
-}
-function gmBtnCss(){
-  return 'padding:11px 30px;border-radius:13px;border:1.5px solid rgba(38,34,28,0.28);'
-    +'background:rgba(255,253,248,0.95);box-shadow:0 3px 10px rgba(38,34,28,0.10);'
-    +'font-family:inherit;font-size:19px;color:#26221c;cursor:pointer;'
-    +'min-width:150px;text-align:center;';
+/* ═══════════════════════════════════════════════════════════════════════
+ * ★★★v7i-44（2026-12-08）**视觉层** —— 用户：「做精美一些，还有动画交互等等」。
+ *
+ *   设计语言（与沙盒本体一致，不做"游戏味"的艳色）：
+ *     · 纸感米色底 `radial-gradient` ⇒ 像摊开的手稿
+ *     · 墨色衬线体（Georgia / Songti）⇒ 和画布上的公式同一气质
+ *     · 金铜色 `#b8912f` 只用在"星"和分隔线上 ⇒ 少量点缀，不喧宾
+ *     · 动效统一用 `cubic-bezier(.22,1,.36,1)`（快出慢停），时长短（.18~.55s）
+ *
+ *   ★CSS 一次性注入 `<style id="gm-ui-css">`：所有覆盖层共用，避免每个界面各写一套
+ *     内联样式（之前的写法导致"改一处颜色要改四处"）。
+ * ═══════════════════════════════════════════════════════════════════════ */
+var GM_CSS_ID='gm-ui-css';
+function gmInjectCss(){
+  if(DD.getElementById(GM_CSS_ID))return;
+  var st=DD.createElement('style');
+  st.id=GM_CSS_ID;
+  st.textContent=[
+/* ---- 变量与覆盖层 ---- */
+'#gm-title,#gm-levels,#gm-result,#gm-hud{',
+'  --gm-ink:#2a251e;--gm-ink2:#6d6355;--gm-gold:#b8912f;--gm-gold2:#d8ae43;',
+'  --gm-line:rgba(42,37,30,.16);',
+'  font-family:Georgia,"Songti SC","Times New Roman",serif;color:var(--gm-ink);}',
+'.gm-ov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;',
+'  justify-content:center;z-index:60;overflow:hidden;',
+'  user-select:none;-webkit-user-select:none;',
+'  background:radial-gradient(118% 86% at 50% 20%,#fcfaf4 0%,#f4efe3 54%,#e8e1d1 100%);}',
+'.gm-ov.gm-on{display:flex;animation:gmFade .34s ease both;}',
+/* ---- 入场 ---- */
+'@keyframes gmRise{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}',
+'@keyframes gmFade{from{opacity:0}to{opacity:1}}',
+'.gm-rise{animation:gmRise .58s cubic-bezier(.22,1,.36,1) both;}',
+'.gm-fade{animation:gmFade .5s ease both;}',
+/* ---- 漂浮符号 ---- */
+'@keyframes gmFloat{0%{transform:translate3d(0,0,0) rotate(0deg)}',
+'  50%{transform:translate3d(12px,-26px,0) rotate(5deg)}',
+'  100%{transform:translate3d(0,0,0) rotate(0deg)}}',
+'.gm-symfield{position:absolute;inset:0;overflow:hidden;pointer-events:none;}',
+'.gm-sym{position:absolute;font-family:Georgia,"Times New Roman",serif;',
+'  white-space:nowrap;will-change:transform;pointer-events:none;}',
+/* ---- 标题 ---- */
+'.gm-title{font-size:56px;font-weight:400;letter-spacing:.16em;margin:0;',
+'  text-indent:.16em;text-shadow:0 1px 0 rgba(255,255,255,.8);}',
+'.gm-sub{font-size:14px;letter-spacing:.36em;text-indent:.36em;color:var(--gm-ink2);',
+'  opacity:.82;margin-top:16px;}',
+'.gm-rule{width:150px;height:1px;margin:26px 0 4px;position:relative;',
+'  background:linear-gradient(90deg,transparent,var(--gm-gold),transparent);}',
+'.gm-rule:after{content:"";position:absolute;left:50%;top:-2.5px;width:6px;height:6px;',
+'  border-radius:50%;background:var(--gm-gold);transform:translateX(-50%);}',
+/* ---- 按钮 ---- */
+'.gm-btn{padding:12px 34px;border-radius:14px;border:1.5px solid rgba(42,37,30,.22);',
+'  background:linear-gradient(180deg,rgba(255,253,248,.98),rgba(246,241,230,.92));',
+'  box-shadow:0 3px 10px rgba(42,37,30,.09),inset 0 1px 0 rgba(255,255,255,.9);',
+'  font:inherit;font-size:18px;color:inherit;cursor:pointer;min-width:168px;text-align:center;',
+'  transition:transform .18s cubic-bezier(.22,1,.36,1),box-shadow .18s,border-color .18s,opacity .18s;}',
+'.gm-btn:hover{transform:translateY(-2px);border-color:rgba(184,145,47,.55);',
+'  box-shadow:0 9px 22px rgba(42,37,30,.14),inset 0 1px 0 rgba(255,255,255,.9);}',
+'.gm-btn:active{transform:translateY(0) scale(.982);box-shadow:0 2px 6px rgba(42,37,30,.12);}',
+'.gm-btn.gm-ghost{font-size:15px;min-width:124px;background:transparent;box-shadow:none;opacity:.72;}',
+'.gm-btn.gm-ghost:hover{opacity:1;transform:none;box-shadow:none;}',
+/* ---- 关卡卡片 ---- */
+'.gm-grid{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;max-width:720px;margin-top:6px;}',
+'.gm-card{position:relative;width:152px;padding:20px 12px 16px;border-radius:17px;cursor:pointer;',
+'  display:flex;flex-direction:column;align-items:center;gap:7px;',
+'  border:1.5px solid rgba(42,37,30,.15);',
+'  background:linear-gradient(180deg,rgba(255,253,248,.96),rgba(246,241,230,.9));',
+'  box-shadow:0 3px 12px rgba(42,37,30,.08);',
+'  transition:transform .2s cubic-bezier(.22,1,.36,1),box-shadow .2s,border-color .2s;}',
+'.gm-card:hover{transform:translateY(-5px);border-color:rgba(184,145,47,.5);',
+'  box-shadow:0 13px 28px rgba(42,37,30,.15);}',
+'.gm-card:active{transform:translateY(-2px) scale(.99);}',
+'.gm-card.gm-locked{cursor:default;opacity:.48;filter:grayscale(.4);}',
+'.gm-card.gm-locked:hover{transform:none;border-color:rgba(42,37,30,.15);',
+'  box-shadow:0 3px 12px rgba(42,37,30,.08);}',
+'.gm-cid{font-size:29px;letter-spacing:.04em;}',
+'.gm-cname{font-size:12.5px;letter-spacing:.08em;color:var(--gm-ink2);}',
+'.gm-cstars{font-size:18px;letter-spacing:.2em;height:22px;color:var(--gm-gold);}',
+'.gm-cbest{font-size:11px;letter-spacing:.06em;color:var(--gm-ink2);opacity:.62;height:14px;}',
+/* ---- 星星 ---- */
+'@keyframes gmStarPop{0%{opacity:0;transform:scale(.35) rotate(-30deg)}',
+'  62%{transform:scale(1.2) rotate(5deg)}100%{opacity:1;transform:scale(1) rotate(0)}}',
+'.gm-star{display:inline-block;animation:gmStarPop .5s cubic-bezier(.22,1.4,.36,1) both;}',
+'.gm-stars{font-size:40px;letter-spacing:.14em;height:52px;line-height:52px;color:var(--gm-gold2);}',
+/* ---- 结算标题 ---- */
+'.gm-rtitle{font-size:38px;letter-spacing:.12em;font-weight:400;}',
+'.gm-rscore{font-size:19px;color:var(--gm-ink2);letter-spacing:.06em;min-height:26px;}',
+/* ---- 游玩 HUD ---- */
+'#gm-hud{position:fixed;top:14px;left:50%;transform:translateX(-50%);display:none;',
+'  align-items:center;gap:20px;padding:8px 20px;border-radius:14px;z-index:42;',
+'  background:rgba(255,253,248,.74);border:1px solid rgba(42,37,30,.12);',
+'  box-shadow:0 2px 10px rgba(42,37,30,.07);backdrop-filter:blur(7px);',
+'  -webkit-backdrop-filter:blur(7px);pointer-events:none;font-size:14px;}',
+'#gm-hud .gm-h{display:flex;align-items:baseline;gap:6px;}',
+'#gm-hud .gm-hk{font-size:11.5px;letter-spacing:.14em;color:var(--gm-ink2);}',
+'#gm-hud .gm-hv{font-size:17px;min-width:1.5em;text-align:right;',
+'  transition:color .2s,transform .2s;font-variant-numeric:tabular-nums;}',
+'#gm-hud .gm-hv.gm-bump{color:var(--gm-gold);transform:scale(1.22);}',
+'#gm-hud .gm-sep{width:1px;height:18px;background:rgba(42,37,30,.14);}'
+  ].join('\n');
+  (DD.head||DD.documentElement).appendChild(st);
 }
 
-function gmMakeOverlay(id, css){
-  var d=DD.createElement('div');
-  d.id=id;
-  d.style.cssText=css;
-  DD.body.appendChild(d);
-  return d;
+/* 背景漂浮符号（开始/选关共用）：清墨色、大字号、慢速漂移 */
+function gmSymbolField(host, n){
+  var f=DD.createElement('div');
+  f.className='gm-symfield';
+  var syms=['m','M','mc²','mv²/r','ϕ','ma','mg','∫','∑','d/dt','ℏ','Δ'];
+  for(var i=0;i<n;i++){
+    var s=DD.createElement('span');
+    s.className='gm-sym';
+    var sz=(15+Math.random()*52).toFixed(0);
+    s.textContent=syms[(Math.random()*syms.length)|0];
+    s.style.cssText='left:'+(Math.random()*98).toFixed(1)+'%;'
+      +'top:'+(Math.random()*94).toFixed(1)+'%;'
+      +'font-size:'+sz+'px;'
+      +'color:rgba(42,37,30,'+(0.032+Math.random()*0.042).toFixed(3)+');'
+      +'animation:gmFloat '+(17+Math.random()*20).toFixed(1)+'s ease-in-out '
+      +(-Math.random()*30).toFixed(1)+'s infinite;';
+    f.appendChild(s);
+  }
+  host.appendChild(f);
+  return f;
+}
+
+/* 分数滚动动画（结算用） */
+function gmCountTo(el, to, ms){
+  if(!el)return;
+  var t0=null, dur=ms||760;
+  function step(t){
+    if(t0===null)t0=t;
+    var k=Math.min(1,(t-t0)/dur);
+    var e=1-Math.pow(1-k,3);                 // easeOutCubic
+    el.textContent='得分 '+Math.round(to*e);
+    if(k<1)requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
 }
 
 function gmBuildUi(){
   if(GM_UI.title&&GM_UI.title.parentNode)return;
-  /* ---- 开始界面 ---- */
-  var t=gmMakeOverlay('gm-title', gmUiBase());
+  gmInjectCss();
+
+  /* ---------- 开始界面 ---------- */
+  var t=DD.createElement('div');
+  t.id='gm-title'; t.className='gm-ov';
   t.innerHTML=''
-    +'<div style="font-size:46px;letter-spacing:2px;">物理沙盒</div>'
-    +'<div style="font-size:15px;opacity:.62;margin-top:-12px;">弹弓 · 表达式 · 打碎一切</div>'
-    +'<button id="gm-title-start" style="'+gmBtnCss()+'margin-top:10px;">开始游戏</button>'
-    +'<button id="gm-title-clear" style="'+gmBtnCss()+'font-size:15px;min-width:120px;opacity:.75;">清除进度</button>';
+    +'<div class="gm-title gm-rise" style="animation-delay:.05s;">物理沙盒</div>'
+    +'<div class="gm-sub gm-rise" style="animation-delay:.14s;">弹弓 · 表达式 · 打碎一切</div>'
+    +'<div class="gm-rule gm-fade" style="animation-delay:.26s;"></div>'
+    +'<div id="gm-title-progress" class="gm-fade" style="animation-delay:.3s;'
+    +'font-size:13px;letter-spacing:.18em;color:var(--gm-ink2);opacity:.75;min-height:18px;"></div>'
+    +'<button id="gm-title-start" class="gm-btn gm-rise" style="margin-top:22px;animation-delay:.34s;">开始游戏</button>'
+    +'<button id="gm-title-clear" class="gm-btn gm-ghost gm-rise" style="margin-top:15px;animation-delay:.42s;">清除进度</button>';
+  DD.body.appendChild(t);
+  gmSymbolField(t, 16);
   GM_UI.title=t;
 
-  /* ---- 关卡选择 ---- */
-  var l=gmMakeOverlay('gm-levels', gmUiBase());
+  /* ---------- 关卡选择 ---------- */
+  var l=DD.createElement('div');
+  l.id='gm-levels'; l.className='gm-ov';
   l.innerHTML=''
-    +'<div style="font-size:30px;letter-spacing:1px;">选择关卡</div>'
-    +'<div id="gm-levels-grid" style="display:flex;gap:16px;flex-wrap:wrap;'
-    +'justify-content:center;max-width:640px;"></div>'
-    +'<button id="gm-levels-back" style="'+gmBtnCss()+'font-size:15px;min-width:110px;opacity:.75;">返回</button>';
+    +'<div class="gm-title gm-rise" style="font-size:34px;animation-delay:.04s;">选择关卡</div>'
+    +'<div class="gm-rule gm-fade" style="margin:16px 0 8px;animation-delay:.12s;"></div>'
+    +'<div id="gm-levels-grid" class="gm-grid"></div>'
+    +'<button id="gm-levels-back" class="gm-btn gm-ghost gm-rise" '
+    +'style="margin-top:30px;animation-delay:.4s;">返回</button>';
+  DD.body.appendChild(l);
+  gmSymbolField(l, 10);
   GM_UI.levels=l;
 
-  /* ---- 结算 ---- */
-  var r=gmMakeOverlay('gm-result', gmUiBase());
+  /* ---------- 结算 ---------- */
+  var r=DD.createElement('div');
+  r.id='gm-result'; r.className='gm-ov';
   r.innerHTML=''
-    +'<div id="gm-result-title" style="font-size:34px;letter-spacing:1px;">通关</div>'
-    +'<div id="gm-result-stars" style="font-size:34px;letter-spacing:6px;color:#c8a03c;">★★★</div>'
-    +'<div id="gm-result-score" style="font-size:19px;opacity:.8;">得分 0</div>'
-    +'<div style="display:flex;gap:14px;margin-top:8px;flex-wrap:wrap;justify-content:center;">'
-    +'<button id="gm-result-retry" style="'+gmBtnCss()+'font-size:16px;min-width:110px;">重试</button>'
-    +'<button id="gm-result-next" style="'+gmBtnCss()+'font-size:16px;min-width:110px;">下一关</button>'
-    +'<button id="gm-result-back" style="'+gmBtnCss()+'font-size:16px;min-width:110px;">选关</button>'
+    +'<div id="gm-result-title" class="gm-rtitle gm-rise"></div>'
+    +'<div id="gm-result-stars" class="gm-stars" style="margin:6px 0 4px;"></div>'
+    +'<div id="gm-result-score" class="gm-rscore"></div>'
+    +'<div style="display:flex;gap:14px;margin-top:26px;flex-wrap:wrap;justify-content:center;">'
+    +'<button id="gm-result-retry" class="gm-btn gm-rise" style="font-size:16px;min-width:120px;animation-delay:.5s;">重试</button>'
+    +'<button id="gm-result-next" class="gm-btn gm-rise" style="font-size:16px;min-width:120px;animation-delay:.56s;">下一关</button>'
+    +'<button id="gm-result-back" class="gm-btn gm-ghost gm-rise" style="animation-delay:.62s;">选关</button>'
     +'</div>';
+  DD.body.appendChild(r);
+  gmSymbolField(r, 8);          /* ★结算也有背景层，跟其他界面同一气质 */
   GM_UI.result=r;
 
-  /* ---- 事件（pointerdown，与物品栏一致，避免触屏 300ms 延迟） ---- */
+  /* ---------- 游玩 HUD ---------- */
+  var h=DD.createElement('div');
+  h.id='gm-hud';
+  h.innerHTML=''
+    +'<div class="gm-h"><span class="gm-hk">关卡</span><span class="gm-hv" id="gm-hud-lv">—</span></div>'
+    +'<div class="gm-sep"></div>'
+    +'<div class="gm-h"><span class="gm-hk">得分</span><span class="gm-hv" id="gm-hud-score">0</span></div>'
+    +'<div class="gm-sep"></div>'
+    +'<div class="gm-h"><span class="gm-hk">ϕ</span><span class="gm-hv" id="gm-hud-targets">0</span></div>'
+    +'<div class="gm-sep"></div>'
+    +'<div class="gm-h"><span class="gm-hk">弹药</span><span class="gm-hv" id="gm-hud-ammo">∞</span></div>';
+  DD.body.appendChild(h);
+  GM_UI.hud=h;
+
+  /* ---------- 事件 ---------- */
   function on(id, fn){
     var e=DD.getElementById(id);
     if(e)e.addEventListener('pointerdown', function(ev){ ev.preventDefault(); fn(); }, false);
@@ -17474,10 +17619,37 @@ function gmScreen(name){
   GAME.screen=name;
   if(!GM_UI.title)gmBuildUi();
   var show={title:GM_UI.title, levels:GM_UI.levels, result:GM_UI.result};
-  for(var k in show){ if(show[k])show[k].style.display=(k===name)?'flex':'none'; }
-  /* 非 playing：藏起物品栏（它属于游玩界面） */
+  for(var k in show){
+    if(!show[k])continue;
+    var on=(k===name);
+    show[k].classList.toggle('gm-on', on);
+    if(on){                                   // ★重播入场动画（同屏二次进入也有动效）
+      var kids=show[k].querySelectorAll('.gm-rise,.gm-fade');
+      for(var i=0;i<kids.length;i++){
+        var el=kids[i];
+        el.style.animation='none';
+        void el.offsetWidth;                  // 强制回流，重置动画
+        el.style.animation='';
+      }
+    }
+  }
   if(GM_BAR)GM_BAR.style.display=(name==='playing')?'flex':'none';
+  if(GM_UI.hud)GM_UI.hud.style.display=(name==='playing')?'flex':'none';
   if(name==='levels')gmRenderLevels();
+  if(name==='title')gmTitleProgress();
+  gmHudUpdate();
+}
+
+/* 开始界面的进度一行：「★ 已获星数 / 总星数」 */
+function gmTitleProgress(){
+  var el=DD.getElementById('gm-title-progress');
+  if(!el)return;
+  var got=0;
+  for(var k in GAME.stars)got+=(GAME.stars[k]|0);
+  var max=LEVELS.length*3;
+  el.textContent=(got>0||GAME.unlocked>1)
+    ? ('★ '+got+' / '+max+'　·　已解锁 '+Math.min(GAME.unlocked,LEVELS.length)+' 关')
+    : '　';
 }
 
 /* 开始某一关 */
@@ -17497,19 +17669,53 @@ function gmRenderLevels(){
     var locked=(i+1)>GAME.unlocked;
     var st=GAME.stars[lv.id]|0;
     var stars='';
-    for(var s=0;s<3;s++)stars+=(s<st?'★':'☆');
-    var b=DD.createElement('button');
-    b.style.cssText=gmBtnCss()+'min-width:118px;padding:16px 12px;'
-      +(locked?'opacity:.38;cursor:default;':'');
-    b.innerHTML='<div style="font-size:22px;">'+lv.id+'</div>'
-      +'<div style="font-size:13px;opacity:.7;margin-top:4px;">'+lv.name+'</div>'
-      +'<div style="font-size:15px;letter-spacing:3px;color:#c8a03c;margin-top:6px;">'
-      +(locked?'🔒':stars)+'</div>';
+    for(var s=0;s<3;s++){
+      stars+=(s<st)
+        ? '<span class="gm-star" style="animation-delay:'+(0.1+i*0.05+s*0.09).toFixed(2)+'s;">★</span>'
+        : '<span style="opacity:.26;">☆</span>';
+    }
+    var b=DD.createElement('div');
+    b.className='gm-card gm-rise'+(locked?' gm-locked':'');
+    b.style.animationDelay=(0.08+i*0.07).toFixed(2)+'s';
+    b.innerHTML='<div class="gm-cid">'+lv.id+'</div>'
+      +'<div class="gm-cname">'+lv.name+'</div>'
+      +'<div class="gm-cstars">'+(locked?'🔒':stars)+'</div>'
+      +'<div class="gm-cbest">'+((GAME.best[lv.id]|0)>0&&!locked?('最高 '+GAME.best[lv.id]):'&nbsp;')+'</div>';
     if(!locked)(function(id){
       b.addEventListener('pointerdown', function(ev){ ev.preventDefault(); gmStartLevel(id); }, false);
     })(lv.id);
     grid.appendChild(b);
   }
+}
+
+/* 游玩 HUD 刷新（每帧调用，但只在文本真变时写 DOM） */
+var GM_HUD_CACHE={lv:null,score:null,targets:null,ammo:null};
+function gmHudUpdate(){
+  if(!GM_UI.hud)return;
+  var lv=GAME.levelId||'—';
+  var sc=String(stats.score|0);
+  var tg=String(gmTargetsAlive());
+  var am='∞';
+  if(LEVEL_AMMO){
+    var n=0;
+    for(var k in LEVEL_AMMO)if(LEVEL_AMMO[k]>0)n+=LEVEL_AMMO[k];
+    am=String(n);
+  }
+  function set(id,key,val){
+    if(GM_HUD_CACHE[key]===val)return;
+    var e=DD.getElementById(id);
+    if(!e)return;
+    e.textContent=val;
+    if(GM_HUD_CACHE[key]!==null){
+      e.classList.add('gm-bump');
+      setTimeout(function(){ e.classList.remove('gm-bump'); },190);
+    }
+    GM_HUD_CACHE[key]=val;
+  }
+  set('gm-hud-lv','lv',lv);
+  set('gm-hud-score','score',sc);
+  set('gm-hud-targets','targets',tg);
+  set('gm-hud-ammo','ammo',am);
 }
 /* ═══════════════════════════════════════════════════════════════════════ */
 
@@ -17565,6 +17771,18 @@ function gmSpawnTarget(x, y){
 
 /* 每帧扫：谁死了就计数一次（单调累计，不会重复计） */
 function gmTargetCheck(){
+  /* ★v7i-44：**ϕ 的光晕呼吸**（不改 transform —— `place()` 用它做缩放/旋转，
+   *   覆盖会打断字形定位；textShadow 是安全通道） */
+  if(TARGETS.length){
+    var tt=performance.now()/1000;
+    for(var ti=0;ti<TARGETS.length;ti++){
+      var td=TARGETS[ti];
+      if(!td||!td.el)continue;
+      var g=(Math.sin(tt*2.0+ti*1.7)+1)*0.5;            // 0..1
+      td.el.style.textShadow='0 0 '+(2+g*7).toFixed(1)+'px rgba(166,59,47,'
+        +(0.22+g*0.30).toFixed(2)+')';
+    }
+  }
   if(!TARGETS.length)return;
   for(var i=TARGETS.length-1;i>=0;i--){
     var d=TARGETS[i];
@@ -17625,11 +17843,30 @@ function gmShowResult(win, stars, score){
   var s=DD.getElementById('gm-result-stars');
   var c=DD.getElementById('gm-result-score');
   if(t)t.textContent=win?'通关':'失败';
-  if(s)s.textContent=win?('★★★'.slice(0,stars)+'☆☆☆'.slice(0,3-stars)):'☆☆☆';
-  if(c)c.textContent='得分 '+score;
+  /* ★v7i-44：星星**逐个弹出**（gold 实心 = 得到，淡灰 = 未得），比一次性贴一行有仪式感 */
+  if(s){
+    s.innerHTML='';
+    for(var i=0;i<3;i++){
+      var sp=DD.createElement('span');
+      var on=win&&(i<stars);
+      sp.textContent=on?'★':'☆';
+      sp.style.cssText='display:inline-block;'
+        +(on?'color:var(--gm-gold2);animation:gmStarPop .5s cubic-bezier(.22,1.4,.36,1) '
+            +(0.18+i*0.14).toFixed(2)+'s both;'
+           :'opacity:.22;');
+      s.appendChild(sp);
+    }
+  }
   var nx=DD.getElementById('gm-result-next');
-  if(nx)nx.style.display=win?'inline-block':'none';
+  if(nx){
+    /* ★最后一关没有"下一关"（点了也是回选关，不如直接不显示） */
+    var _i=gmLevelIndex(GAME.levelId);
+    var _hasNext=win&&_i>=0&&_i+1<LEVELS.length;
+    nx.style.display=_hasNext?'inline-block':'none';
+  }
   gmScreen('result');
+  /* 分数滚动（在界面切换后起，保证可见） */
+  if(c){ c.textContent='得分 0'; gmCountTo(c, score|0, 780); }
 }
 /* 弹药耗尽判定：本关有限弹药 + 没有剩余 + 场上无飞行弹丸 ⇒ 失败 */
 function gmCheckLose(){
@@ -20949,6 +21186,7 @@ var GM_ITEMS=[
       /* ★v7i-42（P3）：ϕ 消灭计数 + 弹药耗尽判负 */
       gmTargetCheck();
       gmCheckLose();
+      gmHudUpdate();          /* ★v7i-44：游玩 HUD（只在文本真变时写 DOM） */
       /* 玩法层的绘制必须与主程序 `render()` 用**同一套相机变换**，
        * 否则镜头一移开，弹弓与碎块就留在原地、与场景错位。 */
       camTransform(true);
