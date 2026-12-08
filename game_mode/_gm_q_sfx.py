@@ -36,7 +36,7 @@ def main():
     with sync_playwright() as pw:
         br = pw.chromium.launch()
         ctx = br.new_context(viewport={"width": 1200, "height": 760}, device_scale_factor=1)
-        ctx.add_init_script("try{localStorage['sandbox_ui_mode']='desktop';}catch(e){}")
+        ctx.add_init_script("try{localStorage['sandbox_ui_mode']='desktop';window.__gmSkipTitle=true;}catch(e){}")
         pg = ctx.new_page()
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)[:120]))

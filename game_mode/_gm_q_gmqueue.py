@@ -64,7 +64,7 @@ def main():
     with sync_playwright() as pw:
         br = pw.chromium.launch()
         ctx = br.new_context(viewport={"width": 1400, "height": 900}, device_scale_factor=1)
-        ctx.add_init_script("try{localStorage['sandbox_ui_mode']='desktop';}catch(e){}")
+        ctx.add_init_script("try{localStorage['sandbox_ui_mode']='desktop';window.__gmSkipTitle=true;}catch(e){}")
         pg = ctx.new_page()
         pg.goto(URL)
         t = 0

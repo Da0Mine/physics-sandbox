@@ -38,7 +38,7 @@ NIMP = "()=>window.__game.stats.impLog.length"
 with sync_playwright() as p:
     br = p.chromium.launch()
     ctx = br.new_context(viewport={"width": 1400, "height": 900}, device_scale_factor=1)
-    ctx.add_init_script("try{localStorage['sandbox_ui_mode']='desktop';}catch(e){}")
+    ctx.add_init_script("try{localStorage['sandbox_ui_mode']='desktop';window.__gmSkipTitle=true;}catch(e){}")
     ctx.add_init_script("try{window.__gmQueueBypass=true;}catch(e){}")  # v7i-20 测试钩子：绕过待发队列闸门
     pg = ctx.new_page()
     errs = []

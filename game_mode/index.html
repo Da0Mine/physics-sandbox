@@ -17214,6 +17214,7 @@ init();
      *   "属于弹弓旁那一堆、每帧按 `sl.x+_ammoDX` 归位"（见 gameTick §7 的同步段）
      *   ⇒ 物品栏拖出来的东西必须能自由放置，绝不能带这个标记。 */
     B._ammoWhole=true; B._ammoDX=sp.dx;
+    B._ammoId=sp.ammoType||sp.ch;      /* ★v7i-42：扣弹药时用它作 key */
     ammoWhole.push(B);
     return B;
   }
@@ -17236,6 +17237,7 @@ init();
       freeLetter(d, sl.x+sp.dx-CAM.x, groundY-d._ammoDY, 0, 0, 1);
       d.gx=sl.x+sp.dx; d.gy=groundY-d._ammoDY;
       d._ammo=true; d._ammoDX=sp.dx;                  // ★每帧据 `(sl.x, groundY, dx)` 重算世界位
+    d._ammoId=sp.ch;                                /* ★v7i-42：扣弹药 key */
       d.el.classList.add('gm-ammo');                  // 供探针按 DOM 指名道姓地找它（只增不改语义）
       ammo.push(d);
     }
@@ -17276,7 +17278,371 @@ init();
    *   `mc²` / `mv²/r` 是 4~6 个字符宽 —— 统一字号会**溢出槽位压到邻格上**（第一版复核截图
    *   里 `mv²/r` 直接盖住了 `mc²` 的右半边）。槽位保持正方形（"我的世界"那种格子），
    *   让**字**去适配格，而不是让格跟着字变宽。 */
-  var GM_ITEMS=[
+  /* ═══════════════════════════════════════════════════════════════════════
+ * ★★★v7i-40（2026-12-08）**关卡数据层（唯一真源）** —— 游戏化外壳 P1。
+ *   用户：「关卡暂时没必要放东西进去，到时我手动来搭建」⇒ `tower:null` 就不建塔，
+ *   场上只有地面 + 弹药，留空给他手动搭。
+ *   ★加一关只改这个数组；`gmLevelLoad(id)` 是唯一入口。
+ *   · `ammo`   = 本关开局弹药（`GM_ITEMS` 的 id 计数），null = 全部给一份
+ *   · `targets`= ϕ 目标个数（0 = 本关先不放，等用户手搭）
+ *   · `par`    = 三星所需发数
+ *   · `tower`  = 建筑布局；null = 不建
+ * ═══════════════════════════════════════════════════════════════════════ */
+var LEVELS=[
+  {id:'L1', name:'第一关', ammo:null, targets:0, par:3, tower:null},
+  {id:'L2', name:'第二关', ammo:null, targets:0, par:4, tower:null}
+];
+var LEVEL=null;                 /* 当前关（null = 自由沙盒，旧行为） */
+/* 本关弹药计数（id → 剩余）。null 表示不限量（沙盒/旧行为）。 */
+var LEVEL_AMMO=null;
+
+function gmLevelFind(id){
+  for(var i=0;i<LEVELS.length;i++)if(LEVELS[i].id===id)return LEVELS[i];
+  return null;
+}
+/* ★关卡切换的唯一入口：设 LEVEL、清场、重置弹药与统计，然后由调用方切屏幕。
+ *  返回 true = 成功。 */
+function gmLevelLoad(id){
+  var lv=gmLevelFind(id);
+  if(!lv)return false;
+  LEVEL=lv;
+  LEVEL_AMMO=null;
+  if(lv.ammo){
+    LEVEL_AMMO={};
+    for(var k in lv.ammo)if(Object.prototype.hasOwnProperty.call(lv.ammo,k))LEVEL_AMMO[k]=lv.ammo[k]|0;
+  }
+  /* 清场：塔 + 场上散落体 + 队列 + 飞行弹丸（复用既有清理函数） */
+  try{ clearTower(); }catch(_e){}
+  try{ if(typeof gmQueueReset==='function')gmQueueReset(); }catch(_e){}
+  try{ gmTargetsClear(); }catch(_e){}
+  try{ stats.smashed=0; stats.targetsDown=0; stats.shotsUsed=0; stats.score=0; }catch(_e){}
+  /* ★v7i-42：按关卡放 ϕ 目标（`targets` 个数；先沿地面横向铺开，等用户手搭再改） */
+  try{
+    var n=lv.targets|0;
+    for(var ti=0;ti<n;ti++){
+      gmSpawnTarget(sl.x+260+ti*90, groundY-60);
+    }
+  }catch(_e){}
+  return true;
+}
+/* 本关还允许发射吗？（沙盒模式恒 true） */
+function gmAmmoAllowed(){
+  if(!LEVEL_AMMO)return true;
+  for(var k in LEVEL_AMMO)if(LEVEL_AMMO[k]>0)return true;
+  return false;
+}
+/* 发射时扣一发 */
+function gmAmmoConsume(id){
+  if(!LEVEL_AMMO||!id)return;
+  if(LEVEL_AMMO[id]>0)LEVEL_AMMO[id]--;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════ */
+
+/* ═══════════════════════════════════════════════════════════════════════
+ * ★★★v7i-41（2026-12-08）**游戏流程状态机 + 三个覆盖层** —— P2。
+ *   用户：「游戏的全貌还没做，比如开始界面，关卡选择界面」。
+ *
+ *   ★为什么不塞进 `CAM.mode`：那一个是**镜头**状态机（intro/hold/play/follow…），
+ *     和"玩家现在在哪个界面"是两个正交的维度，混在一起会让 38 个既有探针的
+ *     `CAM.mode==='play'` 门全部失真。
+ *   ★`GAME.screen` 是唯一真源：title | levels | playing | result。
+ *   ★非 playing 时不跑装填/弹道（见 `gmGameTick`），避免"界面背后还在发射"。
+ * ═══════════════════════════════════════════════════════════════════════ */
+var GAME={screen:'title', levelId:null, stars:{}, best:{}, unlocked:1};
+window.__gmGame=GAME;                 /* ★探针出口：当前界面/关卡/存档 */
+var GM_UI={title:null, levels:null, result:null};
+
+/* ---- 存档（P2 先立最小可用版，P4 再扩展计分） ---- */
+var GM_SAVE_KEY='gm_save';
+function gmSaveLoad(){
+  try{
+    var raw=localStorage.getItem(GM_SAVE_KEY);
+    if(!raw)return;
+    var o=JSON.parse(raw);
+    if(!o||o.v!==1)return;
+    GAME.stars=o.stars||{};
+    GAME.best=o.best||{};
+    GAME.unlocked=o.unlocked|0||1;
+  }catch(e){}
+}
+function gmSaveStore(){
+  try{
+    localStorage.setItem(GM_SAVE_KEY, JSON.stringify({
+      v:1, stars:GAME.stars, best:GAME.best, unlocked:GAME.unlocked
+    }));
+  }catch(e){}
+}
+function gmSaveClear(){
+  GAME.stars={}; GAME.best={}; GAME.unlocked=1;
+  try{ localStorage.removeItem(GM_SAVE_KEY); }catch(e){}
+}
+
+/* 探针钩子：注入 `window.__gmSkipTitle=true` 直接进 playing（不动既有探针） */
+function gmSkipTitle(){
+  return (typeof window!=='undefined' && window.__gmSkipTitle===true);
+}
+
+function gmUiBase(){
+  return 'position:fixed;inset:0;display:none;flex-direction:column;'
+    +'align-items:center;justify-content:center;gap:22px;'
+    +'background:rgba(247,244,237,0.94);'
+    +'font-family:Georgia,"Times New Roman",serif;color:#26221c;'
+    +'z-index:60;user-select:none;-webkit-user-select:none;';
+}
+function gmBtnCss(){
+  return 'padding:11px 30px;border-radius:13px;border:1.5px solid rgba(38,34,28,0.28);'
+    +'background:rgba(255,253,248,0.95);box-shadow:0 3px 10px rgba(38,34,28,0.10);'
+    +'font-family:inherit;font-size:19px;color:#26221c;cursor:pointer;'
+    +'min-width:150px;text-align:center;';
+}
+
+function gmMakeOverlay(id, css){
+  var d=DD.createElement('div');
+  d.id=id;
+  d.style.cssText=css;
+  DD.body.appendChild(d);
+  return d;
+}
+
+function gmBuildUi(){
+  if(GM_UI.title&&GM_UI.title.parentNode)return;
+  /* ---- 开始界面 ---- */
+  var t=gmMakeOverlay('gm-title', gmUiBase());
+  t.innerHTML=''
+    +'<div style="font-size:46px;letter-spacing:2px;">物理沙盒</div>'
+    +'<div style="font-size:15px;opacity:.62;margin-top:-12px;">弹弓 · 表达式 · 打碎一切</div>'
+    +'<button id="gm-title-start" style="'+gmBtnCss()+'margin-top:10px;">开始游戏</button>'
+    +'<button id="gm-title-clear" style="'+gmBtnCss()+'font-size:15px;min-width:120px;opacity:.75;">清除进度</button>';
+  GM_UI.title=t;
+
+  /* ---- 关卡选择 ---- */
+  var l=gmMakeOverlay('gm-levels', gmUiBase());
+  l.innerHTML=''
+    +'<div style="font-size:30px;letter-spacing:1px;">选择关卡</div>'
+    +'<div id="gm-levels-grid" style="display:flex;gap:16px;flex-wrap:wrap;'
+    +'justify-content:center;max-width:640px;"></div>'
+    +'<button id="gm-levels-back" style="'+gmBtnCss()+'font-size:15px;min-width:110px;opacity:.75;">返回</button>';
+  GM_UI.levels=l;
+
+  /* ---- 结算 ---- */
+  var r=gmMakeOverlay('gm-result', gmUiBase());
+  r.innerHTML=''
+    +'<div id="gm-result-title" style="font-size:34px;letter-spacing:1px;">通关</div>'
+    +'<div id="gm-result-stars" style="font-size:34px;letter-spacing:6px;color:#c8a03c;">★★★</div>'
+    +'<div id="gm-result-score" style="font-size:19px;opacity:.8;">得分 0</div>'
+    +'<div style="display:flex;gap:14px;margin-top:8px;flex-wrap:wrap;justify-content:center;">'
+    +'<button id="gm-result-retry" style="'+gmBtnCss()+'font-size:16px;min-width:110px;">重试</button>'
+    +'<button id="gm-result-next" style="'+gmBtnCss()+'font-size:16px;min-width:110px;">下一关</button>'
+    +'<button id="gm-result-back" style="'+gmBtnCss()+'font-size:16px;min-width:110px;">选关</button>'
+    +'</div>';
+  GM_UI.result=r;
+
+  /* ---- 事件（pointerdown，与物品栏一致，避免触屏 300ms 延迟） ---- */
+  function on(id, fn){
+    var e=DD.getElementById(id);
+    if(e)e.addEventListener('pointerdown', function(ev){ ev.preventDefault(); fn(); }, false);
+  }
+  on('gm-title-start', function(){ gmScreen('levels'); });
+  on('gm-title-clear', function(){ gmSaveClear(); gmRenderLevels(); });
+  on('gm-levels-back', function(){ gmScreen('title'); });
+  on('gm-result-back', function(){ gmScreen('levels'); });
+  on('gm-result-retry', function(){ if(GAME.levelId)gmStartLevel(GAME.levelId); });
+  on('gm-result-next', function(){
+    var i=gmLevelIndex(GAME.levelId);
+    if(i>=0&&i+1<LEVELS.length)gmStartLevel(LEVELS[i+1].id);
+    else gmScreen('levels');
+  });
+}
+
+function gmLevelIndex(id){
+  for(var i=0;i<LEVELS.length;i++)if(LEVELS[i].id===id)return i;
+  return -1;
+}
+
+/* ★v7i-41（P2）：**启动收尾** —— 建 UI + 决定首屏。由 `gameTick` 第一帧调用，
+ *   必须在"世界已建好"之后（建塔/弹药/物品栏都在 gameTick 里）。 */
+function gmBoot(){
+  GAME._booted=true;
+  if(!GM_UI.title)gmBuildUi();
+  gmSaveLoad();
+  if(gmSkipTitle()){ GAME.screen='playing'; gmScreen('playing'); }
+  else gmScreen('title');
+}
+/* ★唯一的界面切换入口 */
+function gmScreen(name){
+  GAME.screen=name;
+  if(!GM_UI.title)gmBuildUi();
+  var show={title:GM_UI.title, levels:GM_UI.levels, result:GM_UI.result};
+  for(var k in show){ if(show[k])show[k].style.display=(k===name)?'flex':'none'; }
+  /* 非 playing：藏起物品栏（它属于游玩界面） */
+  if(GM_BAR)GM_BAR.style.display=(name==='playing')?'flex':'none';
+  if(name==='levels')gmRenderLevels();
+}
+
+/* 开始某一关 */
+function gmStartLevel(id){
+  GAME.levelId=id;
+  gmLevelLoad(id);
+  gmScreen('playing');
+}
+
+/* 关卡格子（含锁定态与星数） */
+function gmRenderLevels(){
+  var grid=DD.getElementById('gm-levels-grid');
+  if(!grid)return;
+  grid.innerHTML='';
+  for(var i=0;i<LEVELS.length;i++){
+    var lv=LEVELS[i];
+    var locked=(i+1)>GAME.unlocked;
+    var st=GAME.stars[lv.id]|0;
+    var stars='';
+    for(var s=0;s<3;s++)stars+=(s<st?'★':'☆');
+    var b=DD.createElement('button');
+    b.style.cssText=gmBtnCss()+'min-width:118px;padding:16px 12px;'
+      +(locked?'opacity:.38;cursor:default;':'');
+    b.innerHTML='<div style="font-size:22px;">'+lv.id+'</div>'
+      +'<div style="font-size:13px;opacity:.7;margin-top:4px;">'+lv.name+'</div>'
+      +'<div style="font-size:15px;letter-spacing:3px;color:#c8a03c;margin-top:6px;">'
+      +(locked?'🔒':stars)+'</div>';
+    if(!locked)(function(id){
+      b.addEventListener('pointerdown', function(ev){ ev.preventDefault(); gmStartLevel(id); }, false);
+    })(lv.id);
+    grid.appendChild(b);
+  }
+}
+/* ═══════════════════════════════════════════════════════════════════════ */
+
+/* ═══════════════════════════════════════════════════════════════════════
+ * ★★★v7i-42（2026-12-08）**ϕ 目标（"猪"）** —— P3。
+ *   用户：「具体放到那边需要被打掉的东西就是字符 **ϕ**，他就相当于是**捣蛋猪**一样」。
+ *
+ *   设计要点：
+ *   · ϕ 是**自由字符**（走 `GD()` 那套字形 + DOM），不是整颗体 —— 因为它要能"被打碎"，
+ *     而字符本来就有被撞飞/被爆炸消灭的链路。
+ *   · 打标记 `_target=true`，**不进** `GM_ITEMS`、**不进** GMQ 队列、**不算**弹药。
+ *   · 消灭口径：字符 `dead` 时计一次（`gmTargetCheck`），由主循环每帧扫一次。
+ *   · 全部消灭 ⇒ 通关（`gmWin()`）。
+ * ═══════════════════════════════════════════════════════════════════════ */
+var TARGETS=[];          /* 场上存活的 ϕ */
+var TARGET_DOWN=0;       /* 本关已消灭数 */
+/* ★v7i-42：探针出口（只读） */
+window.__gmTargets=function(){
+  return TARGETS.map(function(d){
+    return {x:Math.round(d.wx||0), y:Math.round(d.wy||0), dead:!!d.dead};
+  });
+};
+window.__gmSpawnTarget=function(x,y){ return gmSpawnTarget(x,y); };
+window.__gmTargetCount=function(){ return {alive:TARGETS.length, down:TARGET_DOWN}; };
+/* ★测试钩子：让第 i 个 ϕ "被打掉"（走与真实死亡同一条计数路径） */
+window.__gmKillTarget=function(i){
+  var d=TARGETS[i|0];
+  if(!d)return false;
+  d.dead=true;
+  if(d.el&&d.el.parentNode)d.el.parentNode.removeChild(d.el);
+  return true;
+};
+/* ★测试钩子：走真实入口开始关卡 */
+window.__gmStartLevel=function(id){ gmStartLevel(id); };
+
+function gmSpawnTarget(x, y){
+  var d=GD('ϕ');
+  if(!d||!d.el)return null;
+  d._target=true;
+  d.cat=1;
+  /* 与弹药区分：暗红描边 + 稍大字号，让它一眼是"目标"而不是可发射物 */
+  try{
+    d.el.style.color='#a63b2f';
+    d.el.style.textShadow='0 0 0 #a63b2f';
+  }catch(e){}
+  d._tdy=ammoDy(d);
+  d.wx=x; d.wy=y;
+  d.state='free';
+  placeLetter(d);
+  TARGETS.push(d);
+  return d;
+}
+
+/* 每帧扫：谁死了就计数一次（单调累计，不会重复计） */
+function gmTargetCheck(){
+  if(!TARGETS.length)return;
+  for(var i=TARGETS.length-1;i>=0;i--){
+    var d=TARGETS[i];
+    if(!d)continue;
+    if(d.dead||!d.el||!d.el.parentNode){
+      /* ★★v7i-42：**必须先 splice 再判胜负** —— 原来 `gmAfterTarget()` 在删除前调用，
+       *   那时 `TARGETS.length` 还是 1 ⇒ `gmTargetsAlive()===0` 永远不成立 ⇒ 通关永不触发
+       *   （实测：两个 ϕ 全灭后 down=2/score=200，界面却停在 playing）。 */
+      TARGETS.splice(i,1);
+      if(!d._tdCounted){ d._tdCounted=true; TARGET_DOWN++; stats.targetsDown=TARGET_DOWN;
+        stats.score+=100; gmAfterTarget(); }
+    }
+  }
+}
+function gmTargetsAlive(){ return TARGETS.length; }
+function gmTargetsClear(){ TARGETS.length=0; TARGET_DOWN=0; stats.targetsDown=0; }
+
+/* 消灭一个之后：判胜负 */
+function gmAfterTarget(){
+  if(gmTargetsAlive()===0 && GAME.screen==='playing')gmWin();
+}
+
+/* ---- 胜负 ---- */
+function gmStarsFor(shotsUsed){
+  var par=(LEVEL&&LEVEL.par)||3;
+  if(shotsUsed<=par)return 3;
+  if(shotsUsed<=par+2)return 2;
+  return 1;
+}
+function gmWin(){
+  if(GAME.screen!=='playing')return;
+  var stars=gmStarsFor(stats.shotsUsed);
+  /* ★v7i-43（P4）：**省弹奖励 + 通关奖励**（公式见 FORK）。
+   *   省弹 = max(0, par − 已发射) × 50；通关且还有弹药 = +200。 */
+  var par=(LEVEL&&LEVEL.par)||3;
+  var save=(par-stats.shotsUsed); if(save<0)save=0;
+  stats.score+=save*50;
+  if(gmAmmoAllowed())stats.score+=200;
+  var sc=stats.score;
+  /* 存档：取最好成绩 */
+  var id=GAME.levelId;
+  if(id){
+    if((GAME.stars[id]|0)<stars)GAME.stars[id]=stars;
+    if((GAME.best[id]|0)<sc)GAME.best[id]=sc;
+    var idx=gmLevelIndex(id);
+    if(idx+1>=GAME.unlocked&&idx+1<LEVELS.length)GAME.unlocked=idx+2;
+    gmSaveStore();
+  }
+  gmShowResult(true, stars, sc);
+}
+function gmLose(){
+  if(GAME.screen!=='playing')return;
+  gmShowResult(false, 0, stats.score);
+}
+function gmShowResult(win, stars, score){
+  if(!GM_UI.result)gmBuildUi();
+  var t=DD.getElementById('gm-result-title');
+  var s=DD.getElementById('gm-result-stars');
+  var c=DD.getElementById('gm-result-score');
+  if(t)t.textContent=win?'通关':'失败';
+  if(s)s.textContent=win?('★★★'.slice(0,stars)+'☆☆☆'.slice(0,3-stars)):'☆☆☆';
+  if(c)c.textContent='得分 '+score;
+  var nx=DD.getElementById('gm-result-next');
+  if(nx)nx.style.display=win?'inline-block':'none';
+  gmScreen('result');
+}
+/* 弹药耗尽判定：本关有限弹药 + 没有剩余 + 场上无飞行弹丸 ⇒ 失败 */
+function gmCheckLose(){
+  if(GAME.screen!=='playing')return;
+  if(!LEVEL_AMMO)return;
+  if(gmAmmoAllowed())return;
+  if(shots&&shots.length)return;
+  if(GM_BAR===null)return;
+  gmLose();
+}
+/* ═══════════════════════════════════════════════════════════════════════ */
+
+var GM_ITEMS=[
     {id:'m',    ch:'m',  html:'m', fs:26},
     {id:'M',    ch:'M',  html:'M', fs:26},
     {id:'mc2',  whole:1, ammoType:'mc2', html:'mc<sup>2</sup>', fs:22},
@@ -18113,6 +18479,7 @@ init();
       if(!d||d.dead)continue;
       if(d.state!=='free'&&d.state!=='grab')continue;
       if(d._shot)continue;
+      if(d._target)continue;          /* ★v7i-42：ϕ 是"猪"，不是弹药 —— 绝不入队 */
       if(shots.indexOf(d)>=0)continue;
       if(!d.wx||!d.wy)continue;
       cand.push(d);
@@ -18163,6 +18530,17 @@ init();
     GMQ.born=true;
     return true;
   }
+  /* ★v7i-40：队列重置（关卡切换用）—— 清掉所有成员标记并允许重建。 */
+  function gmQueueReset(){
+    for(var i=0;i<GMQ.list.length;i++){
+      var q=GMQ.list[i];
+      if(!q)continue;
+      q._q=false; q._qState=null; q._qHome=null; q._qLock=null; q._idleOff=null;
+      if(q._qBody){ q._qBody=false; }
+    }
+    GMQ.list=[]; GMQ.loaded=null; GMQ.hop=null; GMQ.born=false;
+  }
+  window.__gmQueueReset=gmQueueReset;
   /* 外层（抓取分支）调用：这个字符现在**禁止被抓**吗？ */
   GMQ.blocks=function(d){
     if(!d||!d._q)return false;
@@ -18588,6 +18966,9 @@ init();
       var WB=LB;
       var _isMv2r=!!(WB._ammoMv2r||isMv2rBomb(WB));
       WB._ammoWhole=false;
+    /* ★v7i-42（P3）：整颗体发射也计一发 */
+    try{ stats.shotsUsed=(stats.shotsUsed|0)+1;
+         gmAmmoConsume(WB._ammoId||(WB._ammoMv2r?'mv2r':'mc2')); }catch(_e){}
     gmQueueOnLaunched(WB);           /* ★v7i-29 组合体发射 ⇒ 出队、下一个补位 */
       WB._wholeCtl=true;
       if(_isMv2r){
@@ -18683,6 +19064,8 @@ init();
     var _lx=p.x+CAM.x, _ly=p.y;
     freeLetter(L,_lx,_ly,0,0,1);                    // 同一个字符就地转成自由字符（不另造一个）
     L._shot=true; L.gx=_lx; L.gy=_ly; L.gvx=0; L.gvy=0;
+    /* ★v7i-42（P3）：发射计数 + 扣弹药（计分/星级/判负都依赖它） */
+    try{ stats.shotsUsed=(stats.shotsUsed|0)+1; gmAmmoConsume(L._ammoId||L.ch); }catch(_e){}
     sfxPlay('launch');                                    /* ★v7i-29 弹弓释放（Freesound Slingshot） */
     L._charge=chargeInit(p,pull);                   // ★蓄能段状态（末速仍 = pull·LAUNCH_K）
     /* ★★第八批-续（#35）：**复用旧弹丸时必须清掉"停演"状态**。
@@ -19713,6 +20096,8 @@ init();
 
   /* ★[外移 NM-0247] 原 L21895-21912（18 行）→ NOTES_MOVED.md ｜ 首行：/ * ---- 5) 散架消失（**撞击速度**判据） ---- */
   var stats={maxPk:0,smashed:0,peakEver:0,lastHit:0,shardsMade:0,lastShards:0,
+  /* ★v7i-40（游戏化外壳）：计分三件套 */
+  score:0, targetsDown:0, shotsUsed:0,
              impacts:0,maxRel:0,shotGone:0,
              /* ★第八批（#34）：**M 分裂次数**（单调累计量 —— 与 `shardsMade` 同一个理由：
               *   探针读"当前存活数"会被取数相位抽到，累计量不会）。 */
@@ -20384,6 +20769,12 @@ init();
        *     增量只有 ≈3.4 ⇒ 真实 `dt` ≈2.9ms）。换口径后"少跑子步"仍会被抓住（真截断时
        *     `Δspin` 变小），但帧率抖动不再污染。 */
       if(typeof stats==='object'&&stats)stats.tickDt=dt;
+      /* ★★★v7i-41（P2）：**非游玩界面只画不动** —— 标题/选关/结算时跳过装填与弹道，
+       *   避免"界面背后还在发射/补位"。镜头照旧推进（让开场动画在 playing 内播完）。
+       *   ★★但**世界与 UI 必须先建好**（`spawnAmmo/buildItemBar/建塔` 都在后面），
+       *     否则这里 return 会让它们永远不执行 —— 实测标题界面根本不出、物品栏也 missing。 */
+      if(!GAME._booted)gmBoot();
+      if(GAME.screen!=='playing'){ stepCam(dt); return; }
       var frozen=(typeof TIME_SCALE==='number')&&TIME_SCALE<=0;
       /* 可碎方块：记速度（散架判据的唯一速度真源）+ 打 mb→B 反查标记（碰撞回调用）。 */
       trackVel(dt);
@@ -20403,13 +20794,19 @@ init();
       unboundWalls();                              // §6c 删上/左右物理墙（幂等，只生效一次）
       /* ★首帧建塔（§9 已把启动时的建塔挪到这里）：`buildTower` 返回 0 = 世界还没就绪，
        *   保留 firstBuild 下帧重试 —— 绝不允许"塔建在虚空上/墙里"这一帧发生。 */
-      if(firstBuild){ if(buildTower()>0){firstBuild=false;
-        BOOT.groundW=Math.round(MW.ground.bounds.max.x-MW.ground.bounds.min.x);} }
+      /* ★v7i-40：**按关卡决定建不建塔** —— `LEVEL.tower===null` ⇒ 不建（用户手动搭）；
+       *   `LEVEL` 为 null（自由沙盒/旧行为）⇒ 照旧建默认塔。 */
+      if(firstBuild){
+        if(LEVEL&&LEVEL.tower===null){ firstBuild=false; }
+        else if(buildTower()>0){ firstBuild=false;
+          BOOT.groundW=Math.round(MW.ground.bounds.max.x-MW.ground.bounds.min.x);} }
       /* ★第十批 ③：弹弓旁的初始弹药（幂等，只造一次；不依赖 `MW`，所以放在建塔之外）。 */
       spawnAmmo();
       /* ★★需求⑯：底部物品栏（幂等，只建一次 DOM）。放在这里与 `spawnAmmo()` 同一段 ——
        *   两者都是"弹药入口"，一个造实体、一个造槽位，读起来是一件事的两半。 */
       buildItemBar();
+    /* ★v7i-41（P2）：启动收尾（UI + 首屏）已抽到 `gmBoot()`，由 gameTick 的第一帧调用 ——
+     *   见那里"非游玩界面只画不动"的注释（在这里做会被上面的 return 跳过）。 */
       if(!frozen){stepStackFrict(dt);stepShots(dt);if(!colHookOK)smashByPeak();stepSmash();stepShards(dt);}
       /* 视角在**物理之后**推进：follow 阶段要用本帧最新的弹丸位置，先用旧位置会慢半拍。 */
       stepCam(dt);
@@ -20549,6 +20946,9 @@ init();
       gmIdleTick(dt);
       /* ★v7i-30：飞行风声兜底（没有"还在飞"的弹丸就停，覆盖撞碎/超时/引爆等没走落地的路径） */
       sfxFlightGuard();
+      /* ★v7i-42（P3）：ϕ 消灭计数 + 弹药耗尽判负 */
+      gmTargetCheck();
+      gmCheckLose();
       /* 玩法层的绘制必须与主程序 `render()` 用**同一套相机变换**，
        * 否则镜头一移开，弹弓与碎块就留在原地、与场景错位。 */
       camTransform(true);
@@ -20897,6 +21297,13 @@ init();
                    return o;},
                  /* 诊断/调参出口：换一种建筑布局重搭（探针据此扫参数，不必改产品）。 */
                  rebuild:function(opt){clearTower();return buildTower(opt);},
+  /* ★v7i-40（游戏化外壳 P1）：关卡数据层出口 */
+  levels:function(){return LEVELS;},
+  level:function(){return LEVEL;},
+  levelLoad:function(id){return gmLevelLoad(id);},
+  ammoLeft:function(){return LEVEL_AMMO?JSON.parse(JSON.stringify(LEVEL_AMMO)):null;},
+  scoreStats:function(){return {score:stats.score,targetsDown:stats.targetsDown,
+                                shotsUsed:stats.shotsUsed,smashed:stats.smashed};},
                  /* ★★第十批 ⑦：画笔填充的**只读出口**。尺子要能独立核算
                   *  「填了几块、每块在哪、什么形状、多大」—— 绝不能从截图数块数（那不算数）。
                   *  · `fillN` / `items` = 填充块（`_fill`，同时是 `_fragile`）；

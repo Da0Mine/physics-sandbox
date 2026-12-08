@@ -144,6 +144,7 @@ def run(mod=None, tag_suffix=""):
         if mod:
             ctx.add_init_script("try{localStorage['sandbox_ui_mode']='%s';}catch(e){}" % mod)
             ctx.add_init_script("try{window.__gmQueueBypass=true;}catch(e){}")  # v7i-20 测试钩子
+        ctx.add_init_script("try{window.__gmSkipTitle=true;}catch(e){}")  # v7i-43 跳过开始界面
         pg = ctx.new_page()
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
