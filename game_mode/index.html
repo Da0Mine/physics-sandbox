@@ -17349,7 +17349,7 @@ function gmAmmoConsume(id){
  *   ★`GAME.screen` 是唯一真源：title | levels | playing | result。
  *   ★非 playing 时不跑装填/弹道（见 `gmGameTick`），避免"界面背后还在发射"。
  * ═══════════════════════════════════════════════════════════════════════ */
-var GAME={screen:'title', levelId:null, stars:{}, best:{}, unlocked:1};
+var GAME={screen:'title', levelId:null, stars:{}, best:{}, unlocked:1, paused:false};
 window.__gmGame=GAME;                 /* ★探针出口：当前界面/关卡/存档 */
 var GM_UI={title:null, levels:null, result:null, hud:null};
 
@@ -17480,7 +17480,41 @@ function gmInjectCss(){
 '#gm-hud .gm-hv{font-size:17px;min-width:1.5em;text-align:right;',
 '  transition:color .2s,transform .2s;font-variant-numeric:tabular-nums;}',
 '#gm-hud .gm-hv.gm-bump{color:var(--gm-gold);transform:scale(1.22);}',
-'#gm-hud .gm-sep{width:1px;height:18px;background:rgba(42,37,30,.14);}'
+'#gm-hud .gm-sep{width:1px;height:18px;background:rgba(42,37,30,.14);}',
+/* ---- v7i-45 游戏基础功能：暂停 / 设置 / 确认 / 引导 / 错误 ---- */
+'.gm-dim{position:fixed;inset:0;display:none;z-index:80;align-items:center;justify-content:center;',
+'  background:rgba(38,34,28,.34);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);}',
+'.gm-dim.gm-on{display:flex;animation:gmFade .22s ease both;}',
+'.gm-panel{min-width:330px;max-width:92vw;padding:28px 34px;border-radius:18px;',
+'  background:linear-gradient(180deg,#fffdf8,#f6f1e6);border:1.5px solid rgba(42,37,30,.16);',
+'  box-shadow:0 18px 50px rgba(42,37,30,.22);display:flex;flex-direction:column;',
+'  align-items:center;gap:14px;font-family:Georgia,"Songti SC",serif;color:var(--gm-ink);}',
+'.gm-ptitle{font-size:23px;letter-spacing:.1em;}',
+'.gm-pmsg{font-size:13.5px;color:var(--gm-ink2);text-align:center;line-height:1.75;max-width:310px;}',
+'.gm-srow{display:flex;align-items:center;justify-content:space-between;gap:20px;width:100%;',
+'  padding:9px 2px;border-bottom:1px solid rgba(42,37,30,.08);}',
+'.gm-srow:last-of-type{border-bottom:0;}',
+'.gm-sk{font-size:14px;letter-spacing:.06em;}',
+'.gm-seg{display:flex;flex:0 0 auto;border:1.2px solid rgba(42,37,30,.2);border-radius:10px;overflow:hidden;}',
+'.gm-seg button{border:0;background:transparent;font:inherit;font-size:13px;min-width:60px;',
+'  padding:6px 12px;cursor:pointer;color:var(--gm-ink2);transition:background .16s,color .16s;}',
+'.gm-seg button.gm-sel{background:var(--gm-ink);color:#fbf8f1;}',
+'.gm-danger{color:#a63b2f;}',
+'.gm-guide{position:fixed;left:50%;bottom:112px;transform:translateX(-50%);z-index:70;',
+'  display:none;align-items:center;gap:14px;padding:12px 20px;border-radius:14px;',
+'  background:rgba(255,253,248,.95);border:1.5px solid rgba(184,145,47,.45);',
+'  box-shadow:0 10px 30px rgba(42,37,30,.16);font-family:Georgia,serif;font-size:14.5px;',
+'  color:var(--gm-ink);white-space:nowrap;}',
+'.gm-guide.gm-on{display:flex;animation:gmRise .4s cubic-bezier(.22,1,.36,1) both;}',
+'.gm-guide b{font-weight:400;color:var(--gm-gold);}',
+'.gm-err{position:fixed;right:18px;bottom:18px;z-index:90;max-width:440px;padding:12px 16px;',
+'  border-radius:12px;background:rgba(150,52,42,.95);color:#fff;font:12.5px/1.55 monospace;',
+'  box-shadow:0 10px 26px rgba(0,0,0,.25);display:none;white-space:pre-wrap;}',
+'.gm-err.gm-on{display:block;animation:gmRise .3s ease both;}',
+'#gm-hud .gm-pbtn{pointer-events:auto;cursor:pointer;border:0;background:transparent;',
+'  font:inherit;font-size:14px;color:var(--gm-ink2);padding:2px 5px;border-radius:6px;',
+'  transition:background .16s,color .16s;}',
+'#gm-hud .gm-pbtn:hover{background:rgba(42,37,30,.08);color:var(--gm-ink);}'
   ].join('\n');
   (DD.head||DD.documentElement).appendChild(st);
 }
@@ -17579,9 +17613,74 @@ function gmBuildUi(){
     +'<div class="gm-sep"></div>'
     +'<div class="gm-h"><span class="gm-hk">ϕ</span><span class="gm-hv" id="gm-hud-targets">0</span></div>'
     +'<div class="gm-sep"></div>'
-    +'<div class="gm-h"><span class="gm-hk">弹药</span><span class="gm-hv" id="gm-hud-ammo">∞</span></div>';
+    +'<div class="gm-h"><span class="gm-hk">弹药</span><span class="gm-hv" id="gm-hud-ammo">∞</span></div>'
+    +'<div class="gm-sep"></div>'
+    +'<button class="gm-pbtn" id="gm-hud-pause" title="暂停 (Esc)">❚❚</button>';
   DD.body.appendChild(h);
   GM_UI.hud=h;
+
+  /* ---------- 暂停菜单 ---------- */
+  var p=DD.createElement('div');
+  p.id='gm-pause'; p.className='gm-dim';
+  p.innerHTML=''
+    +'<div class="gm-panel">'
+    +'<div class="gm-ptitle">已暂停</div>'
+    +'<button id="gm-pause-resume" class="gm-btn" style="min-width:200px;">继续游戏</button>'
+    +'<button id="gm-pause-retry" class="gm-btn" style="min-width:200px;font-size:16px;">重玩本关</button>'
+    +'<button id="gm-pause-settings" class="gm-btn" style="min-width:200px;font-size:16px;">设置</button>'
+    +'<button id="gm-pause-quit" class="gm-btn gm-ghost" style="min-width:200px;">返回选关</button>'
+    +'</div>';
+  DD.body.appendChild(p);
+  GM_UI.pause=p;
+
+  /* ---------- 设置 ---------- */
+  var se=DD.createElement('div');
+  se.id='gm-settings'; se.className='gm-dim';
+  se.innerHTML=''
+    +'<div class="gm-panel">'
+    +'<div class="gm-ptitle">设置</div>'
+    +'<div class="gm-srow"><span class="gm-sk">控制方式</span>'
+    +'<span class="gm-seg">'
+    +'<button id="gm-ctl-desktop" data-m="desktop">鼠标</button>'
+    +'<button id="gm-ctl-touch" data-m="touch">触屏</button>'
+    +'</span></div>'
+    +'<div class="gm-srow"><span class="gm-sk gm-danger">重置全部进度</span>'
+    +'<button id="gm-set-reset" class="gm-btn gm-ghost gm-danger" '
+    +'style="min-width:88px;font-size:13px;padding:6px 14px;">重置</button></div>'
+    +'<button id="gm-set-back" class="gm-btn" style="min-width:200px;margin-top:6px;">返回</button>'
+    +'</div>';
+  DD.body.appendChild(se);
+  GM_UI.settings=se;
+
+  /* ---------- 通用确认框 ---------- */
+  var cf=DD.createElement('div');
+  cf.id='gm-confirm'; cf.className='gm-dim';
+  cf.style.zIndex='85';
+  cf.innerHTML=''
+    +'<div class="gm-panel">'
+    +'<div class="gm-ptitle" id="gm-confirm-title">确认</div>'
+    +'<div class="gm-pmsg" id="gm-confirm-msg"></div>'
+    +'<div style="display:flex;gap:12px;margin-top:6px;">'
+    +'<button id="gm-confirm-no" class="gm-btn gm-ghost" style="min-width:104px;">取消</button>'
+    +'<button id="gm-confirm-yes" class="gm-btn" style="min-width:104px;">确定</button>'
+    +'</div></div>';
+  DD.body.appendChild(cf);
+  GM_UI.confirm=cf;
+
+  /* ---------- 首次引导 ---------- */
+  var gd=DD.createElement('div');
+  gd.id='gm-guide'; gd.className='gm-guide';
+  gd.innerHTML='<span>拖动弹弓上的字符拉弓，<b>松手发射</b>；打碎全部 <b>ϕ</b> 即通关。</span>'
+    +'<button id="gm-guide-ok" class="gm-btn gm-ghost" '
+    +'style="min-width:72px;font-size:13px;padding:6px 12px;">知道了</button>';
+  DD.body.appendChild(gd);
+  GM_UI.guide=gd;
+
+  /* ---------- 错误提示（全局兜底） ---------- */
+  var er=DD.createElement('div');
+  er.id='gm-err'; er.className='gm-err';
+  DD.body.appendChild(er);
+  GM_UI.err=er;
 
   /* ---------- 事件 ---------- */
   function on(id, fn){
@@ -17589,7 +17688,7 @@ function gmBuildUi(){
     if(e)e.addEventListener('pointerdown', function(ev){ ev.preventDefault(); fn(); }, false);
   }
   on('gm-title-start', function(){ gmScreen('levels'); });
-  on('gm-title-clear', function(){ gmSaveClear(); gmRenderLevels(); });
+  on('gm-title-clear', function(){ gmSaveClear(); gmRenderLevels(); gmTitleProgress(); });
   on('gm-levels-back', function(){ gmScreen('title'); });
   on('gm-result-back', function(){ gmScreen('levels'); });
   on('gm-result-retry', function(){ if(GAME.levelId)gmStartLevel(GAME.levelId); });
@@ -17597,6 +17696,32 @@ function gmBuildUi(){
     var i=gmLevelIndex(GAME.levelId);
     if(i>=0&&i+1<LEVELS.length)gmStartLevel(LEVELS[i+1].id);
     else gmScreen('levels');
+  });
+  /* ---- v7i-45 基础功能 ---- */
+  on('gm-hud-pause', function(){ gmPause(true); });
+  on('gm-pause-resume', function(){ gmPause(false); });
+  on('gm-pause-retry', function(){ gmPause(false); if(GAME.levelId)gmStartLevel(GAME.levelId); });
+  on('gm-pause-settings', function(){ gmOpenSettings(); });
+  on('gm-pause-quit', function(){
+    gmConfirm('返回选关','本关进度不会保存，确定离开吗？', function(){
+      gmPause(false); gmScreen('levels');
+    });
+  });
+  on('gm-set-back', function(){ gmCloseSettings(); });
+  on('gm-set-reset', function(){
+    gmConfirm('重置全部进度','将清空所有关卡的星数与最高分，且不可恢复。确定吗？', function(){
+      gmSaveClear(); gmRenderLevels(); gmTitleProgress();
+      gmCloseSettings();
+      if(GAME.screen==='playing')gmStartLevel(GAME.levelId);
+    });
+  });
+  on('gm-ctl-desktop', function(){ gmSetCtl('desktop'); });
+  on('gm-ctl-touch', function(){ gmSetCtl('touch'); });
+  on('gm-guide-ok', function(){ gmGuideClose(); });
+  on('gm-confirm-no', function(){ gmConfirmClose(); });
+  on('gm-confirm-yes', function(){
+    var f=GAME._confirmYes; gmConfirmClose();
+    if(typeof f==='function')f();
   });
 }
 
@@ -17610,12 +17735,15 @@ function gmLevelIndex(id){
 function gmBoot(){
   GAME._booted=true;
   if(!GM_UI.title)gmBuildUi();
+  gmBindKeys();                 /* ★v7i-45：快捷键 + 全局错误兜底 */
   gmSaveLoad();
   if(gmSkipTitle()){ GAME.screen='playing'; gmScreen('playing'); }
   else gmScreen('title');
 }
 /* ★唯一的界面切换入口 */
 function gmScreen(name){
+  /* ★v7i-45：离开游玩界面 ⇒ 强制解除暂停（否则 TIME_SCALE 停在 0，整个世界冻住） */
+  if(name!=='playing'&&GAME.paused)gmPause(false);
   GAME.screen=name;
   if(!GM_UI.title)gmBuildUi();
   var show={title:GM_UI.title, levels:GM_UI.levels, result:GM_UI.result};
@@ -17638,6 +17766,15 @@ function gmScreen(name){
   if(name==='levels')gmRenderLevels();
   if(name==='title')gmTitleProgress();
   gmHudUpdate();
+  /* ★v7i-45：窗口标题跟着界面走（任何一款游戏都该有的基础反馈） */
+  try{
+    if(name==='playing'){
+      var lv=gmLevelFind(GAME.levelId);
+      DD.title=(lv?lv.name+' · ':'')+'物理沙盒';
+    }else if(name==='result'){ DD.title='结算 · 物理沙盒'; }
+    else if(name==='levels'){ DD.title='选择关卡 · 物理沙盒'; }
+    else{ DD.title='物理沙盒'; }
+  }catch(e){}
 }
 
 /* 开始界面的进度一行：「★ 已获星数 / 总星数」 */
@@ -17656,7 +17793,9 @@ function gmTitleProgress(){
 function gmStartLevel(id){
   GAME.levelId=id;
   gmLevelLoad(id);
+  GAME.paused=false;
   gmScreen('playing');
+  gmGuideShow();               /* ★首次游玩给操作引导（只出现一次） */
 }
 
 /* 关卡格子（含锁定态与星数） */
@@ -17717,6 +17856,137 @@ function gmHudUpdate(){
   set('gm-hud-targets','targets',tg);
   set('gm-hud-ammo','ammo',am);
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+ * ★★★v7i-45（2026-12-08）**游戏基础功能** —— 用户：「一款游戏是包含很多基础功能的，
+ *   你是不是得好好想想，并且加上」。
+ *
+ *   补的是"任何一款完整游戏都该有、但外壳此前没有"的六件事：
+ *     ① 暂停（Esc / HUD 按钮，真暂停：压世界时间倍率）
+ *     ② 设置（控制方式、重置进度）
+ *     ③ 通用确认框（破坏性操作二次确认）
+ *     ④ 首次操作引导
+ *     ⑤ 键盘快捷键（Esc / R / Enter）
+ *     ⑥ 全局错误兜底提示（不白屏）
+ * ═══════════════════════════════════════════════════════════════════════ */
+var GM_PAUSE_TS=null, GM_ERR_T=null;
+
+function gmModalOn(el){ return !!(el&&el.classList&&el.classList.contains('gm-on')); }
+function gmAnyModal(){
+  return gmModalOn(GM_UI.pause)||gmModalOn(GM_UI.settings)||gmModalOn(GM_UI.confirm);
+}
+
+/* ① 暂停 / 继续（真暂停：`TIME_SCALE=0` 是产品自带的 frozen 通道，物理一起停） */
+function gmPause(on){
+  if(!GM_UI.pause)gmBuildUi();
+  if(on){
+    if(GAME.screen!=='playing')return;
+    GAME.paused=true;
+    try{ if(typeof TIME_SCALE==='number'){ GM_PAUSE_TS=TIME_SCALE; TIME_SCALE=0; } }catch(e){}
+    GM_UI.pause.classList.add('gm-on');
+  }else{
+    GAME.paused=false;
+    try{ if(GM_PAUSE_TS!==null){ TIME_SCALE=GM_PAUSE_TS; GM_PAUSE_TS=null; } }catch(e){}
+    if(GM_UI.pause)GM_UI.pause.classList.remove('gm-on');
+    if(GM_UI.settings)GM_UI.settings.classList.remove('gm-on');
+  }
+}
+
+/* ② 设置面板 */
+function gmOpenSettings(){
+  if(!GM_UI.settings)gmBuildUi();
+  gmRefreshCtl();
+  if(GM_UI.pause)GM_UI.pause.classList.remove('gm-on');   /* 设置是独立一层，不叠在暂停上 */
+  if(GM_UI.settings)GM_UI.settings.classList.add('gm-on');
+}
+function gmCloseSettings(){
+  if(GM_UI.settings)GM_UI.settings.classList.remove('gm-on');
+  if(GAME.paused&&GM_UI.pause)GM_UI.pause.classList.add('gm-on');   /* 从暂停进来 ⇒ 回暂停 */
+}
+function gmSetCtl(m){
+  try{ if(typeof setUIMode==='function')setUIMode(m); }catch(e){}
+  gmRefreshCtl();
+}
+function gmRefreshCtl(){
+  var cur='desktop';
+  try{ cur=(typeof UI_MODE==='string')?UI_MODE:'desktop'; }catch(e){}
+  if(cur==='auto'){ try{ cur=uiTouch()?'touch':'desktop'; }catch(e){ cur='desktop'; } }
+  var a=DD.getElementById('gm-ctl-desktop'), b=DD.getElementById('gm-ctl-touch');
+  if(a)a.classList.toggle('gm-sel',cur!=='touch');
+  if(b)b.classList.toggle('gm-sel',cur==='touch');
+}
+
+/* ③ 通用确认框 */
+function gmConfirm(title,msg,onYes){
+  if(!GM_UI.confirm)gmBuildUi();
+  var t=DD.getElementById('gm-confirm-title'), m=DD.getElementById('gm-confirm-msg');
+  if(t)t.textContent=title;
+  if(m)m.textContent=msg;
+  GAME._confirmYes=onYes;
+  if(GM_UI.confirm)GM_UI.confirm.classList.add('gm-on');
+}
+function gmConfirmClose(){
+  if(GM_UI.confirm)GM_UI.confirm.classList.remove('gm-on');
+  GAME._confirmYes=null;
+}
+
+/* ④ 首次操作引导（`gm_guide_seen` 记录看过，只出现一次） */
+function gmGuideShow(){
+  if(!GM_UI.guide)gmBuildUi();
+  try{ if(localStorage.getItem('gm_guide_seen')==='1')return; }catch(e){}
+  GM_UI.guide.classList.add('gm-on');
+  setTimeout(gmGuideClose, 7500);
+}
+function gmGuideClose(){
+  if(GM_UI.guide)GM_UI.guide.classList.remove('gm-on');
+  try{ localStorage.setItem('gm_guide_seen','1'); }catch(e){}
+}
+
+/* ⑥ 全局错误兜底 */
+function gmErrShow(msg){
+  if(!GM_UI.err){ try{ gmBuildUi(); }catch(e){} }
+  if(!GM_UI.err)return;
+  GM_UI.err.textContent='⚠ '+(msg||'未知错误');
+  GM_UI.err.classList.add('gm-on');
+  if(GM_ERR_T)clearTimeout(GM_ERR_T);
+  GM_ERR_T=setTimeout(function(){ if(GM_UI.err)GM_UI.err.classList.remove('gm-on'); },6000);
+}
+
+/* ⑤ 键盘快捷键 —— 只处理"界面层"的键；输入框里一律放行 */
+function gmKeyDown(e){
+  var t=e.target;
+  if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable))return;
+  var k=e.key;
+  if(k==='Escape'){
+    if(gmModalOn(GM_UI.confirm)){ gmConfirmClose(); e.preventDefault(); return; }
+    if(gmModalOn(GM_UI.settings)){ gmCloseSettings(); e.preventDefault(); return; }
+    if(GAME.paused){ gmPause(false); e.preventDefault(); return; }
+    if(GAME.screen==='playing'){ gmPause(true); e.preventDefault(); return; }
+    if(GAME.screen==='result'){ gmScreen('levels'); e.preventDefault(); return; }
+    if(GAME.screen==='levels'){ gmScreen('title'); e.preventDefault(); return; }
+  }
+  if((k==='r'||k==='R')&&(GAME.screen==='playing'||GAME.paused)){
+    gmPause(false);
+    if(GAME.levelId)gmStartLevel(GAME.levelId);
+    e.preventDefault(); return;
+  }
+  if(k==='Enter'&&GAME.screen==='title'){ gmScreen('levels'); e.preventDefault(); return; }
+}
+function gmBindKeys(){
+  if(GAME._keysBound)return;
+  GAME._keysBound=true;
+  try{ DD.addEventListener('keydown', gmKeyDown, false); }catch(e){}
+  /* ★全局错误兜底：任何未捕获异常都在角落提示，避免"界面不动了却不知道为什么" */
+  try{
+    window.addEventListener('error', function(ev){
+      gmErrShow((ev&&(ev.message||(ev.error&&ev.error.message)))||'脚本错误');
+    }, false);
+    window.addEventListener('unhandledrejection', function(ev){
+      var r=ev&&ev.reason; gmErrShow('Promise: '+((r&&r.message)||r||'未处理拒绝'));
+    }, false);
+  }catch(e){}
+}
+/* ═══════════════════════════════════════════════════════════════════════ */
 /* ═══════════════════════════════════════════════════════════════════════ */
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -21009,8 +21279,10 @@ var GM_ITEMS=[
       /* ★★★v7i-41（P2）：**非游玩界面只画不动** —— 标题/选关/结算时跳过装填与弹道，
        *   避免"界面背后还在发射/补位"。镜头照旧推进（让开场动画在 playing 内播完）。
        *   ★★但**世界与 UI 必须先建好**（`spawnAmmo/buildItemBar/建塔` 都在后面），
-       *     否则这里 return 会让它们永远不执行 —— 实测标题界面根本不出、物品栏也 missing。 */
+       *     否则这里 return 会让它们永远不执行 —— 实测标题界面根本不出、物品栏也 missing。
+       *   ★v7i-45：**暂停时连镜头也不动**（真暂停）。 */
       if(!GAME._booted)gmBoot();
+      if(GAME.paused)return;
       if(GAME.screen!=='playing'){ stepCam(dt); return; }
       var frozen=(typeof TIME_SCALE==='number')&&TIME_SCALE<=0;
       /* 可碎方块：记速度（散架判据的唯一速度真源）+ 打 mb→B 反查标记（碰撞回调用）。 */
