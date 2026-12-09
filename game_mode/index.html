@@ -460,9 +460,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 <canvas class="cv" id="cv" data-page-node-id="bdmBFkreuwwDCQaXtsGjkG"></canvas>
 <div class="shadow" id="shadow" data-page-node-id="sN2Psm5DWcZvAnnXNbc42B"></div>
 <div class="panel" id="panel" data-page-node-id="IxHsX99YHhBxUCvOrfagEf"></div>
-<button id="panelToggle" title="符号面板"><svg width="21" height="21" viewBox="0 0 24 24"
-  fill="none" stroke="#26221C" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M5 9l7 7 7-7"/></svg></button>
+<!-- ★v7i-49（用户）：「右上角的那个下拉按钮删了，别一直留在那里」 -->
 <div class="handle" id="handle" data-page-node-id="UWXij0BVCyFd48XE5uApY0"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#26221C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" data-page-node-id="iq2t982utHvvc3sXaYMC36"><polyline points="22 4 22 10 16 10" data-page-node-id="ohwEGt9cOKw0vOjq0x7pgt"></polyline><path d="M19.5 15a8.5 8.5 0 1 1-2-8.9L22 10" data-page-node-id="BZdi6I8wfnH2vjHAB3pOfe"></path></svg></div>
 <!-- R56：圆弧两端的角度手柄（= PPT 弧形的黄控制点）：悬浮弧上时出现，拖动改扫过角 -->
 <div class="arknob" id="ark0"></div>
@@ -17551,6 +17549,10 @@ function gmInjectCss(){
 '  font:inherit;font-size:14px;color:var(--gm-ink2);padding:2px 5px;border-radius:6px;',
 '  transition:background .16s,color .16s;}',
 '#gm-hud .gm-pbtn:hover{background:rgba(42,37,30,.08);color:var(--gm-ink);}',
+/* v7i-49：工具按钮的选中态（与建造模式高亮同一套视觉：反白） */
+'.tbtn.gm-sel{background:#26221C;border-color:#26221C;}',
+'.tbtn.gm-sel svg{stroke:#F4F1EA;}',
+'.tbtn.gm-sel span{color:#F4F1EA;}',
 /* ★v7i-47：设置面板（z=16）会被标题层（z=60）盖住 ⇒ 从游戏外壳打开时临时抬到最上 */
 '#smenu.gm-front,#smask.gm-front{z-index:86!important;}',
 /* ★v7i-47：编辑模式的关卡选择（右上角） */
@@ -17644,7 +17646,7 @@ function gmBuildUi(){
     +'<div id="gm-title-progress" class="gm-fade" style="animation-delay:.3s;'
     +'font-size:13px;letter-spacing:.18em;color:var(--gm-ink2);opacity:.75;min-height:18px;"></div>'
     +'<button id="gm-title-start" class="gm-btn gm-rise" style="margin-top:22px;animation-delay:.34s;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.6 19 12 7 19.4z"/></svg></span>开始游戏</button>'
-    +'<button id="gm-title-settings" class="gm-btn gm-ghost gm-rise" style="margin-top:14px;animation-delay:.42s;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.4 5.4l1.7 1.7M16.9 16.9l1.7 1.7M18.6 5.4l-1.7 1.7M7.1 16.9l-1.7 1.7"/></svg></span>设置</button>';
+    +'<button id="gm-title-settings" class="gm-btn gm-rise" style="margin-top:14px;animation-delay:.42s;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.4 5.4l1.7 1.7M16.9 16.9l1.7 1.7M18.6 5.4l-1.7 1.7M7.1 16.9l-1.7 1.7"/></svg></span>设置</button>';
   DD.body.appendChild(t);
   gmSymbolField(t, 16);
   GM_UI.title=t;
@@ -17709,8 +17711,8 @@ function gmBuildUi(){
     +'<div class="gm-panel">'
     +'<div class="gm-ptitle">已暂停</div>'
     +'<button id="gm-pause-resume" class="gm-btn" style="min-width:200px;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.6 19 12 7 19.4z"/></svg></span>继续游戏</button>'
-    +'<button id="gm-pause-retry" class="gm-btn" style="min-width:200px;font-size:16px;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.4h-4.4"/></svg></span>重玩本关</button>'
-    +'<button id="gm-pause-settings" class="gm-btn" style="min-width:200px;font-size:16px;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.4 5.4l1.7 1.7M16.9 16.9l1.7 1.7M18.6 5.4l-1.7 1.7M7.1 16.9l-1.7 1.7"/></svg></span>设置</button>'
+    +'<button id="gm-pause-retry" class="gm-btn" style="min-width:200px;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.4h-4.4"/></svg></span>重玩本关</button>'
+    +'<button id="gm-pause-settings" class="gm-btn" style="min-width:200px;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.4 5.4l1.7 1.7M16.9 16.9l1.7 1.7M18.6 5.4l-1.7 1.7M7.1 16.9l-1.7 1.7"/></svg></span>设置</button>'
     +'<button id="gm-pause-quit" class="gm-btn gm-ghost" style="min-width:200px;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg></span>返回选关</button>'
     +'</div>';
   DD.body.appendChild(p);
@@ -17986,6 +17988,16 @@ function gmEnterEdit(id){
   gmLevelLoad(id);
   gmScreen('edit');
   gmRenderEditLevels();
+  /* ★★★v7i-49（用户）：「点击关卡编辑按钮为什么一开始还有一个**视角往右边走的动效**，
+   *   你要记得这是**新的界面**，不要忘记解除老界面的那些屎山代码」。
+   *   根因：`gmLevelLoad` 复用了老沙盒的 `CAM` 状态机，它从 `intro→hold→back→play`
+   *   的入场运镜会在编辑界面里照跑一遍 ⇒ 看到镜头往右滑。
+   *   这里把镜头**一步到位**推到放置区，并清掉过渡标记，不再播任何滑行动画。 */
+  try{
+    var C=(window.__game&&window.__game.CAM)||null;
+    if(C){ C.navSw=null; C.mode='towerview'; }
+  }catch(_e){}
+
   try{ if(typeof setBuildMode==='function')setBuildMode(true); }catch(e){}
   /* ★v7i-48（用户）：「一点进关卡编辑界面，初始界面是那个弹弓的视角，**不应该直接就到
    *   那边放置区吗**」⇒ 保持 setBuildMode 给的建筑/放置区视角，不再把镜头拉回弹弓侧。 */
@@ -18090,11 +18102,20 @@ function gmExitEdit(){
   GAME.editing=null; GAME.phiPlace=false;
   gmScreen('levels');
 }
-function gmEditPhiToggle(){
-  GAME.phiPlace=!GAME.phiPlace;
+/* v7i-49（用户）：「他的召唤你要参考左边那些已有的效果啊，是点击符号保持选中，
+ * 然后在**地图上点击进行召唤**」。
+ * 与工具栏"选工具"同语义：点一次进选中态（按钮反白），点地图召唤；
+ * 再点一次按钮 / Esc / 召唤完自动退出，都能取消。
+ * 修 v7i-48 的 bug：那时 phiPlace 一旦打开就永不关闭，且 pointerdown 没拦冒泡
+ * => "点一次后随便点哪儿都会召唤，关都关不掉"。 */
+function gmPhiSelect(on){
+  GAME.phiPlace=(on===undefined)?!GAME.phiPlace:!!on;
+  var b=DD.getElementById('gm-tbtn-phi');
+  if(b)b.classList.toggle('gm-sel',GAME.phiPlace);
   var h=DD.getElementById('gm-edit-hint');
-  if(h)h.textContent=GAME.phiPlace?'点击画布放下 ϕ':'建造模式已开 · 可拖物件';
+  if(h)h.textContent=GAME.phiPlace?'点击地图放置 ϕ（Esc 取消）':'建造模式已开 · 可拖物件';
 }
+function gmEditPhiToggle(){ gmPhiSelect(); }
 /* 编辑态下点画布放 ϕ（只在「放 ϕ」开着时接管，避免与拖物件打架）
  * ★v7i-46 修：**点 UI 不算放 ϕ** —— 第一版没这道守卫，点「放 ϕ」按钮的那一次
  *   pointerdown 冒泡到 document 时 `phiPlace` 刚被打开 ⇒ 按钮位置也生成了一个 ϕ
@@ -18103,12 +18124,14 @@ function gmEditPlacePhi(e){
   if(GAME.screen!=='edit'||!GAME.phiPlace)return;
   var tg=e.target;
   try{
-    if(tg&&tg.closest&&tg.closest('.gm-btn,#gm-editbar,#gm-hud,#gm-ov,.gm-ov,#trow,#trow *,#smenu,.gm-panel'))return;
+    if(tg&&tg.closest&&tg.closest('#trow,#bsub,#tsub,#dsub,#psub,#smenu,#smask,.gm-btn,.gm-ov,.gm-panel,#gm-editlvl,#gm-hud,#panel,#panelToggle,.trash'))return;
   }catch(_e){}
+  try{ if(e.preventDefault)e.preventDefault(); if(e.stopPropagation)e.stopPropagation(); }catch(_e){}
   var C=(window.__game&&window.__game.CAM)||{x:0};
   var wx=(e.clientX||0)+(C.x||0);
   var wy=(e.clientY||0);
   try{ gmSpawnTarget(wx,wy); }catch(_e){}
+  gmPhiSelect(false);
 }
 
 /* 序列化：ϕ 位置 + 手搭 `_fill` 方块的边界多边形（世界坐标，原样可重建） */
@@ -18422,6 +18445,7 @@ function gmKeyDown(e){
   if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable))return;
   var k=e.key;
   if(k==='Escape'){
+    if(GAME.phiPlace){ gmPhiSelect(false); e.preventDefault(); return; }
     if(gmModalOn(GM_UI.confirm)){ gmConfirmClose(); e.preventDefault(); return; }
     if(gmSmenuOn()){ gmCloseSettings(); e.preventDefault(); return; }
     if(GAME.paused){ gmPause(false); e.preventDefault(); return; }
@@ -18568,6 +18592,31 @@ function gmTargetTick(dt){
     if(d.state!=='free')continue;
     if(grab&&grab.obj===d)continue;                 // 被拖着：位置归指针
     var lim=groundY-(d._tdy||0);
+    /* ★v7i-49（用户）：「这些 phi 本身也要有**碰撞箱**啊，自己和自己不能堆叠啊，
+     *   要和其他字符一样，你得去参考啊」。
+     *   ⇒ 直接复用自由字符那条通道 `freeLetterContact(d)`（它按 `d.m` 量出宽高、
+     *     对 W 体做 bndHit 推出解重叠并抹掉法向速度），与 m / M 等**同一套**口径。
+     *   ★"自己和自己不能堆叠"：ϕ 之间按各自度量做一次圆-圆分离，落到别的 ϕ 顶上就滑开。 */
+    var fc=null;
+    try{ fc=freeLetterContact(d); }catch(_e){ fc=null; }
+    if(fc){
+      d.wx+=fc.nx*fc.ov; d.wy+=fc.ny*fc.ov;
+      var fvn=(d.vx||0)*fc.nx+(d.vy||0)*fc.ny;
+      if(fvn<0){ d.vx-=fc.nx*fvn; d.vy-=fc.ny*fvn; }
+    }
+    /* ϕ 彼此分离：不许叠在一起 */
+    for(var j=0;j<TARGETS.length;j++){
+      var o=TARGETS[j];
+      if(o===d||!o||o.dead)continue;
+      var dx=(d.wx||0)-(o.wx||0), dy=(d.wy||0)-(o.wy||0);
+      var rr=((d.m&&d.m.w)||16)*0.62+((o.m&&o.m.w)||16)*0.62;
+      var dist=Math.sqrt(dx*dx+dy*dy);
+      if(dist>0.01&&dist<rr){
+        var push=(rr-dist)*0.5;
+        d.wx+=dx/dist*push; d.wy+=dy/dist*push;
+        o.wx-=dx/dist*push; o.wy-=dy/dist*push;
+      }
+    }
     var airborne=(d.wy<lim-0.6)||Math.abs(d.vy||0)>2||Math.abs(d.vx||0)>2;
     if(airborne){
       d.vy=(d.vy||0)+g*dt;
@@ -18590,15 +18639,23 @@ function gmTargetTick(dt){
     }
     /* ---- 已落地：摇摆待机 ---- */
     d.vy=0;
+    /* ★v7i-49（用户）：「那个 phi 的字符的运动效果也太烂了吧，你就不能**灵动**一些吗」。
+     *  重做成三段叠加（都只改渲染，不动物理）：
+     *   ① 主摆：低频大角度，像立着的东西左右晃；
+     *   ② 弹性：竖直方向轻微压扁/回弹（着地物体的呼吸感）；
+     *   ③ 细颤：高频小抖动，让静止时也不死板。 */
     if(d._swayPh==null)d._swayPh=Math.random()*6.283;
     var ph=d._swayPh;
-    var a=Math.sin(tc*1.55+ph);
-    var b=Math.sin(tc*2.35+ph*1.7);
+    var t1=tc*1.9+ph;                       /* 主摆 */
+    var t2=tc*3.7+ph*1.7;                   /* 细颤 */
+    var t3=tc*2.6+ph*0.6;                   /* 弹性 */
+    var a=Math.sin(t1), b=Math.sin(t2), c=Math.cos(t3);
     d._idleOff={
-      dx:Math.round((a*2.0+b*0.9)*10)/10,
-      dy:0,
-      th:Math.round((a*0.085+b*0.03)*1000)/1000,
-      sx:1, sy:1
+      dx:Math.round((a*2.6+b*0.7)*10)/10,
+      dy:Math.round((c*0.9)*10)/10,
+      th:Math.round((a*0.115+b*0.026)*1000)/1000,
+      sx:Math.round((1-c*0.018)*1000)/1000,
+      sy:Math.round((1+c*0.026)*1000)/1000
     };
     placeLetter(d);
   }

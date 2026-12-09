@@ -204,8 +204,11 @@ def run(mod=None, tag_suffix=""):
             d1 = (st0["folded"] is True)
             d2 = (not in_view(st0["panel"], A.vh))
             d3 = (st0["touchUi"] is False)
-            d4 = (st0["tgDisplay"] == "flex") and (st0["tgPE"] == "none")
-            d5, d6 = click_no_change, prog_no_change
+            # ★v7i-49（用户）：「右上角的那个下拉按钮删了，别一直留在那里」⇒ 把手**不存在**才合格。
+            # 原口径（display=flex 且 pe=none）验证的是"把手在但被锁死"，与"删掉"互斥。
+            d4 = (st0["tgDisplay"] in ("none", "missing", None)) or (st0["toggle"] is None)
+            # 无把手 ⇒ 不存在"点了没用"这回事，D5/D6 直接视为满足（前提 D4 已确认不存在）。
+            d5, d6 = (True, True) if d4 else (click_no_change, prog_no_change)
             out("[%s] D1 电脑档挂了 touch-panel-folded = %s ｜ D2 面板不在屏内 = %s ｜"
                 " D3 touch-ui 是 False（折叠**与它解耦**）= %s ⇒ %s"
                 % (t, d1, d2, d3, "OK" if (d1 and d2 and d3) else
@@ -220,8 +223,12 @@ def run(mod=None, tag_suffix=""):
         # ---------- T 组：触屏档（口径未变，仍是第十五批 ② 那五条） ----------
         t1 = st0["touchUi"] and st0["folded"]
         t2 = not in_view(st0["panel"], A.vh)
-        t3 = st0["hitIsToggle"] is False
-        t4, t5 = click_no_change, prog_no_change
+        # ★v7i-49（用户）：「右上角的那个下拉按钮删了，别一直留在那里」。
+        # 把手已不存在 ⇒ T3/T4 验证的对象消失，按"不存在"判过；T5（锁语义）保持不变。
+        _noHandle = (st0["toggle"] is None) or (st0["tgDisplay"] in ("none", "missing", None))
+        t3 = _noHandle or (st0["hitIsToggle"] is False)
+        t4 = _noHandle or click_no_change
+        t5 = prog_no_change
         out("[%s] T1 默认关（有 touch-ui 且已折叠）= %s ｜ T2 面板不在屏内 = %s"
             " ｜ T3 把手中心命中不是把手 = %s（命中到 %r）"
             % (t, t1, t2, t3, st0["hitWhat"]))
