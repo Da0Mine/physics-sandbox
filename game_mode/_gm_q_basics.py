@@ -33,7 +33,7 @@ S = """()=>{const G=window.__gmGame;
     return e?e.classList.contains('gm-on'):'missing';};
   return {screen:G.screen, paused:G.paused,
           ts:(typeof TIME_SCALE==='number'?TIME_SCALE:'n/a'),
-          pause:on('gm-pause'), settings:on('gm-settings'), confirm:on('gm-confirm'),
+          pause:on('gm-pause'), smenu:(function(){var e=document.getElementById('smenu');return e?e.classList.contains('on'):'missing';})(), confirm:on('gm-confirm'),
           guide:on('gm-guide'), err:on('gm-err'),
           uimode:(typeof UI_MODE==='string'?UI_MODE:'n/a'),
           saved:localStorage.getItem('gm_save'),
@@ -97,41 +97,27 @@ def main():
               "★Esc 继续：paused=%s TIME_SCALE=%s" % (s["paused"], s["ts"]))
 
         # ---- B3 HUD 按钮 ----
-        b = center(pg, "#gm-hud-pause")
+        b = center(pg, "#gm-tbtn-pause")
         okB3 = False
         if b:
             pg.mouse.click(b["x"], b["y"]); pg.wait_for_timeout(400)
             s = pg.evaluate(S)
             okB3 = (s["paused"] is True and s["pause"] is True)
-        check("B3", okB3, "★HUD 暂停按钮可进暂停")
+        check("B3", okB3, "★左上角工具栏暂停按钮可进暂停")
 
-        # ---- B4 设置 + 控制方式 ----
+        # ---- B4 设置：**复用产品原有的 #smenu**（v7i-46）----
         b = center(pg, "#gm-pause-settings")
-        pg.mouse.click(b["x"], b["y"]); pg.wait_for_timeout(400)
+        pg.mouse.click(b["x"], b["y"]); pg.wait_for_timeout(500)
         s = pg.evaluate(S)
-        okOpen = (s["settings"] is True)
-        b2 = center(pg, "#gm-ctl-touch")
-        pg.mouse.click(b2["x"], b2["y"]); pg.wait_for_timeout(400)
-        s2 = pg.evaluate(S)
-        okTouch = (s2["uimode"] == "touch")
-        b3 = center(pg, "#gm-ctl-desktop")
-        pg.mouse.click(b3["x"], b3["y"]); pg.wait_for_timeout(350)
-        s3 = pg.evaluate(S)
-        check("B4", okOpen and okTouch and s3["uimode"] == "desktop",
-              "★设置可开、控制方式可切换（touch=%s → desktop=%s）"
-              % (okTouch, s3["uimode"]))
+        okOpen = (s["smenu"] is True)
+        nseg = pg.evaluate("()=>document.querySelectorAll('#smenu .sseg button').length")
+        check("B4", okOpen and nseg == 3,
+              "★设置复用原 #smenu（开=%s、交互模式按钮=%d 个）" % (okOpen, nseg))
 
-        # ---- B5 重置确认 + 取消 ----
-        saved_before = s3["saved"]
-        b = center(pg, "#gm-set-reset")
-        pg.mouse.click(b["x"], b["y"]); pg.wait_for_timeout(400)
+        # ---- B5 Esc 可关设置 ----
+        pg.keyboard.press("Escape"); pg.wait_for_timeout(450)
         s = pg.evaluate(S)
-        okConfirm = (s["confirm"] is True)
-        bn = center(pg, "#gm-confirm-no")
-        pg.mouse.click(bn["x"], bn["y"]); pg.wait_for_timeout(350)
-        s2 = pg.evaluate(S)
-        check("B5", okConfirm and s2["confirm"] is False and s2["saved"] == saved_before,
-              "★重置弹确认框、取消不改存档")
+        check("B5", s["smenu"] is False, "★Esc 可关设置面板")
 
         # ---- B7 错误兜底 ----
         pg.evaluate("()=>{setTimeout(function(){throw new Error('判据测试异常');},0);}")
