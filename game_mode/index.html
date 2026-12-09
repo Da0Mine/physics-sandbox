@@ -511,17 +511,14 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         <rect x="14.1" y="4.8" width="3.5" height="14.4" rx="1.3"/>
       </svg>
     </button>
-    <button class="tbtn" id="gm-tbtn-phi" data-gm="phi" title="放 ϕ（关卡编辑）">
-      <span style="font:italic 19px Georgia,'Times New Roman',serif;color:#26221C;line-height:1;">ϕ</span>
+    <button class="tbtn" id="gm-tbtn-exit" data-gm="exit" title="退出编辑（回选关）">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#26221C" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M13.6 3.8h6.6v16.4h-6.6"/><path d="M9.4 8.2 5 12l4.4 3.8"/><path d="M5 12h9.6"/>
+      </svg>
     </button>
     <button class="tbtn" id="gm-tbtn-save" data-gm="save" title="保存关卡（关卡编辑）">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#26221C" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
         <path d="M4.2 4.2h11l4.6 4.6v11H4.2z"/><path d="M8 4.2v5.6h7.4V4.2"/><rect x="8" y="13.4" width="8" height="6.4" rx="1"/>
-      </svg>
-    </button>
-    <button class="tbtn" id="gm-tbtn-exit" data-gm="exit" title="退出编辑（回选关）">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#26221C" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M13.6 3.8h6.6v16.4h-6.6"/><path d="M9.4 8.2 5 12l4.4 3.8"/><path d="M5 12h9.6"/>
       </svg>
     </button>
     <button class="tbtn" id="gm-tbtn-build" data-tool="build" title="建造模式（进入后可以编辑建筑物）">
@@ -617,6 +614,13 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#26221C" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
         <rect x="3.6" y="3.6" width="16.8" height="16.8" rx="1.6"/><path d="M3.6 9h16.8"/><rect x="9.3" y="6.8" width="5.4" height="4.4" rx="0.8" stroke-width="1.7"/>
       </svg>
+    </button>
+  
+    <!-- ★v7i-48（用户）：「那个放置 phi 的按钮不要放在这里，该按钮放到下面那一级菜单的最右边，
+         而且这个符号改成黑色的，中间的那一竖改成竖直的，不要斜着的符号」 -->
+    <button class="tbtn" id="gm-tbtn-phi" data-gm="phi" title="放置 ϕ（关卡编辑）">
+      <span style="font-family:'Times New Roman',Georgia,serif;font-style:normal;font-weight:400;
+        font-size:21px;line-height:1;color:#26221C;">ϕ</span>
     </button>
   </div>
   <!-- ★★第十批 ⑦：画笔的**填充选项行** `#psub`（选中「画笔」后展开，与 `#tsub`/`#dsub` 同构）。
@@ -17394,6 +17398,7 @@ function gmSaveLoad(){
     GAME.unlocked=o.unlocked|0||1;
   }catch(e){}
   gmCustomLoad();
+  gmLevelsLoad();
 }
 function gmSaveStore(){
   try{
@@ -17445,6 +17450,8 @@ function gmInjectCss(){
 '@keyframes gmFade{from{opacity:0}to{opacity:1}}',
 '.gm-rise{animation:gmRise .58s cubic-bezier(.22,1,.36,1) both;}',
 '.gm-fade{animation:gmFade .5s ease both;}',
+'.gm-ico{display:inline-flex;align-items:center;vertical-align:-3px;margin-right:9px;opacity:.82;}',
+'.gm-ico svg{display:block;}',
 /* ---- 漂浮符号 ---- */
 '@keyframes gmFloat{0%{transform:translate3d(0,0,0) rotate(0deg)}',
 '  50%{transform:translate3d(12px,-26px,0) rotate(5deg)}',
@@ -17636,8 +17643,8 @@ function gmBuildUi(){
     +'<div class="gm-rule gm-fade" style="animation-delay:.26s;"></div>'
     +'<div id="gm-title-progress" class="gm-fade" style="animation-delay:.3s;'
     +'font-size:13px;letter-spacing:.18em;color:var(--gm-ink2);opacity:.75;min-height:18px;"></div>'
-    +'<button id="gm-title-start" class="gm-btn gm-rise" style="margin-top:22px;animation-delay:.34s;">开始游戏</button>'
-    +'<button id="gm-title-settings" class="gm-btn gm-ghost gm-rise" style="margin-top:14px;animation-delay:.42s;">设置</button>';
+    +'<button id="gm-title-start" class="gm-btn gm-rise" style="margin-top:22px;animation-delay:.34s;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.6 19 12 7 19.4z"/></svg></span>开始游戏</button>'
+    +'<button id="gm-title-settings" class="gm-btn gm-ghost gm-rise" style="margin-top:14px;animation-delay:.42s;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.4 5.4l1.7 1.7M16.9 16.9l1.7 1.7M18.6 5.4l-1.7 1.7M7.1 16.9l-1.7 1.7"/></svg></span>设置</button>';
   DD.body.appendChild(t);
   gmSymbolField(t, 16);
   GM_UI.title=t;
@@ -17650,8 +17657,8 @@ function gmBuildUi(){
     +'<div class="gm-rule gm-fade" style="margin:16px 0 8px;animation-delay:.12s;"></div>'
     +'<div id="gm-levels-grid" class="gm-grid"></div>'
     +'<div style="display:flex;gap:14px;margin-top:30px;">'
-    +'<button id="gm-levels-edit" class="gm-btn gm-ghost gm-rise" style="min-width:134px;animation-delay:.4s;">关卡编辑</button>'
-    +'<button id="gm-levels-back" class="gm-btn gm-ghost gm-rise" style="min-width:134px;animation-delay:.46s;">返回</button>'
+    +'<button id="gm-levels-edit" class="gm-btn gm-ghost gm-rise" style="min-width:134px;animation-delay:.4s;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14.5 6.5l3 3"/></svg></span>关卡编辑</button>'
+    +'<button id="gm-levels-back" class="gm-btn gm-ghost gm-rise" style="min-width:134px;animation-delay:.46s;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5 4 12l6 7"/><path d="M4 12h16"/></svg></span>返回</button>'
     +'</div>';
   DD.body.appendChild(l);
   gmSymbolField(l, 10);
@@ -17673,9 +17680,9 @@ function gmBuildUi(){
     +'<div id="gm-result-stars" class="gm-stars" style="margin:6px 0 4px;"></div>'
     +'<div id="gm-result-score" class="gm-rscore"></div>'
     +'<div style="display:flex;gap:14px;margin-top:26px;flex-wrap:wrap;justify-content:center;">'
-    +'<button id="gm-result-retry" class="gm-btn gm-rise" style="font-size:16px;min-width:120px;animation-delay:.5s;">重试</button>'
-    +'<button id="gm-result-next" class="gm-btn gm-rise" style="font-size:16px;min-width:120px;animation-delay:.56s;">下一关</button>'
-    +'<button id="gm-result-back" class="gm-btn gm-ghost gm-rise" style="animation-delay:.62s;">选关</button>'
+    +'<button id="gm-result-retry" class="gm-btn gm-rise" style="font-size:16px;min-width:120px;animation-delay:.5s;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.4h-4.4"/></svg></span>重试</button>'
+    +'<button id="gm-result-next" class="gm-btn gm-rise" style="font-size:16px;min-width:120px;animation-delay:.56s;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 5l6 7-6 7"/><path d="M4 12h16"/></svg></span>下一关</button>'
+    +'<button id="gm-result-back" class="gm-btn gm-ghost gm-rise" style="animation-delay:.62s;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg></span>选关</button>'
     +'</div>';
   DD.body.appendChild(r);
   gmSymbolField(r, 8);          /* ★结算也有背景层，跟其他界面同一气质 */
@@ -17701,10 +17708,10 @@ function gmBuildUi(){
   p.innerHTML=''
     +'<div class="gm-panel">'
     +'<div class="gm-ptitle">已暂停</div>'
-    +'<button id="gm-pause-resume" class="gm-btn" style="min-width:200px;">继续游戏</button>'
-    +'<button id="gm-pause-retry" class="gm-btn" style="min-width:200px;font-size:16px;">重玩本关</button>'
-    +'<button id="gm-pause-settings" class="gm-btn" style="min-width:200px;font-size:16px;">设置</button>'
-    +'<button id="gm-pause-quit" class="gm-btn gm-ghost" style="min-width:200px;">返回选关</button>'
+    +'<button id="gm-pause-resume" class="gm-btn" style="min-width:200px;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.6 19 12 7 19.4z"/></svg></span>继续游戏</button>'
+    +'<button id="gm-pause-retry" class="gm-btn" style="min-width:200px;font-size:16px;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.4h-4.4"/></svg></span>重玩本关</button>'
+    +'<button id="gm-pause-settings" class="gm-btn" style="min-width:200px;font-size:16px;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.4 5.4l1.7 1.7M16.9 16.9l1.7 1.7M18.6 5.4l-1.7 1.7M7.1 16.9l-1.7 1.7"/></svg></span>设置</button>'
+    +'<button id="gm-pause-quit" class="gm-btn gm-ghost" style="min-width:200px;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg></span>返回选关</button>'
     +'</div>';
   DD.body.appendChild(p);
   GM_UI.pause=p;
@@ -17980,13 +17987,67 @@ function gmEnterEdit(id){
   gmScreen('edit');
   gmRenderEditLevels();
   try{ if(typeof setBuildMode==='function')setBuildMode(true); }catch(e){}
-  /* ★v7i-47 自查修正：建造模式会把镜头滑到建筑区，而空关卡那里什么都没有
-   *   ⇒ 用户点进编辑只见一片空白。这里把**视角留在弹弓侧**（地面/弹药/ϕ 都在视野里），
-   *     只保留'物件可拖'那条能力。 */
+  /* ★v7i-48（用户）：「一点进关卡编辑界面，初始界面是那个弹弓的视角，**不应该直接就到
+   *   那边放置区吗**」⇒ 保持 setBuildMode 给的建筑/放置区视角，不再把镜头拉回弹弓侧。 */
+}
+/* ★v7i-48（用户）：「右上角的选择关卡要有**增加和删除**啊，不然就 2 个关卡吗」。
+ *   关卡定义本身也从 `LEVELS`（代码常量）升级成可持久化的数据：改完写 localStorage，
+ *   下次启动先读它。★只存定义，关卡里的布局仍走 `gm_levels_custom`。 */
+var GM_LEVELS_KEY='gm_levels_defs';
+function gmLevelsPersist(){
   try{
-    var C=(window.__game&&window.__game.CAM)||null;
-    if(C){ C.mode='play'; }
-  }catch(_e){}
+    var out=[];
+    for(var i=0;i<LEVELS.length;i++){
+      var l=LEVELS[i];
+      out.push({id:l.id,name:l.name,ammo:l.ammo||null,targets:l.targets|0,
+                par:l.par|0,tower:(l.tower===undefined?null:l.tower)});
+    }
+    localStorage.setItem(GM_LEVELS_KEY, JSON.stringify(out));
+  }catch(e){}
+}
+function gmLevelsLoad(){
+  try{
+    var raw=localStorage.getItem(GM_LEVELS_KEY);
+    if(!raw)return;
+    var arr=JSON.parse(raw);
+    if(!Array.isArray(arr)||!arr.length)return;
+    LEVELS.length=0;
+    for(var i=0;i<arr.length;i++){
+      var d=arr[i]||{};
+      LEVELS.push({id:d.id||('L'+(i+1)), name:d.name||('第'+(i+1)+'关'),
+                   ammo:d.ammo||null, targets:d.targets|0, par:d.par||3,
+                   tower:(d.tower===undefined?null:d.tower)});
+    }
+  }catch(e){}
+}
+function gmAddLevel(){
+  var maxN=0;
+  for(var i=0;i<LEVELS.length;i++){
+    var m=/(\d+)/.exec(LEVELS[i].id||'');
+    if(m&&(+m[1])>maxN)maxN=+m[1];
+  }
+  var n=maxN+1;
+  var nv={id:'L'+n, name:'第'+n+'关', ammo:null, targets:0, par:3, tower:null};
+  LEVELS.push(nv);
+  gmLevelsPersist();
+  gmRenderLevels();
+  if(GAME.screen==='edit')gmEnterEdit(nv.id);
+}
+function gmDeleteLevel(id){
+  if(LEVELS.length<=1)return false;
+  var idx=gmLevelIndex(id);
+  if(idx<0)return false;
+  LEVELS.splice(idx,1);
+  try{
+    if(GM_CUSTOM[id]!==undefined){ delete GM_CUSTOM[id]; gmCustomStore(); }
+    if(GAME.stars&&GAME.stars[id]!==undefined){ delete GAME.stars[id]; }
+    if(GAME.best&&GAME.best[id]!==undefined){ delete GAME.best[id]; }
+    GAME.unlocked=Math.min(GAME.unlocked,LEVELS.length);
+    gmSaveStore();
+  }catch(e){}
+  gmLevelsPersist();
+  gmRenderLevels();
+  return true;
 }
 /* 右上角关卡 chips：点一下就换编辑对象 */
 function gmRenderEditLevels(){
@@ -18004,6 +18065,25 @@ function gmRenderEditLevels(){
     })(lv.id);
     box.appendChild(b);
   }
+  var add=DD.createElement('button');
+  add.className='gm-lchip gm-ladd'; add.textContent='＋'; add.title='新增关卡';
+  add.addEventListener('pointerdown', function(ev){ ev.preventDefault(); gmAddLevel(); }, false);
+  box.appendChild(add);
+  var del=DD.createElement('button');
+  del.className='gm-lchip gm-ldel'; del.textContent='−'; del.title='删除当前编辑的关卡';
+  del.addEventListener('pointerdown', function(ev){
+    ev.preventDefault();
+    var id=GAME.editing;
+    if(!id)return;
+    if(LEVELS.length<=1)return;
+    gmConfirm('删除关卡','将删除「'+id+'」及其布局与成绩，不可恢复。确定吗？', function(){
+      if(gmDeleteLevel(id)){
+        var nxt=LEVELS[Math.max(0,Math.min(LEVELS.length-1,0))];
+        if(nxt)gmEnterEdit(nxt.id);
+      }
+    });
+  }, false);
+  box.appendChild(del);
 }
 function gmExitEdit(){
   try{ if(typeof setBuildMode==='function')setBuildMode(false); }catch(e){}
@@ -18434,9 +18514,10 @@ function gmSpawnTarget(x, y){
     d.el.style.textShadow='0 0 0 #a63b2f';
   }catch(e){}
   d._tdy=ammoDy(d);
-  d.wx=x; d.wy=y;
-  d.state='free';
-  placeLetter(d);
+  /* ★v7i-48（用户）：「他是**受重力**的，就和那些 m 字符一样」——
+   *   必须走 `freeLetter()` 把它注册进 `freeL`（那里才是重力/碰撞/被撞飞的唯一入口；
+   *   之前只写 `state='free'` 是"假自由字符"，浮在空中不掉）。 */
+  try{ freeLetter(d, x, y, 0, 0, 1); }catch(_e){ d.wx=x; d.wy=y; d.state='free'; placeLetter(d); }
   TARGETS.push(d);
   return d;
 }
@@ -18467,6 +18548,59 @@ function gmTargetCheck(){
       if(!d._tdCounted){ d._tdCounted=true; TARGET_DOWN++; stats.targetsDown=TARGET_DOWN;
         stats.score+=100; gmAfterTarget(); }
     }
+  }
+}
+/* ★★★v7i-48（用户两点）：
+ *   ① 「他是**受重力**的，就和那些 m 字符一样」；
+ *   ② 「放置后在原地要有一些动画，不是跳跃动画，而是比如**摇晃、或者摇摆**之类的，灵动一些」。
+ *
+ *   ★为什么不能指望通用积分：自由字符**设计上就是"浮空标签"**（`freeL` 的积分注释写明
+ *     "这里不加重力，给重力会让每个字母一松手就掉走、拼不成公式"）⇒ ϕ 必须**自带**一套重力，
+ *     落地后转成摇摆待机。只影响 `_target` 的那几颗，不动全局字母。
+ */
+function gmTargetTick(dt){
+  if(!TARGETS.length)return;
+  var g=(typeof GRV==='number'&&typeof TUNE==='object'&&TUNE)?GRV*TUNE.gravity:1995;
+  var tc=performance.now()/1000;
+  for(var i=0;i<TARGETS.length;i++){
+    var d=TARGETS[i];
+    if(!d||d.dead||!d.el)continue;
+    if(d.state!=='free')continue;
+    if(grab&&grab.obj===d)continue;                 // 被拖着：位置归指针
+    var lim=groundY-(d._tdy||0);
+    var airborne=(d.wy<lim-0.6)||Math.abs(d.vy||0)>2||Math.abs(d.vx||0)>2;
+    if(airborne){
+      d.vy=(d.vy||0)+g*dt;
+      d.wx=(d.wx||0)+(d.vx||0)*dt;
+      d.wy=(d.wy||0)+(d.vy||0)*dt;
+      /* 极简地面：落到地面线就停住、水平速度衰减（不做反弹，避免抖） */
+      if(d.wy>=lim){
+        d.wy=lim;
+        if(d.vy>0)d.vy=0;
+        d.vx=(d.vx||0)*Math.pow(0.02,dt);
+        if(Math.abs(d.vx)<6)d.vx=0;
+      }
+      /* 屏幕左右边界（与自由字符同口径） */
+      if(d.wx<20){d.wx=20;if(d.vx<0)d.vx=0;}
+      if(d.wx>W-20){d.wx=W-20;if(d.vx>0)d.vx=0;}
+      if(d._idleOff){d._idleOff=null;}
+      placeLetter(d);
+      d._swayPh=null;                               // 落地后重新随机相位
+      continue;
+    }
+    /* ---- 已落地：摇摆待机 ---- */
+    d.vy=0;
+    if(d._swayPh==null)d._swayPh=Math.random()*6.283;
+    var ph=d._swayPh;
+    var a=Math.sin(tc*1.55+ph);
+    var b=Math.sin(tc*2.35+ph*1.7);
+    d._idleOff={
+      dx:Math.round((a*2.0+b*0.9)*10)/10,
+      dy:0,
+      th:Math.round((a*0.085+b*0.03)*1000)/1000,
+      sx:1, sy:1
+    };
+    placeLetter(d);
   }
 }
 function gmTargetsAlive(){ return TARGETS.length; }
@@ -21863,6 +21997,7 @@ var GM_ITEMS=[
       /* ★v7i-30：飞行风声兜底（没有"还在飞"的弹丸就停，覆盖撞碎/超时/引爆等没走落地的路径） */
       sfxFlightGuard();
       /* ★v7i-42（P3）：ϕ 消灭计数 + 弹药耗尽判负 */
+      if(TARGETS.length)gmTargetTick(dt);
       if(_inPlay){ gmTargetCheck(); gmCheckLose(); }
       gmHudUpdate();          /* ★v7i-44：游玩 HUD（只在文本真变时写 DOM） */
       /* 玩法层的绘制必须与主程序 `render()` 用**同一套相机变换**，
