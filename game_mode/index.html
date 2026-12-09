@@ -17549,6 +17549,50 @@ function gmInjectCss(){
 '  font:inherit;font-size:14px;color:var(--gm-ink2);padding:2px 5px;border-radius:6px;',
 '  transition:background .16s,color .16s;}',
 '#gm-hud .gm-pbtn:hover{background:rgba(42,37,30,.08);color:var(--gm-ink);}',
+/* v7i-52：返回类按钮统一为左上角图标按钮（与退出编辑同款） */
+'#gm-bk-levels,#gm-bk-result{position:fixed;left:18px;top:18px;z-index:62;width:46px;height:46px;',
+'  border-radius:12px;border:1px solid rgba(38,34,28,.16);background:rgba(255,255,255,.62);',
+'  color:#26221C;cursor:pointer;display:none;align-items:center;justify-content:center;',
+'  box-shadow:0 2px 9px rgba(60,50,40,.10);transition:background .18s,border-color .18s,transform .14s;}',
+'#gm-bk-levels.gm-on,#gm-bk-result.gm-on{display:flex;}',
+'#gm-bk-levels:hover,#gm-bk-result:hover{background:rgba(201,168,106,.24);border-color:#C9A86A;}',
+'#gm-bk-levels:active,#gm-bk-result:active{transform:scale(.94);}',
+
+/* v7i-52：出场顺序编辑条 */
+/* v7i-52：正式环境里固定字符栏一律不显示（编辑用新的出场顺序条） */
+'body.gm-hide-itembar #gmitems{display:none!important;}',
+'#gm-orderbar{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:41;display:none;',
+'  align-items:center;gap:10px;padding:9px 10px;border-radius:16px;background:rgba(255,253,248,.9);',
+'  border:1.5px solid rgba(38,34,28,.14);box-shadow:0 5px 18px rgba(38,34,28,.10);font-family:Georgia,serif;}',
+'#gm-orderbar.gm-on{display:flex;}',
+'.gm-obslots{display:flex;gap:8px;}',
+'.gm-obslot{position:relative;width:52px;height:52px;border-radius:13px;border:1.5px dashed rgba(38,34,28,.22);',
+'  display:flex;align-items:center;justify-content:center;font-size:20px;color:#26221C;',
+'  background:rgba(255,255,255,.55);transition:border-color .16s,background .16s,transform .16s;}',
+'.gm-obslot.filled{border-style:solid;border-color:rgba(38,34,28,.18);background:#fff;}',
+'.gm-obslot.jiggle{animation:gmJiggle .3s infinite ease-in-out;}',
+'@keyframes gmJiggle{0%{transform:rotate(-2.2deg)}50%{transform:rotate(2.2deg)}100%{transform:rotate(-2.2deg)}}',
+'.gm-obx{position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:50%;background:#a63b2f;',
+'  color:#fff;font-size:12px;line-height:20px;text-align:center;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.2);}',
+'.gm-obbtn{width:52px;height:52px;border-radius:13px;border:1.5px solid rgba(38,34,28,.18);',
+'  background:rgba(255,255,255,.55);color:#26221C;cursor:pointer;display:flex;align-items:center;',
+'  justify-content:center;transition:background .16s,border-color .16s,transform .14s;}',
+'.gm-obbtn:hover{background:rgba(201,168,106,.24);border-color:#C9A86A;}',
+'.gm-obbtn:active{transform:scale(.94);}',
+'.gm-obbtn.act{background:#26221C;border-color:#26221C;color:#F4F1EA;}',
+'#gm-picker{position:fixed;left:0;right:0;margin:0 auto;width:max-content;bottom:92px;z-index:45;display:none;',
+'  flex-direction:column;gap:10px;padding:14px 16px;border-radius:16px;background:rgba(255,253,248,.98);',
+'  border:1.5px solid rgba(38,34,28,.16);box-shadow:0 10px 30px rgba(38,34,28,.16);font-family:Georgia,serif;}',
+'#gm-picker.gm-on{display:flex;animation:gmRise .24s cubic-bezier(.22,1,.36,1) both;}',
+'.gm-pk-head{font-size:13px;letter-spacing:.06em;}',
+'.gm-pk-tip{font-size:11.5px;color:#6d6355;margin-left:8px;}',
+'.gm-pk-grid{display:flex;gap:10px;}',
+'.gm-pkchip{width:52px;height:52px;border-radius:13px;border:1.5px solid rgba(38,34,28,.16);background:#fff;',
+'  cursor:pointer;display:flex;align-items:center;justify-content:center;',
+'  transition:transform .14s,border-color .16s,box-shadow .16s;}',
+'.gm-pkchip:hover{transform:translateY(-2px);border-color:rgba(184,145,47,.6);box-shadow:0 6px 14px rgba(38,34,28,.12);}',
+'.gm-pkchip:active{transform:scale(.94);}',
+
 /* ★v7i-50：工具按钮统一动效（与 .gm-btn 的手感一致：轻抬 + 按压缩小） */
 '.tbtn{transition:background .18s cubic-bezier(.22,1,.36,1),border-color .18s,color .18s,transform .14s;}',
 '.tbtn:active{transform:scale(.94);}',
@@ -17663,12 +17707,14 @@ function gmBuildUi(){
     +'<div class="gm-rule gm-fade" style="margin:16px 0 8px;animation-delay:.12s;"></div>'
     +'<div id="gm-levels-grid" class="gm-grid"></div>'
     +'<div style="display:flex;gap:14px;margin-top:30px;">'
-    +'<button id="gm-levels-edit" class="gm-btn gm-ghost gm-rise" style="min-width:134px;animation-delay:.4s;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14.5 6.5l3 3"/></svg></span>关卡编辑</button>'
-    +'<button id="gm-levels-back" class="gm-btn gm-ghost gm-rise" style="min-width:134px;animation-delay:.46s;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5 4 12l6 7"/><path d="M4 12h16"/></svg></span>返回</button>'
+    +'<button id="gm-levels-edit" class="gm-btn gm-rise" style="min-width:186px;animation-delay:.4s;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14.5 6.5l3 3"/></svg></span>关卡编辑</button>'
     +'</div>';
   DD.body.appendChild(l);
   gmSymbolField(l, 10);
   GM_UI.levels=l;
+  var bk=DD.createElement('button'); bk.id='gm-bk-levels'; bk.title='返回首页';
+  bk.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5 4 12l6 7"/><path d="M4 12h14"/></svg>';
+  DD.body.appendChild(bk);
 
   /* ---------- 编辑模式：右上角关卡选择（v7i-47） ----------
    * ★用户：「点击关卡编辑应**直接跳转到编辑界面**，然后可以在**右上角选择编辑的关卡**」 */
@@ -17688,11 +17734,14 @@ function gmBuildUi(){
     +'<div style="display:flex;gap:14px;margin-top:26px;flex-wrap:wrap;justify-content:center;">'
     +'<button id="gm-result-retry" class="gm-btn gm-rise" style="font-size:16px;min-width:120px;animation-delay:.5s;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.4h-4.4"/></svg></span>重试</button>'
     +'<button id="gm-result-next" class="gm-btn gm-rise" style="font-size:16px;min-width:120px;animation-delay:.56s;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 5l6 7-6 7"/><path d="M4 12h16"/></svg></span>下一关</button>'
-    +'<button id="gm-result-back" class="gm-btn gm-ghost gm-rise" style="animation-delay:.62s;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg></span>选关</button>'
+    +'<button id="gm-result-back" class="gm-btn gm-ghost gm-rise" style="display:none" style="animation-delay:.62s;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg></span>选关</button>'
     +'</div>';
   DD.body.appendChild(r);
   gmSymbolField(r, 8);          /* ★结算也有背景层，跟其他界面同一气质 */
   GM_UI.result=r;
+  var bk2=DD.createElement('button'); bk2.id='gm-bk-result'; bk2.title='返回选关';
+  bk2.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5 4 12l6 7"/><path d="M4 12h14"/></svg>';
+  DD.body.appendChild(bk2);
 
   /* ---------- 游玩 HUD ---------- */
   var h=DD.createElement('div');
@@ -17765,6 +17814,8 @@ function gmBuildUi(){
   on('gm-title-start', function(){ gmScreen('levels'); });
   on('gm-title-settings', function(){ gmOpenSettings(); });
   on('gm-levels-back', function(){ GAME.editPick=false; gmScreen('title'); });
+  on('gm-bk-levels', function(){ gmScreen('title'); });
+  on('gm-bk-result', function(){ gmScreen('levels'); });
   /* ★v7i-46 关卡编辑 */
   on('gm-levels-edit', function(){ gmEnterEdit(GAME.levelId||LEVELS[0].id); });
   on('gm-result-back', function(){ gmScreen('levels'); });
@@ -17827,10 +17878,15 @@ function gmScreen(name){
       }
     }
   }
+  var _b1=DD.getElementById('gm-bk-levels'), _b2=DD.getElementById('gm-bk-result');
+  if(_b1)_b1.classList.toggle('gm-on', name==='levels');
+  if(_b2)_b2.classList.toggle('gm-on', name==='result');
+  var _testCtx=(typeof window!=='undefined'&&window.__gmSkipTitle===true);
+  DD.body.classList.toggle('gm-hide-itembar', !( _testCtx && name==='playing' ));
   var onField=(name==='playing'||name==='edit');
   if(GM_BAR)GM_BAR.style.display=onField?'flex':'none';
   if(GM_UI.hud)GM_UI.hud.style.display=(name==='playing')?'flex':'none';
-  if((name==='playing'||name==='edit')&&!DD.getElementById('gm-orderbtn'))gmOrderBuild();
+  if(!DD.getElementById('gm-orderbar'))gmOrderBarBuild();
   gmSyncToolRow();
   if(name==='levels')gmRenderLevels();
   if(name==='title')gmTitleProgress();
@@ -17978,7 +18034,13 @@ function gmSyncToolRow(){
   var el=DD.getElementById('gm-editlvl');
   if(el)el.style.display=inEdit?'flex':'none';
   var ob=DD.getElementById('gm-orderbtn');
-  if(ob){ ob.style.display=(inPlay||inEdit)?'flex':'none'; if(inPlay||inEdit)gmOrderPlace(); }
+  /* v7i-52：出场顺序编辑条**只在编辑模式出现**（测试上下文保留旧物品栏） */
+  var _obar=DD.getElementById('gm-orderbar');
+  var _showOrder=(GAME.screen==='edit');
+  if(_obar)_obar.classList.toggle('gm-on',_showOrder);
+  if(!_showOrder)gmOrderManage(false);
+  if(ob){ ob.style.display='none'; }   /* 旧按钮已被编辑条取代 */
+  if(GM_BAR)GM_BAR.style.display=(testCtx&&inPlay)?'flex':'none';
   if(!inPlay){ var op=DD.getElementById('gm-orderpanel');
     if(op)op.classList.remove('gm-on'); GM_ORDER_MODE=false;
     if(ob)ob.classList.remove('gm-on'); }
@@ -18235,109 +18297,131 @@ function gmOrderIdOf(d){
   if(d._qBody)return d.mv2r?'mv2r':(d._ammoId||'mc2');
   return d.ch||null;
 }
-function gmOrderBuild(){
-  if(DD.getElementById('gm-orderbtn'))return;
-  var b=DD.createElement('button');
-  b.id='gm-orderbtn';
-  /* ★v7i-50（用户）：「出场顺序的按钮…没有看见」⇒ 加图标并加宽，别只是一串小字 */
-  b.innerHTML='<span style="display:inline-flex;align-items:center;gap:7px;">'
-    +'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-    +'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
-    +'<path d="M4 6.5h9M4 12h9M4 17.5h9"/><path d="M16.5 4.5v15"/><path d="M19.5 7.5v9"/></svg>'
-    +'<span>出场顺序</span></span>';
-  b.addEventListener('pointerdown', function(e){ e.preventDefault(); gmOrderToggle(); }, false);
-  DD.body.appendChild(b);
+var GM_MANAGE=false, GM_ODRAG=null;
+
+/* ═══ v7i-52：出场顺序编辑条（用户：底部只在编辑模式出现，显示本关符号与顺序） ═══ */
+function gmOrderBarBuild(){
+  if(DD.getElementById('gm-orderbar'))return;
+  var w=DD.createElement('div');
+  w.id='gm-orderbar';
+  w.innerHTML='<div class="gm-obslots" id="gm-obslots"></div>'
+    +'<button class="gm-obbtn" id="gm-obedit" title="编辑出场顺序">'
+    +'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+    +'<path d="M4.2 19.8h3.6L19 8.6a2 2 0 0 0-2.8-2.8L5 17 4.2 19.8z"/><path d="M14.8 7.4l2.8 2.8"/></svg>'
+    +'</button>';
+  DD.body.appendChild(w);
 
   var p=DD.createElement('div');
-  p.id='gm-orderpanel';
-  p.innerHTML='<div class="gm-otitle">出场顺序'
-    +'<span class="gm-otip">把下面的发射物拖进来 · 最多 5 个 · 点格子可清空</span></div>'
-    +'<div class="gm-oslots" id="gm-oslots"></div>';
+  p.id='gm-picker';
+  p.innerHTML='<div class="gm-pk-head">发射物<span class="gm-pk-tip">点一下加入 · 抖动时可拖动排序 · 点 ✕ 删除</span></div>'
+    +'<div class="gm-pk-grid" id="gm-pk-grid"></div>';
   DD.body.appendChild(p);
-  gmOrderRender();
+
+  var b=DD.getElementById('gm-obedit');
+  if(b)b.addEventListener('pointerdown', function(e){ e.preventDefault(); e.stopPropagation(); gmOrderManage(!GM_MANAGE); }, false);
+  gmOrderBarRender(); gmPickerRender();
 }
-function gmOrderToggle(){
-  GM_ORDER_MODE=!GM_ORDER_MODE;
-  var b=DD.getElementById('gm-orderbtn'), p=DD.getElementById('gm-orderpanel');
-  if(b)b.classList.toggle('gm-on',GM_ORDER_MODE);
-  if(p)p.classList.toggle('gm-on',GM_ORDER_MODE);
-  gmOrderRender();
-  gmOrderPlace();
+
+function gmOrderHtml(id){
+  for(var i=0;i<GM_ITEMS.length;i++)if(GM_ITEMS[i].id===id)return GM_ITEMS[i].html;
+  return gmOrderLabel(id);
 }
-function gmOrderRender(){
-  var box=DD.getElementById('gm-oslots');
+
+function gmOrderBarRender(){
+  var box=DD.getElementById('gm-obslots');
   if(!box)return;
   box.innerHTML='';
   for(var i=0;i<GM_ORDER.length;i++){
-    var s=DD.createElement('div');
-    s.className='gm-oslot'+(GM_ORDER[i]?' gm-filled':'');
-    s.setAttribute('data-slot',i);
-    s.textContent=GM_ORDER[i]?gmOrderLabel(GM_ORDER[i]):'';
     (function(idx){
+      var s=DD.createElement('div');
+      s.className='gm-obslot'+(GM_ORDER[idx]?' filled':'')+(GM_MANAGE?' jiggle':'');
+      s.setAttribute('data-slot',idx);
+      if(GM_ORDER[idx]){
+        s.innerHTML='<span class="gm-obg">'+gmOrderHtml(GM_ORDER[idx])+'</span>'
+          +(GM_MANAGE?'<span class="gm-obx" data-x="'+idx+'">✕</span>':'');
+      }
       s.addEventListener('pointerdown', function(e){
-        e.preventDefault();
-        if(GM_ORDER[idx]){ GM_ORDER[idx]=null; gmOrderRender(); gmOrderApply(); }
+        if(!GM_MANAGE)return;
+        var t=e.target;
+        var xv=(t&&t.getAttribute)?t.getAttribute('data-x'):null;
+        if(xv!=null){ e.preventDefault(); e.stopPropagation();
+          GM_ORDER[+xv]=null; gmOrderBarRender(); gmOrderApply(); return; }
+        e.preventDefault(); e.stopPropagation();
+        gmODragStart(e, idx);
       }, false);
+      box.appendChild(s);
     })(i);
-    box.appendChild(s);
   }
 }
-/* 按钮贴在物品栏右侧、面板浮在它上方 */
-function gmOrderPlace(){
-  var b=DD.getElementById('gm-orderbtn');
-  if(!b||!GM_BAR)return;
-  var r=GM_BAR.getBoundingClientRect();
-  if(!r.width||!r.height)return;   /* 布局没就绪就别摆，否则会落到 0,0（左上角） */
-  b.style.left=Math.round(r.right+10)+'px';
-  b.style.top=Math.round(r.top+(r.height-34)/2)+'px';
-  var p=DD.getElementById('gm-orderpanel');
-  if(p){
-    /* ★v7i-47 自查修正：面板原本浮在物品栏正上方，**正好压住弹弓和场上的物件**
-     *   ⇒ 挪到右侧（贴着窗口右边），只有调顺序时才占用那块空白。 */
-    p.style.left='auto';
-    p.style.right='18px';
-    p.style.bottom=Math.round(window.innerHeight-r.top+12)+'px';
+
+function gmPickerRender(){
+  var g=DD.getElementById('gm-pk-grid');
+  if(!g)return;
+  g.innerHTML='';
+  for(var i=0;i<GM_ITEMS.length;i++){
+    (function(it){
+      var c=DD.createElement('button');
+      c.className='gm-pkchip';
+      c.innerHTML=it.html;
+      c.style.fontSize=(it.fs||22)+'px';
+      c.addEventListener('pointerdown', function(e){
+        e.preventDefault(); e.stopPropagation();
+        var k=-1;
+        for(var j=0;j<GM_ORDER.length;j++)if(!GM_ORDER[j]){k=j;break;}
+        if(k<0)k=GM_ORDER.length-1;
+        GM_ORDER[k]=it.id;
+        gmOrderBarRender(); gmOrderApply();
+      }, false);
+      g.appendChild(c);
+    })(GM_ITEMS[i]);
   }
 }
-/* 拖动：捕获阶段先拦，避免物品栏自己的"拖出弹药"接走 */
-function gmOrderDragStart(e){
-  if(!GM_ORDER_MODE)return;
-  var t=(e.target&&e.target.closest)?e.target.closest('#gmitems [data-gmitem]'):null;
-  if(!t)return;
-  e.preventDefault(); e.stopPropagation();
-  var id=t.getAttribute('data-gmitem');
+
+function gmOrderManage(on){
+  GM_MANAGE=!!on;
+  var p=DD.getElementById('gm-picker'), b=DD.getElementById('gm-obedit');
+  if(p)p.classList.toggle('gm-on',GM_MANAGE);
+  if(b)b.classList.toggle('act',GM_MANAGE);
+  gmOrderBarRender();
+}
+
+function gmODragStart(e, idx){
+  if(!GM_ORDER[idx])return;
   var g=DD.createElement('div');
   g.className='gm-dragghost';
-  g.textContent=gmOrderLabel(id);
+  g.innerHTML=gmOrderHtml(GM_ORDER[idx]);
   g.style.left=e.clientX+'px'; g.style.top=e.clientY+'px';
+  g.style.fontSize='20px';
   DD.body.appendChild(g);
-  GM_ORDER_DRAG={id:id, ghost:g};
+  GM_ODRAG={from:idx, ghost:g};
 }
-function gmOrderSlotAt(x,y){
+function gmOSlotAt(x,y){
   var el=DD.elementFromPoint?DD.elementFromPoint(x,y):null;
-  return (el&&el.closest)?el.closest('#gm-oslots .gm-oslot'):null;
+  return (el&&el.closest)?el.closest('#gm-obslots .gm-obslot'):null;
 }
-function gmOrderDragMove(e){
-  if(!GM_ORDER_DRAG)return;
-  GM_ORDER_DRAG.ghost.style.left=e.clientX+'px';
-  GM_ORDER_DRAG.ghost.style.top=e.clientY+'px';
-  var slot=gmOrderSlotAt(e.clientX,e.clientY);
-  var all=DD.querySelectorAll('#gm-oslots .gm-oslot');
-  for(var i=0;i<all.length;i++)all[i].classList.toggle('gm-hot',all[i]===slot);
+function gmODragMove(e){
+  if(!GM_ODRAG)return;
+  GM_ODRAG.ghost.style.left=e.clientX+'px';
+  GM_ODRAG.ghost.style.top=e.clientY+'px';
 }
-function gmOrderDragEnd(e){
-  if(!GM_ORDER_DRAG)return;
-  var slot=gmOrderSlotAt(e.clientX,e.clientY);
-  if(slot){
-    var i=slot.getAttribute('data-slot')|0;
-    GM_ORDER[i]=GM_ORDER_DRAG.id;       /* ★允许重复：不同格可放同一种 */
-    gmOrderRender(); gmOrderApply();
+function gmODragEnd(e){
+  if(!GM_ODRAG)return;
+  var to=gmOSlotAt(e.clientX,e.clientY);
+  if(to){
+    var j=+to.getAttribute('data-slot');
+    var tmp=GM_ORDER[j];
+    GM_ORDER[j]=GM_ORDER[GM_ODRAG.from];
+    GM_ORDER[GM_ODRAG.from]=tmp;
+    gmOrderBarRender(); gmOrderApply();
   }
-  try{ GM_ORDER_DRAG.ghost.parentNode.removeChild(GM_ORDER_DRAG.ghost); }catch(_e){}
-  GM_ORDER_DRAG=null;
-  var all=DD.querySelectorAll('#gm-oslots .gm-oslot');
-  for(var k=0;k<all.length;k++)all[k].classList.remove('gm-hot');
+  try{ GM_ODRAG.ghost.parentNode.removeChild(GM_ODRAG.ghost); }catch(_e){}
+  GM_ODRAG=null;
 }
+
+/* 兼容旧调用点（gmApplyCustom 里有一句 gmOrderRender / gmOrderPlace） */
+function gmOrderRender(){ gmOrderBarRender(); }
+function gmOrderPlace(){ /* 编辑条 CSS 定位，无需每帧算 */ }
+
 function gmOrderHas(){
   for(var i=0;i<GM_ORDER.length;i++)if(GM_ORDER[i])return true;
   return false;
@@ -18514,9 +18598,9 @@ function gmBindKeys(){
       var d=GAME.phiDrag; if(d){ d._drag=false; d.vy=0; }
       GAME.phiDrag=null;
     }, true);
-    DD.addEventListener('pointerdown', gmOrderDragStart, true);
-    DD.addEventListener('pointermove', gmOrderDragMove, true);
-    DD.addEventListener('pointerup', gmOrderDragEnd, true);
+    /* v7i-52：出场顺序条的拖动排序（捕获阶段，避免被物品栏接走） */
+    DD.addEventListener('pointermove', gmODragMove, true);
+    DD.addEventListener('pointerup', gmODragEnd, true);
   }catch(e){}
   /* ★全局错误兜底：任何未捕获异常都在角落提示，避免"界面不动了却不知道为什么" */
   try{
