@@ -618,7 +618,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
          而且这个符号改成黑色的，中间的那一竖改成竖直的，不要斜着的符号」 -->
     <button class="tbtn" id="gm-tbtn-phi" data-gm="phi" title="放置 ϕ（关卡编辑）">
       <span style="font-family:'Times New Roman',Georgia,serif;font-style:normal;font-weight:400;
-        font-size:21px;line-height:1;color:#26221C;">ϕ</span>
+        font-size:21px;line-height:1;">ϕ</span>
     </button>
   </div>
   <!-- ★★第十批 ⑦：画笔的**填充选项行** `#psub`（选中「画笔」后展开，与 `#tsub`/`#dsub` 同构）。
@@ -17350,7 +17350,7 @@ function gmLevelLoad(id){
     else{
         for(var oi2=0;oi2<5;oi2++)GM_ORDER[oi2]=null;
       var n=lv.targets|0;
-      for(var ti=0;ti<n;ti++){ gmSpawnTarget(sl.x+260+ti*90, groundY-60); }
+      for(var ti=0;ti<n;ti++){ gmSpawnTarget(sl.x+260+ti*90-(CAM.x||0), groundY-60); }
     }
   }catch(_e){}
   return true;
@@ -17549,10 +17549,14 @@ function gmInjectCss(){
 '  font:inherit;font-size:14px;color:var(--gm-ink2);padding:2px 5px;border-radius:6px;',
 '  transition:background .16s,color .16s;}',
 '#gm-hud .gm-pbtn:hover{background:rgba(42,37,30,.08);color:var(--gm-ink);}',
+/* ★v7i-50：工具按钮统一动效（与 .gm-btn 的手感一致：轻抬 + 按压缩小） */
+'.tbtn{transition:background .18s cubic-bezier(.22,1,.36,1),border-color .18s,color .18s,transform .14s;}',
+'.tbtn:active{transform:scale(.94);}',
+'.tbtn.act{box-shadow:0 3px 10px rgba(38,34,28,.22);}',
 /* v7i-49：工具按钮的选中态（与建造模式高亮同一套视觉：反白） */
-'.tbtn.gm-sel{background:#26221C;border-color:#26221C;}',
-'.tbtn.gm-sel svg{stroke:#F4F1EA;}',
-'.tbtn.gm-sel span{color:#F4F1EA;}',
+/* ★v7i-50：ϕ 按钮的字形颜色（选中反白，与 .tbtn.act 的 svg 反色同一口径） */
+'#gm-tbtn-phi span{color:#26221C;transition:color .18s;}',
+'#gm-tbtn-phi.act span{color:#F4F1EA;}',
 /* ★v7i-47：设置面板（z=16）会被标题层（z=60）盖住 ⇒ 从游戏外壳打开时临时抬到最上 */
 '#smenu.gm-front,#smask.gm-front{z-index:86!important;}',
 /* ★v7i-47：编辑模式的关卡选择（右上角） */
@@ -17580,8 +17584,8 @@ function gmInjectCss(){
 '  border:1.5px solid rgba(38,34,28,.16);box-shadow:0 12px 34px rgba(38,34,28,.16);',
 '  font-family:Georgia,serif;color:var(--gm-ink);}',
 '#gm-orderpanel.gm-on{display:flex;animation:gmRise .28s cubic-bezier(.22,1,.36,1) both;}',
-'.gm-otitle{font-size:14px;letter-spacing:.08em;}',
-'.gm-otip{font-size:11.5px;color:var(--gm-ink2);letter-spacing:.02em;margin-left:8px;}',
+'.gm-otitle{display:flex;flex-direction:column;gap:3px;font-size:14px;letter-spacing:.08em;}',
+'.gm-otip{font-size:11.5px;color:var(--gm-ink2);letter-spacing:.02em;margin-left:0;}',
 '.gm-oslots{display:flex;gap:10px;}',
 '.gm-oslot{width:56px;height:56px;border-radius:12px;border:1.5px dashed rgba(38,34,28,.22);',
 '  display:flex;align-items:center;justify-content:center;font-size:17px;color:var(--gm-ink2);',
@@ -17646,7 +17650,7 @@ function gmBuildUi(){
     +'<div id="gm-title-progress" class="gm-fade" style="animation-delay:.3s;'
     +'font-size:13px;letter-spacing:.18em;color:var(--gm-ink2);opacity:.75;min-height:18px;"></div>'
     +'<button id="gm-title-start" class="gm-btn gm-rise" style="margin-top:22px;animation-delay:.34s;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.6 19 12 7 19.4z"/></svg></span>开始游戏</button>'
-    +'<button id="gm-title-settings" class="gm-btn gm-rise" style="margin-top:14px;animation-delay:.42s;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.4 5.4l1.7 1.7M16.9 16.9l1.7 1.7M18.6 5.4l-1.7 1.7M7.1 16.9l-1.7 1.7"/></svg></span>设置</button>';
+    +'<button id="gm-title-settings" class="gm-btn gm-rise" style="margin-top:14px;animation-delay:.42s;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>设置</button>';
   DD.body.appendChild(t);
   gmSymbolField(t, 16);
   GM_UI.title=t;
@@ -17712,7 +17716,7 @@ function gmBuildUi(){
     +'<div class="gm-ptitle">已暂停</div>'
     +'<button id="gm-pause-resume" class="gm-btn" style="min-width:200px;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.6 19 12 7 19.4z"/></svg></span>继续游戏</button>'
     +'<button id="gm-pause-retry" class="gm-btn" style="min-width:200px;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.4h-4.4"/></svg></span>重玩本关</button>'
-    +'<button id="gm-pause-settings" class="gm-btn" style="min-width:200px;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.4 5.4l1.7 1.7M16.9 16.9l1.7 1.7M18.6 5.4l-1.7 1.7M7.1 16.9l-1.7 1.7"/></svg></span>设置</button>'
+    +'<button id="gm-pause-settings" class="gm-btn" style="min-width:200px;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>设置</button>'
     +'<button id="gm-pause-quit" class="gm-btn gm-ghost" style="min-width:200px;"><span class="gm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg></span>返回选关</button>'
     +'</div>';
   DD.body.appendChild(p);
@@ -17826,7 +17830,7 @@ function gmScreen(name){
   var onField=(name==='playing'||name==='edit');
   if(GM_BAR)GM_BAR.style.display=onField?'flex':'none';
   if(GM_UI.hud)GM_UI.hud.style.display=(name==='playing')?'flex':'none';
-  if(name==='playing'&&!DD.getElementById('gm-orderbtn'))gmOrderBuild();
+  if((name==='playing'||name==='edit')&&!DD.getElementById('gm-orderbtn'))gmOrderBuild();
   gmSyncToolRow();
   if(name==='levels')gmRenderLevels();
   if(name==='title')gmTitleProgress();
@@ -17971,7 +17975,7 @@ function gmSyncToolRow(){
   var el=DD.getElementById('gm-editlvl');
   if(el)el.style.display=inEdit?'flex':'none';
   var ob=DD.getElementById('gm-orderbtn');
-  if(ob){ ob.style.display=inPlay?'flex':'none'; if(inPlay)gmOrderPlace(); }
+  if(ob){ ob.style.display=(inPlay||inEdit)?'flex':'none'; if(inPlay||inEdit)gmOrderPlace(); }
   if(!inPlay){ var op=DD.getElementById('gm-orderpanel');
     if(op)op.classList.remove('gm-on'); GM_ORDER_MODE=false;
     if(ob)ob.classList.remove('gm-on'); }
@@ -17982,6 +17986,16 @@ function gmSyncToolRow(){
 function gmEditPick(){
   GAME.editPick=true;
   gmRenderLevels();
+}
+/* ★v7i-50：把镜头**一步吸附**到建筑位。setBuildMode 只设 mode，stepCam 仍按 CAM_TAU 缓动，
+ *  所以编辑界面会看到镜头往右滑。这里直接给 x 赋值（camTowerTarget 已由 __game 暴露）。 */
+function gmSnapTower(){
+  try{
+    var C=window.__game&&window.__game.CAM; if(!C)return;
+    var fn=window.__game.camTowerTarget;
+    var t=(typeof fn==='function')?fn():C.target;
+    C.navSw=null; C.mode='towerview'; C.x=t; C.target=t;
+  }catch(e){}
 }
 function gmEnterEdit(id){
   GAME.editPick=false; GAME.editing=id; GAME.levelId=id; GAME.paused=false;
@@ -17999,8 +18013,8 @@ function gmEnterEdit(id){
   }catch(_e){}
 
   try{ if(typeof setBuildMode==='function')setBuildMode(true); }catch(e){}
-  /* ★v7i-48（用户）：「一点进关卡编辑界面，初始界面是那个弹弓的视角，**不应该直接就到
-   *   那边放置区吗**」⇒ 保持 setBuildMode 给的建筑/放置区视角，不再把镜头拉回弹弓侧。 */
+  /* ★v7i-50：`setBuildMode` 之后**立刻吸附**，否则 stepCam 仍会缓动（用户："还是有视角往右走的动效"） */
+  try{ gmSnapTower(); }catch(_e){}
 }
 /* ★v7i-48（用户）：「右上角的选择关卡要有**增加和删除**啊，不然就 2 个关卡吗」。
  *   关卡定义本身也从 `LEVELS`（代码常量）升级成可持久化的数据：改完写 localStorage，
@@ -18111,7 +18125,7 @@ function gmExitEdit(){
 function gmPhiSelect(on){
   GAME.phiPlace=(on===undefined)?!GAME.phiPlace:!!on;
   var b=DD.getElementById('gm-tbtn-phi');
-  if(b)b.classList.toggle('gm-sel',GAME.phiPlace);
+  if(b)b.classList.toggle('act',GAME.phiPlace);   /* ★与建造模式同一套选中视觉 */
   var h=DD.getElementById('gm-edit-hint');
   if(h)h.textContent=GAME.phiPlace?'点击地图放置 ϕ（Esc 取消）':'建造模式已开 · 可拖物件';
 }
@@ -18127,8 +18141,9 @@ function gmEditPlacePhi(e){
     if(tg&&tg.closest&&tg.closest('#trow,#bsub,#tsub,#dsub,#psub,#smenu,#smask,.gm-btn,.gm-ov,.gm-panel,#gm-editlvl,#gm-hud,#panel,#panelToggle,.trash'))return;
   }catch(_e){}
   try{ if(e.preventDefault)e.preventDefault(); if(e.stopPropagation)e.stopPropagation(); }catch(_e){}
-  var C=(window.__game&&window.__game.CAM)||{x:0};
-  var wx=(e.clientX||0)+(C.x||0);
+  /* ★★★v7i-50：`d.wx` 是**屏幕坐标**（`place()` 直接把它当 left 用，实测点(400,400)
+   *   却被推到右边界 1263 —— 因为我按世界坐标加了 CAM.x）。这里直接给屏幕坐标。 */
+  var wx=(e.clientX||0);
   var wy=(e.clientY||0);
   try{ gmSpawnTarget(wx,wy); }catch(_e){}
   gmPhiSelect(false);
@@ -18218,7 +18233,12 @@ function gmOrderBuild(){
   if(DD.getElementById('gm-orderbtn'))return;
   var b=DD.createElement('button');
   b.id='gm-orderbtn';
-  b.textContent='出场顺序';
+  /* ★v7i-50（用户）：「出场顺序的按钮…没有看见」⇒ 加图标并加宽，别只是一串小字 */
+  b.innerHTML='<span style="display:inline-flex;align-items:center;gap:7px;">'
+    +'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+    +'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+    +'<path d="M4 6.5h9M4 12h9M4 17.5h9"/><path d="M16.5 4.5v15"/><path d="M19.5 7.5v9"/></svg>'
+    +'<span>出场顺序</span></span>';
   b.addEventListener('pointerdown', function(e){ e.preventDefault(); gmOrderToggle(); }, false);
   DD.body.appendChild(b);
 
@@ -21879,6 +21899,9 @@ var GM_ITEMS=[
       if(GAME.screen!=='playing'&&GAME.screen!=='edit'){ stepCam(dt); return; }
       var _inPlay=(GAME.screen==='playing');
       /* ★v7i-47：编辑态**建造模式常开** —— 一旦被关掉立刻重新打开 */
+      /* ★v7i-50：编辑态**每帧钉住**镜头 —— 只吸附一次会被 stepCam 的缓动重新拉走
+       *  （实测 x 仍走 -34→717→979） */
+      if(!_inPlay){ try{ gmSnapTower(); }catch(_e){} }
       if(!_inPlay&&typeof TOOL!=='undefined'&&!TOOL.build){
         try{ if(typeof setBuildMode==='function')setBuildMode(true); }catch(_e){}
       }
@@ -22236,7 +22259,7 @@ var GM_ITEMS=[
                  navInfo:function(){
                    var f=function(b){if(!b)return null;
                      try{var q=b.getBoundingClientRect();
-                         return {x:q.left+q.width/2,y:q.top+q.height/2,w:q.width,h:q.height};}
+                     return {x:q.left+q.width/2,y:q.top+q.height/2,w:q.width,h:q.height};}
                      catch(_e){return null;}};      // ★交中心点而不是 DOMRect（序列化更稳）
                    return {canR:!!(navR&&navR.style.opacity==='1'),
                            canL:!!(navL&&navL.style.opacity==='1'),
