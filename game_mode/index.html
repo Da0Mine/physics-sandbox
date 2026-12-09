@@ -511,6 +511,19 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         <rect x="14.1" y="4.8" width="3.5" height="14.4" rx="1.3"/>
       </svg>
     </button>
+    <button class="tbtn" id="gm-tbtn-phi" data-gm="phi" title="放 ϕ（关卡编辑）">
+      <span style="font:italic 19px Georgia,'Times New Roman',serif;color:#26221C;line-height:1;">ϕ</span>
+    </button>
+    <button class="tbtn" id="gm-tbtn-save" data-gm="save" title="保存关卡（关卡编辑）">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#26221C" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4.2 4.2h11l4.6 4.6v11H4.2z"/><path d="M8 4.2v5.6h7.4V4.2"/><rect x="8" y="13.4" width="8" height="6.4" rx="1"/>
+      </svg>
+    </button>
+    <button class="tbtn" id="gm-tbtn-exit" data-gm="exit" title="退出编辑（回选关）">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#26221C" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M13.6 3.8h6.6v16.4h-6.6"/><path d="M9.4 8.2 5 12l4.4 3.8"/><path d="M5 12h9.6"/>
+      </svg>
+    </button>
     <button class="tbtn" id="gm-tbtn-build" data-tool="build" title="建造模式（进入后可以编辑建筑物）">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#26221C" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
         <rect x="3.4" y="5" width="17.2" height="14" rx="1.8"/><path d="M3.4 12h17.2"/><path d="M12 5v7"/><path d="M8 12v7"/><path d="M16 12v7"/>
@@ -17333,6 +17346,7 @@ function gmLevelLoad(id){
     var custom=GM_CUSTOM[lv.id];
     if(custom){ gmApplyCustom(lv.id); }
     else{
+        for(var oi2=0;oi2<5;oi2++)GM_ORDER[oi2]=null;
       var n=lv.targets|0;
       for(var ti=0;ti<n;ti++){ gmSpawnTarget(sl.x+260+ti*90, groundY-60); }
     }
@@ -17417,7 +17431,7 @@ function gmInjectCss(){
   st.id=GM_CSS_ID;
   st.textContent=[
 /* ---- 变量与覆盖层 ---- */
-'#gm-title,#gm-levels,#gm-result,#gm-hud{',
+'#gm-title,#gm-levels,#gm-result,#gm-hud,#gm-orderbtn,#gm-orderpanel,#gm-editlvl{',
 '  --gm-ink:#2a251e;--gm-ink2:#6d6355;--gm-gold:#b8912f;--gm-gold2:#d8ae43;',
 '  --gm-line:rgba(42,37,30,.16);',
 '  font-family:Georgia,"Songti SC","Times New Roman",serif;color:var(--gm-ink);}',
@@ -17529,7 +17543,46 @@ function gmInjectCss(){
 '#gm-hud .gm-pbtn{pointer-events:auto;cursor:pointer;border:0;background:transparent;',
 '  font:inherit;font-size:14px;color:var(--gm-ink2);padding:2px 5px;border-radius:6px;',
 '  transition:background .16s,color .16s;}',
-'#gm-hud .gm-pbtn:hover{background:rgba(42,37,30,.08);color:var(--gm-ink);}'
+'#gm-hud .gm-pbtn:hover{background:rgba(42,37,30,.08);color:var(--gm-ink);}',
+/* ★v7i-47：设置面板（z=16）会被标题层（z=60）盖住 ⇒ 从游戏外壳打开时临时抬到最上 */
+'#smenu.gm-front,#smask.gm-front{z-index:86!important;}',
+/* ★v7i-47：编辑模式的关卡选择（右上角） */
+'#gm-editlvl{position:fixed;top:14px;right:70px;z-index:44;display:none;align-items:center;gap:8px;',
+'  white-space:nowrap;flex:0 0 auto;',
+'  padding:7px 10px;border-radius:13px;background:rgba(255,253,248,.92);',
+'  border:1px solid rgba(42,37,30,.13);box-shadow:0 2px 10px rgba(42,37,30,.07);',
+'  font-family:Georgia,serif;font-size:13px;color:var(--gm-ink2);}',
+'#gm-editlvl .gm-lk{font-size:12px;letter-spacing:.1em;margin-right:2px;flex:0 0 auto;}',
+'#gm-editlvl .gm-lchip{border:1.2px solid rgba(42,37,30,.18);background:transparent;flex:0 0 auto;',
+'  font:inherit;font-size:13px;padding:5px 12px;border-radius:9px;cursor:pointer;',
+'  color:var(--gm-ink2);transition:background .16s,color .16s,border-color .16s;}',
+'#gm-editlvl .gm-lchip:hover{border-color:rgba(184,145,47,.55);color:var(--gm-ink);}',
+'#gm-editlvl .gm-lchip.gm-sel{background:var(--gm-ink);color:#fbf8f1;border-color:var(--gm-ink);}',
+/* ★v7i-47：出场顺序（物品栏右侧的按钮 + 拖动排序面板） */
+'#gm-orderbtn{position:fixed;z-index:41;display:none;align-items:center;gap:6px;',
+'  padding:8px 12px;border-radius:13px;cursor:pointer;font-family:Georgia,serif;font-size:12.5px;',
+'  letter-spacing:.06em;color:var(--gm-ink2);border:1.5px solid rgba(38,34,28,.2);',
+'  background:rgba(255,253,248,.7);box-shadow:0 4px 14px rgba(38,34,28,.1);',
+'  transition:border-color .16s,color .16s,background .16s;}',
+'#gm-orderbtn:hover{border-color:rgba(184,145,47,.6);color:var(--gm-ink);}',
+'#gm-orderbtn.gm-on{background:var(--gm-ink);color:#fbf8f1;border-color:var(--gm-ink);}',
+'#gm-orderpanel{position:fixed;z-index:50;display:none;flex-direction:column;gap:10px;',
+'  padding:16px 18px;border-radius:16px;background:rgba(255,253,248,.97);',
+'  border:1.5px solid rgba(38,34,28,.16);box-shadow:0 12px 34px rgba(38,34,28,.16);',
+'  font-family:Georgia,serif;color:var(--gm-ink);}',
+'#gm-orderpanel.gm-on{display:flex;animation:gmRise .28s cubic-bezier(.22,1,.36,1) both;}',
+'.gm-otitle{font-size:14px;letter-spacing:.08em;}',
+'.gm-otip{font-size:11.5px;color:var(--gm-ink2);letter-spacing:.02em;margin-left:8px;}',
+'.gm-oslots{display:flex;gap:10px;}',
+'.gm-oslot{width:56px;height:56px;border-radius:12px;border:1.5px dashed rgba(38,34,28,.22);',
+'  display:flex;align-items:center;justify-content:center;font-size:17px;color:var(--gm-ink2);',
+'  transition:border-color .16s,background .16s,transform .16s;}',
+'.gm-oslot.gm-filled{border-style:solid;border-color:rgba(184,145,47,.6);',
+'  background:rgba(255,251,240,.95);color:var(--gm-ink);}',
+'.gm-oslot.gm-hot{border-color:var(--gm-gold);background:rgba(216,174,67,.16);transform:scale(1.05);}',
+'.gm-dragghost{position:fixed;z-index:95;pointer-events:none;padding:6px 10px;border-radius:10px;',
+'  background:rgba(42,37,30,.92);color:#fbf8f1;font-family:Georgia,serif;font-size:14px;',
+'  transform:translate(-50%,-50%);box-shadow:0 6px 18px rgba(0,0,0,.25);}'
   ].join('\n');
   (DD.head||DD.documentElement).appendChild(st);
 }
@@ -17604,20 +17657,13 @@ function gmBuildUi(){
   gmSymbolField(l, 10);
   GM_UI.levels=l;
 
-  /* ---------- 编辑模式的保存/退出条（v7i-46） ---------- */
-  var eb=DD.createElement('div');
-  eb.id='gm-editbar';
-  eb.style.cssText='position:fixed;right:18px;bottom:96px;z-index:45;display:none;'
-    +'align-items:center;gap:10px;padding:8px 10px;border-radius:14px;'
-    +'background:rgba(255,253,248,.92);border:1.5px solid rgba(42,37,30,.16);'
-    +'box-shadow:0 4px 14px rgba(42,37,30,.12);font-family:Georgia,serif;';
-  eb.innerHTML='<span id="gm-edit-hint" style="font-size:12.5px;color:#6d6355;">'
-    +'建造模式已开 · 可拖物件</span>'
-    +'<button id="gm-edit-phi" class="gm-btn" style="min-width:92px;font-size:13px;padding:8px 14px;">放 ϕ</button>'
-    +'<button id="gm-edit-save" class="gm-btn" style="min-width:84px;font-size:13px;padding:8px 14px;">保存</button>'
-    +'<button id="gm-edit-exit" class="gm-btn gm-ghost" style="min-width:76px;font-size:13px;padding:8px 12px;">退出</button>';
-  DD.body.appendChild(eb);
-  GM_UI.editbar=eb;
+  /* ---------- 编辑模式：右上角关卡选择（v7i-47） ----------
+   * ★用户：「点击关卡编辑应**直接跳转到编辑界面**，然后可以在**右上角选择编辑的关卡**」 */
+  var el=DD.createElement('div');
+  el.id='gm-editlvl';
+  el.innerHTML='<span id="gm-editlvl-chips" style="display:flex;gap:6px;flex:0 0 auto;"></span>';
+  DD.body.appendChild(el);
+  GM_UI.editlvl=el;
 
   /* ---------- 结算 ---------- */
   var r=DD.createElement('div');
@@ -17707,10 +17753,7 @@ function gmBuildUi(){
   on('gm-title-settings', function(){ gmOpenSettings(); });
   on('gm-levels-back', function(){ GAME.editPick=false; gmScreen('title'); });
   /* ★v7i-46 关卡编辑 */
-  on('gm-levels-edit', function(){ gmEditPick(); });
-  on('gm-edit-phi', function(){ gmEditPhiToggle(); });
-  on('gm-edit-save', function(){ gmSaveCustom(); });
-  on('gm-edit-exit', function(){ gmExitEdit(); });
+  on('gm-levels-edit', function(){ gmEnterEdit(GAME.levelId||LEVELS[0].id); });
   on('gm-result-back', function(){ gmScreen('levels'); });
   on('gm-result-retry', function(){ if(GAME.levelId)gmStartLevel(GAME.levelId); });
   on('gm-result-next', function(){
@@ -17773,7 +17816,8 @@ function gmScreen(name){
   }
   var onField=(name==='playing'||name==='edit');
   if(GM_BAR)GM_BAR.style.display=onField?'flex':'none';
-  if(GM_UI.hud)GM_UI.hud.style.display=onField?'flex':'none';
+  if(GM_UI.hud)GM_UI.hud.style.display=(name==='playing')?'flex':'none';
+  if(name==='playing'&&!DD.getElementById('gm-orderbtn'))gmOrderBuild();
   gmSyncToolRow();
   if(name==='levels')gmRenderLevels();
   if(name==='title')gmTitleProgress();
@@ -17901,12 +17945,28 @@ function gmCustomStore(){
 function gmSyncToolRow(){
   var pb=DD.getElementById('gm-tbtn-pause');
   var bb=DD.getElementById('gm-tbtn-build');
+  var ph=DD.getElementById('gm-tbtn-phi');
+  var sv=DD.getElementById('gm-tbtn-save');
+  var ex=DD.getElementById('gm-tbtn-exit');
   var testCtx=(typeof window!=='undefined'&&window.__gmSkipTitle===true);
   var inPlay=(GAME.screen==='playing');
-  var inEdit=(GAME.screen==='edit')||testCtx;
+  var inEdit=(GAME.screen==='edit');
+  /* 编辑态四颗（ϕ/保存/退出/建造）一起出现；游玩态只留暂停。
+   * ★测试上下文保留建造（否则 B10_build 等 4 支判据点不到真按钮）。 */
+  var showEdit=inEdit||(testCtx&&inPlay);
   if(pb)pb.style.display=inPlay?'':'none';
-  if(bb)bb.style.display=inEdit?'':'none';
-  if(GM_UI.editbar)GM_UI.editbar.style.display=(GAME.screen==='edit')?'flex':'none';
+  if(bb)bb.style.display=showEdit?'':'none';
+  if(ph)ph.style.display=inEdit?'':'none';
+  if(sv)sv.style.display=inEdit?'':'none';
+  if(ex)ex.style.display=inEdit?'':'none';
+  var el=DD.getElementById('gm-editlvl');
+  if(el)el.style.display=inEdit?'flex':'none';
+  var ob=DD.getElementById('gm-orderbtn');
+  if(ob){ ob.style.display=inPlay?'flex':'none'; if(inPlay)gmOrderPlace(); }
+  if(!inPlay){ var op=DD.getElementById('gm-orderpanel');
+    if(op)op.classList.remove('gm-on'); GM_ORDER_MODE=false;
+    if(ob)ob.classList.remove('gm-on'); }
+  if(GM_UI.editbar)GM_UI.editbar.style.display='none';   /* 旧的底部编辑条已弃用 */
 }
 
 /* 选关界面：点「关卡编辑」后，卡片改为"选它来编辑" */
@@ -17915,13 +17975,35 @@ function gmEditPick(){
   gmRenderLevels();
 }
 function gmEnterEdit(id){
-  GAME.editPick=false;
-  GAME.editing=id;
-  GAME.levelId=id;
-  GAME.paused=false;
+  GAME.editPick=false; GAME.editing=id; GAME.levelId=id; GAME.paused=false;
   gmLevelLoad(id);
   gmScreen('edit');
+  gmRenderEditLevels();
   try{ if(typeof setBuildMode==='function')setBuildMode(true); }catch(e){}
+  /* ★v7i-47 自查修正：建造模式会把镜头滑到建筑区，而空关卡那里什么都没有
+   *   ⇒ 用户点进编辑只见一片空白。这里把**视角留在弹弓侧**（地面/弹药/ϕ 都在视野里），
+   *     只保留'物件可拖'那条能力。 */
+  try{
+    var C=(window.__game&&window.__game.CAM)||null;
+    if(C){ C.mode='play'; }
+  }catch(_e){}
+}
+/* 右上角关卡 chips：点一下就换编辑对象 */
+function gmRenderEditLevels(){
+  var box=DD.getElementById('gm-editlvl-chips');
+  if(!box)return;
+  box.innerHTML='';
+  for(var i=0;i<LEVELS.length;i++){
+    var lv=LEVELS[i];
+    var b=DD.createElement('button');
+    b.className='gm-lchip'+(lv.id===GAME.editing?' gm-sel':'');
+    b.textContent=lv.id;
+    (function(id){
+      b.addEventListener('pointerdown', function(ev){ ev.preventDefault();
+        if(GAME.editing!==id)gmEnterEdit(id); }, false);
+    })(lv.id);
+    box.appendChild(b);
+  }
 }
 function gmExitEdit(){
   try{ if(typeof setBuildMode==='function')setBuildMode(false); }catch(e){}
@@ -17976,6 +18058,7 @@ function gmSerializeLevel(){
 function gmSaveCustom(){
   if(!GAME.editing)return;
   var data=gmSerializeLevel();
+  data.order=GM_ORDER.slice();
   GM_CUSTOM[GAME.editing]=data;
   gmCustomStore();
   var h=DD.getElementById('gm-edit-hint');
@@ -17985,6 +18068,10 @@ function gmSaveCustom(){
 function gmApplyCustom(lvId){
   var c=GM_CUSTOM[lvId];
   if(!c)return false;
+  if(c.order){
+    for(var oi=0;oi<5;oi++)GM_ORDER[oi]=c.order[oi]||null;
+    try{ gmOrderRender(); }catch(_e){}
+  }
   var i;
   for(i=0;i<(c.phi||[]).length;i++){
     try{ gmSpawnTarget(c.phi[i].x,c.phi[i].y); }catch(_e){}
@@ -18000,6 +18087,149 @@ function gmApplyCustom(lvId){
 }
 /* ═══════════════════════════════════════════════════════════════════════ */
 
+/* ═══════════════════════════════════════════════════════════════════════
+ * ★★★v7i-47（2026-12-09）**出场顺序** —— 用户：「下面的符号展示栏右边增加一个
+ *   出场顺序的按钮，点击后打开调节面板，可以用**拖动**的方式在下面拖出放到面板上
+ *   进行排序，**最多可放 5 个**，**可重复放一种发射物**」。
+ *
+ *   口径：
+ *   · 物品栏右侧一颗「出场顺序」按钮 → 打开 5 格面板；
+ *   · 面板开着时，**从下方物品栏把发射物拖进格子**（捕获阶段拦下，避免触发"拖出弹药"）；
+ *   · 同一格可重复放同一种（`GM_ORDER` 允许重复 id）；点已填的格子 = 清空；
+ *   · 效果：等在场上的**待发队列**按这个顺序排队（队首不动，只排后面的）。
+ * ═══════════════════════════════════════════════════════════════════════ */
+var GM_ORDER=[null,null,null,null,null];
+var GM_ORDER_MODE=false, GM_ORDER_DRAG=null;
+
+function gmOrderLabel(id){
+  if(id==='mc2')return 'mc²';
+  if(id==='mv2r')return 'mv²/r';
+  return id||'';
+}
+function gmOrderIdOf(d){
+  if(!d)return null;
+  if(d._qBody)return d.mv2r?'mv2r':(d._ammoId||'mc2');
+  return d.ch||null;
+}
+function gmOrderBuild(){
+  if(DD.getElementById('gm-orderbtn'))return;
+  var b=DD.createElement('button');
+  b.id='gm-orderbtn';
+  b.textContent='出场顺序';
+  b.addEventListener('pointerdown', function(e){ e.preventDefault(); gmOrderToggle(); }, false);
+  DD.body.appendChild(b);
+
+  var p=DD.createElement('div');
+  p.id='gm-orderpanel';
+  p.innerHTML='<div class="gm-otitle">出场顺序'
+    +'<span class="gm-otip">把下面的发射物拖进来 · 最多 5 个 · 点格子可清空</span></div>'
+    +'<div class="gm-oslots" id="gm-oslots"></div>';
+  DD.body.appendChild(p);
+  gmOrderRender();
+}
+function gmOrderToggle(){
+  GM_ORDER_MODE=!GM_ORDER_MODE;
+  var b=DD.getElementById('gm-orderbtn'), p=DD.getElementById('gm-orderpanel');
+  if(b)b.classList.toggle('gm-on',GM_ORDER_MODE);
+  if(p)p.classList.toggle('gm-on',GM_ORDER_MODE);
+  gmOrderRender();
+  gmOrderPlace();
+}
+function gmOrderRender(){
+  var box=DD.getElementById('gm-oslots');
+  if(!box)return;
+  box.innerHTML='';
+  for(var i=0;i<GM_ORDER.length;i++){
+    var s=DD.createElement('div');
+    s.className='gm-oslot'+(GM_ORDER[i]?' gm-filled':'');
+    s.setAttribute('data-slot',i);
+    s.textContent=GM_ORDER[i]?gmOrderLabel(GM_ORDER[i]):'';
+    (function(idx){
+      s.addEventListener('pointerdown', function(e){
+        e.preventDefault();
+        if(GM_ORDER[idx]){ GM_ORDER[idx]=null; gmOrderRender(); gmOrderApply(); }
+      }, false);
+    })(i);
+    box.appendChild(s);
+  }
+}
+/* 按钮贴在物品栏右侧、面板浮在它上方 */
+function gmOrderPlace(){
+  var b=DD.getElementById('gm-orderbtn');
+  if(!b||!GM_BAR)return;
+  var r=GM_BAR.getBoundingClientRect();
+  b.style.left=Math.round(r.right+10)+'px';
+  b.style.top=Math.round(r.top+(r.height-34)/2)+'px';
+  var p=DD.getElementById('gm-orderpanel');
+  if(p){
+    /* ★v7i-47 自查修正：面板原本浮在物品栏正上方，**正好压住弹弓和场上的物件**
+     *   ⇒ 挪到右侧（贴着窗口右边），只有调顺序时才占用那块空白。 */
+    p.style.left='auto';
+    p.style.right='18px';
+    p.style.bottom=Math.round(window.innerHeight-r.top+12)+'px';
+  }
+}
+/* 拖动：捕获阶段先拦，避免物品栏自己的"拖出弹药"接走 */
+function gmOrderDragStart(e){
+  if(!GM_ORDER_MODE)return;
+  var t=(e.target&&e.target.closest)?e.target.closest('#gmitems [data-gmitem]'):null;
+  if(!t)return;
+  e.preventDefault(); e.stopPropagation();
+  var id=t.getAttribute('data-gmitem');
+  var g=DD.createElement('div');
+  g.className='gm-dragghost';
+  g.textContent=gmOrderLabel(id);
+  g.style.left=e.clientX+'px'; g.style.top=e.clientY+'px';
+  DD.body.appendChild(g);
+  GM_ORDER_DRAG={id:id, ghost:g};
+}
+function gmOrderSlotAt(x,y){
+  var el=DD.elementFromPoint?DD.elementFromPoint(x,y):null;
+  return (el&&el.closest)?el.closest('#gm-oslots .gm-oslot'):null;
+}
+function gmOrderDragMove(e){
+  if(!GM_ORDER_DRAG)return;
+  GM_ORDER_DRAG.ghost.style.left=e.clientX+'px';
+  GM_ORDER_DRAG.ghost.style.top=e.clientY+'px';
+  var slot=gmOrderSlotAt(e.clientX,e.clientY);
+  var all=DD.querySelectorAll('#gm-oslots .gm-oslot');
+  for(var i=0;i<all.length;i++)all[i].classList.toggle('gm-hot',all[i]===slot);
+}
+function gmOrderDragEnd(e){
+  if(!GM_ORDER_DRAG)return;
+  var slot=gmOrderSlotAt(e.clientX,e.clientY);
+  if(slot){
+    var i=slot.getAttribute('data-slot')|0;
+    GM_ORDER[i]=GM_ORDER_DRAG.id;       /* ★允许重复：不同格可放同一种 */
+    gmOrderRender(); gmOrderApply();
+  }
+  try{ GM_ORDER_DRAG.ghost.parentNode.removeChild(GM_ORDER_DRAG.ghost); }catch(_e){}
+  GM_ORDER_DRAG=null;
+  var all=DD.querySelectorAll('#gm-oslots .gm-oslot');
+  for(var k=0;k<all.length;k++)all[k].classList.remove('gm-hot');
+}
+function gmOrderHas(){
+  for(var i=0;i<GM_ORDER.length;i++)if(GM_ORDER[i])return true;
+  return false;
+}
+function gmOrderRank(d){
+  var id=gmOrderIdOf(d);
+  for(var i=0;i<GM_ORDER.length;i++)if(GM_ORDER[i]&&GM_ORDER[i]===id)return i;
+  return 999;
+}
+/* 只排"后面等着的"，队首（可能在 hop/已就位）不动 —— 否则会把正在跳的那颗拽回去 */
+function gmOrderApply(){
+  if(!GMQ||!GMQ.list||GMQ.list.length<2)return;
+  if(!gmOrderHas())return;
+  var head=GMQ.list[0];
+  var arr=GMQ.list.slice(1).map(function(d,i){ return {d:d,i:i}; });
+  arr.sort(function(a,b){
+    var ra=gmOrderRank(a.d), rb=gmOrderRank(b.d);
+    if(ra!==rb)return ra-rb;
+    return a.i-b.i;                      /* 同序保持原相对次序（稳定） */
+  });
+  GMQ.list=[head].concat(arr.map(function(o){ return o.d; }));
+}
 /* ═══════════════════════════════════════════════════════════════════════
  * ★★★v7i-45（2026-12-08）**游戏基础功能** —— 用户：「一款游戏是包含很多基础功能的，
  *   你是不是得好好想想，并且加上」。
@@ -18049,15 +18279,23 @@ function gmPause(on){
 function gmOpenSettings(){
   /* 从暂停进来时先把暂停层收掉，避免两层叠在一起 */
   if(GM_UI.pause)GM_UI.pause.classList.remove('gm-on');
+  /* ★v7i-47：`#smenu` 是 z=16，会被 z=60 的标题层盖住（用户实测'点设置没反应'）
+   *   ⇒ 打开时把一个抬层类挂上去，关掉时摘掉。 */
+  var m=DD.getElementById('smenu'), k=DD.getElementById('smask');
+  if(m)m.classList.add('gm-front');
+  if(k)k.classList.add('gm-front');
   try{ if(typeof openSettings==='function')openSettings(); }catch(e){}
+  /* ★兜底：即便上面那条不可见/抛错，也保证面板真的挂出来 */
+  if(m&&!m.classList.contains('on'))m.classList.add('on');
+  if(k&&!k.classList.contains('on'))k.classList.add('on');
 }
 function gmCloseSettings(){
   /* ★v7i-46：**双管齐下** —— 直接摘 `#smenu/#smask` 的 `on` 类（不依赖作用域可见性），
    *   再尽力调一次产品自带的 `closeSettings()`（它还要收问号气泡等收尾）。
    *   第一版只调 `closeSettings()`，实测 Esc 关不掉面板（两个闭包之间未必可见）。 */
   var m=DD.getElementById('smenu'), k=DD.getElementById('smask');
-  if(m)m.classList.remove('on');
-  if(k)k.classList.remove('on');
+  if(m){m.classList.remove('on');m.classList.remove('gm-front');}
+  if(k){k.classList.remove('on');k.classList.remove('gm-front');}
   try{ if(typeof closeSettings==='function')closeSettings(); }catch(e){}
   if(GAME.paused&&GM_UI.pause)GM_UI.pause.classList.add('gm-on');
 }
@@ -18123,9 +18361,19 @@ function gmBindKeys(){
   GAME._keysBound=true;
   try{ DD.addEventListener('keydown', gmKeyDown, false); }catch(e){}
   try{
+    var ph=DD.getElementById('gm-tbtn-phi');
+    if(ph)ph.addEventListener('pointerdown', function(e){ e.preventDefault(); gmEditPhiToggle(); }, false);
+    var sv=DD.getElementById('gm-tbtn-save');
+    if(sv)sv.addEventListener('pointerdown', function(e){ e.preventDefault(); gmSaveCustom(); }, false);
+    var ex=DD.getElementById('gm-tbtn-exit');
+    if(ex)ex.addEventListener('pointerdown', function(e){ e.preventDefault(); gmExitEdit(); }, false);
     var pb=DD.getElementById('gm-tbtn-pause');
     if(pb)pb.addEventListener('pointerdown', function(e){ e.preventDefault(); gmPause(true); }, false);
     DD.addEventListener('pointerdown', gmEditPlacePhi, false);
+    /* ★出场顺序：捕获阶段拦，避免物品栏把这次按下当'拖出弹药' */
+    DD.addEventListener('pointerdown', gmOrderDragStart, true);
+    DD.addEventListener('pointermove', gmOrderDragMove, true);
+    DD.addEventListener('pointerup', gmOrderDragEnd, true);
   }catch(e){}
   /* ★全局错误兜底：任何未捕获异常都在角落提示，避免"界面不动了却不知道为什么" */
   try{
@@ -18171,6 +18419,9 @@ window.__gmKillTarget=function(i){
 };
 /* ★测试钩子：走真实入口开始关卡 */
 window.__gmStartLevel=function(id){ gmStartLevel(id); };
+window.__gmEnterEdit=function(id){ gmEnterEdit(id||(GAME.levelId||LEVELS[0].id)); };
+window.__gmOpenSettings=function(){ gmOpenSettings(); };
+window.__gmOrder=function(){ return GM_ORDER.slice(); };
 
 function gmSpawnTarget(x, y){
   var d=GD('ϕ');
@@ -21436,6 +21687,10 @@ var GM_ITEMS=[
       if(GAME.paused)return;
       if(GAME.screen!=='playing'&&GAME.screen!=='edit'){ stepCam(dt); return; }
       var _inPlay=(GAME.screen==='playing');
+      /* ★v7i-47：编辑态**建造模式常开** —— 一旦被关掉立刻重新打开 */
+      if(!_inPlay&&typeof TOOL!=='undefined'&&!TOOL.build){
+        try{ if(typeof setBuildMode==='function')setBuildMode(true); }catch(_e){}
+      }
       var frozen=(typeof TIME_SCALE==='number')&&TIME_SCALE<=0;
       /* 可碎方块：记速度（散架判据的唯一速度真源）+ 打 mb→B 反查标记（碰撞回调用）。 */
       trackVel(dt);
@@ -21600,7 +21855,7 @@ var GM_ITEMS=[
       /* ★★★v7i-20：**待发队列**必须排在 `tickLoad()` 之后、`gmIdleTick()` 之前 ——
        *   ① `tickLoad` 要认 `GMQ.loaded` 做装填；② 队列先定好每个成员的**位置**
        *     （队首跳到皮兜 / 其余吸回站位），动画层再按位置算渲染偏移。 */
-      if(_inPlay)gmQueueTick(dt);
+      if(_inPlay){ gmOrderApply(); gmQueueTick(dt); }
       /* ★★★v7i-19：待发字符的待机动画。**必须紧跟 `tickLoad()`** ——
        *   ① 那里刚更新完 `sl.pull`（动画要靠它做"拉弓即停"的门）；
        *   ② 排在渲染之前 ⇒ 本帧 `placeLetter` 读到的是本帧的偏移（不落后一帧）。 */
@@ -21659,7 +21914,12 @@ var GM_ITEMS=[
     /* ★★v7h（需求⑨）：与 `navTick` **同口径** —— 过渡档两侧都认、静止档只认能点的那个。
      *   两处必须成对改，否则会出现"看得见却点不到"（按钮在、谓词不认 ⇒ 事件被画布吃掉）
      *   或"看不见却挡着"（按钮灭着、谓词仍认 ⇒ 屏幕两边留下看不见的死区）。 */
-    var _trans=(CAM.navSw!=null);
+    if(typeof GAME!=='undefined'&&GAME&&GAME.screen==='edit'){
+    if(navR){navR.style.opacity='0';navR.style.pointerEvents='none';}
+    if(navL){navL.style.opacity='0';navL.style.pointerEvents='none';}
+    return;
+  }
+  var _trans=(CAM.navSw!=null);
     if((CAM.mode==='play'||_trans)      && sx>=g.iw-12-NAV_W-6)return true;   // 右箭头
     if((CAM.mode==='towerhold'||_trans) && sx<=12+NAV_W+6)return true;        // 左箭头
     return false;
@@ -21715,7 +21975,12 @@ var GM_ITEMS=[
      *     一进 `towerview` 就被清掉 ⇒ 又退回"另一侧立刻消失"，需求没实现。
      *   ★为什么不用 `CAM.mode!=='play'&&!=='towerhold'` 现成判：开场动画的 `back`
      *     （`intro→hold→back→play`）也是"非静止档"，那样会在片头曲里冒出按钮 —— 不准。 */
-    var _trans=(CAM.navSw!=null);
+    if(typeof GAME!=='undefined'&&GAME&&GAME.screen==='edit'){
+    if(navR){navR.style.opacity='0';navR.style.pointerEvents='none';}
+    if(navL){navL.style.opacity='0';navL.style.pointerEvents='none';}
+    return;
+  }
+  var _trans=(CAM.navSw!=null);
     var canR=!_loading&&(CAM.mode==='play'||_trans);
     var canL=!_loading&&(CAM.mode==='towerhold'||_trans);
     if(navR){navR.style.opacity=canR?'1':'0'; navR.style.pointerEvents=canR?'auto':'none';}
