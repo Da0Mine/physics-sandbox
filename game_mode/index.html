@@ -17925,6 +17925,9 @@ function gmHudUpdate(){
   set('gm-hud-score','score',sc);
   set('gm-hud-targets','targets',tg);
   set('gm-hud-ammo','ammo',am);
+  /* v7i-51：出场顺序按钮**每帧跟随**物品栏（之前只在切界面时算一次，那刻 rect 还是 0 */
+  try{ var _ob=DD.getElementById('gm-orderbtn');
+       if(_ob&&_ob.style.display!=='none')gmOrderPlace(); }catch(_e){}
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -18138,14 +18141,17 @@ function gmEditPlacePhi(e){
   if(GAME.screen!=='edit'||!GAME.phiPlace)return;
   var tg=e.target;
   try{
-    if(tg&&tg.closest&&tg.closest('#trow,#bsub,#tsub,#dsub,#psub,#smenu,#smask,.gm-btn,.gm-ov,.gm-panel,#gm-editlvl,#gm-hud,#panel,#panelToggle,.trash'))return;
+    if(tg&&tg.closest&&tg.closest('#trow,#bsub,#tsub,#dsub,#psub,#smenu,#smask,.gm-btn,.gm-ov,.gm-panel,#gm-editlvl,#gm-hud,#panel,#panelToggle,.trash,#gm-orderbtn,#gm-orderpanel'))return;
   }catch(_e){}
   try{ if(e.preventDefault)e.preventDefault(); if(e.stopPropagation)e.stopPropagation(); }catch(_e){}
-  /* ★★★v7i-50：`d.wx` 是**屏幕坐标**（`place()` 直接把它当 left 用，实测点(400,400)
-   *   却被推到右边界 1263 —— 因为我按世界坐标加了 CAM.x）。这里直接给屏幕坐标。 */
-  var wx=(e.clientX||0);
-  var wy=(e.clientY||0);
-  try{ gmSpawnTarget(wx,wy); }catch(_e){}
+  /* v7i-51（用户）：「参考一下主程序对左上角物品放置的优化，对我们这也优化一下」。
+   * 主程序：按下即抓起（跟手 / 带抓点偏移 / 夹在可视区），松手才落下。
+   * 这里同语义：phi 一出生就挂在指针上跟随，抬起才交给重力。 */
+  var px=Math.max(12,Math.min((typeof W==='number'?W:innerWidth)-12,(e.clientX||0)));
+  var py=Math.max(12,Math.min((typeof groundY==='number'?groundY:innerHeight-160)-8,(e.clientY||0)));
+  var d=null;
+  try{ d=gmSpawnTarget(px,py); }catch(_e){ d=null; }
+  if(d){ d.vx=0; d.vy=0; d._drag=true; GAME.phiDrag=d; }
   gmPhiSelect(false);
 }
 
@@ -18281,6 +18287,7 @@ function gmOrderPlace(){
   var b=DD.getElementById('gm-orderbtn');
   if(!b||!GM_BAR)return;
   var r=GM_BAR.getBoundingClientRect();
+  if(!r.width||!r.height)return;   /* 布局没就绪就别摆，否则会落到 0,0（左上角） */
   b.style.left=Math.round(r.right+10)+'px';
   b.style.top=Math.round(r.top+(r.height-34)/2)+'px';
   var p=DD.getElementById('gm-orderpanel');
@@ -18495,6 +18502,18 @@ function gmBindKeys(){
     if(pb)pb.addEventListener('pointerdown', function(e){ e.preventDefault(); gmPause(true); }, false);
     DD.addEventListener('pointerdown', gmEditPlacePhi, false);
     /* ★出场顺序：捕获阶段拦，避免物品栏把这次按下当'拖出弹药' */
+    /* v7i-51：phi 召唤的跟手拖动（参考主程序：按下抓起、松手落下） */
+    DD.addEventListener('pointermove', function(e){
+      var d=GAME.phiDrag; if(!d||d.dead)return;
+      var px=Math.max(12,Math.min((typeof W==='number'?W:innerWidth)-12,e.clientX||0));
+      var py=Math.max(12,Math.min((typeof groundY==='number'?groundY:innerHeight-160)-8,e.clientY||0));
+      d.wx=px; d.wy=py; d.vx=0; d.vy=0;
+      try{ placeLetter(d); }catch(_e){}
+    }, true);
+    DD.addEventListener('pointerup', function(){
+      var d=GAME.phiDrag; if(d){ d._drag=false; d.vy=0; }
+      GAME.phiDrag=null;
+    }, true);
     DD.addEventListener('pointerdown', gmOrderDragStart, true);
     DD.addEventListener('pointermove', gmOrderDragMove, true);
     DD.addEventListener('pointerup', gmOrderDragEnd, true);
@@ -18610,6 +18629,7 @@ function gmTargetTick(dt){
     var d=TARGETS[i];
     if(!d||d.dead||!d.el)continue;
     if(d.state!=='free')continue;
+    if(d._drag)continue;                            /* v7i-51：召唤后跟手拖动中，位置归指针 */
     if(grab&&grab.obj===d)continue;                 // 被拖着：位置归指针
     var lim=groundY-(d._tdy||0);
     /* ★v7i-49（用户）：「这些 phi 本身也要有**碰撞箱**啊，自己和自己不能堆叠啊，
