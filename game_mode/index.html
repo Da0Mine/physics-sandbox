@@ -519,7 +519,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         <path d="M4.2 4.2h11l4.6 4.6v11H4.2z"/><path d="M8 4.2v5.6h7.4V4.2"/><rect x="8" y="13.4" width="8" height="6.4" rx="1"/>
       </svg>
     </button>
-    <button class="tbtn" id="gm-tbtn-build" data-tool="build" title="建造模式（进入后可以编辑建筑物）">
+    <button class="tbtn" id="gm-tbtn-build" data-tool="build" title="建造物品（进入后可编辑建筑物体）">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#26221C" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
         <rect x="3.4" y="5" width="17.2" height="14" rx="1.8"/><path d="M3.4 12h17.2"/><path d="M12 5v7"/><path d="M8 12v7"/><path d="M16 12v7"/>
       </svg>
@@ -4692,8 +4692,13 @@ function place(g,x,y,rot,sc,show,scy){
   e.style.display='';
   /* v7i-53：世界缩放（仅编辑态 CAM.z≠1；其余恒为 1，行为与改前逐位相同） */
   var _Z=(typeof CAM!=='undefined'&&CAM&&CAM.z)?CAM.z:1;
-  e.style.left=((x*_Z)-g.w*_Z/2)+'px';
-  e.style.top=((y*_Z)-g.h*_Z/2)+'px';
+  /* v7i-54：**中心基准 + 地面不动** —— 缩放围绕屏幕水平中心、锚定地面线 */
+  var _K=(typeof W==='number'?W:innerWidth)/2;
+  var _GY=(typeof groundY==='number'?groundY:innerHeight*0.8);
+  var _px=x*_Z+_K*(1-_Z);
+  var _py=(y-_GY)*_Z+_GY;
+  e.style.left=(_px-g.w*_Z/2)+'px';
+  e.style.top=(_py-g.h*_Z/2)+'px';
   /* ★★★v7i-19（2026-11-19）：多一个**可选的纵向缩放** `scy` —— 待机动画的「压扁/拉长」
    *   需要 `scale(sx,sy)` 两个轴不同，而原来只能等比 `scale(sc)`。
    *   ★不传 `scy` 时行为与改前**逐字等价**（`_sy=_sx`），全部既有调用点不受影响。 */
@@ -17699,7 +17704,7 @@ function gmBuildUi(){
   t.id='gm-title'; t.className='gm-ov';
   t.innerHTML=''
     +'<div class="gm-title gm-rise" style="animation-delay:.05s;">物理沙盒</div>'
-    +'<div class="gm-sub gm-rise" style="animation-delay:.14s;">小游戏模式·愤怒的小m</div>'
+    +'<div class="gm-sub gm-rise" style="animation-delay:.14s;">愤怒的小m</div>'
     +'<div class="gm-rule gm-fade" style="animation-delay:.26s;"></div>'
     +'<div id="gm-title-progress" class="gm-fade" style="animation-delay:.3s;'
     +'font-size:13px;letter-spacing:.18em;color:var(--gm-ink2);opacity:.75;min-height:18px;"></div>'
@@ -17872,7 +17877,7 @@ function gmScreen(name){
   /* ★v7i-45：离开游玩界面 ⇒ 强制解除暂停（否则 TIME_SCALE 停在 0，整个世界冻住） */
   if(name!=='playing'&&GAME.paused)gmPause(false);
   /* v7i-53：非编辑态一律复位缩放 */
-  try{ var _C=window.__game&&window.__game.CAM; if(_C&&name!=='edit')_C.z=1; }catch(_e){}
+  try{ var _C=window.__game&&window.__game.CAM; if(_C&&name!=='edit'){ _C.z=1; _C.zt=1; } }catch(_e){}
   GAME.screen=name;
   if(!GM_UI.title)gmBuildUi();
   var show={title:GM_UI.title, levels:GM_UI.levels, result:GM_UI.result};
@@ -18223,8 +18228,12 @@ function gmEditPlacePhi(e){
    * 这里同语义：phi 一出生就挂在指针上跟随，抬起才交给重力。 */
   var C0=(window.__game&&window.__game.CAM)||{};
   var z0=C0.z||1;
-  var px=Math.max(12,Math.min(((typeof W==='number'?W:innerWidth)/z0)-12,(e.clientX||0)/z0));
-  var py=Math.max(12,Math.min((typeof groundY==='number'?groundY:innerHeight-160)-8,(e.clientY||0)/z0));
+  var _K0=(typeof W==='number'?W:innerWidth)/2;
+  var _G0=(typeof groundY==='number'?groundY:innerHeight*0.8);
+  var _sx=((e.clientX||0)-_K0*(1-z0))/z0;
+  var _sy=((e.clientY||0)-_G0)/z0+_G0;
+  var px=Math.max(12,Math.min(((typeof W==='number'?W:innerWidth)/z0)-12,_sx));
+  var py=Math.max(12,Math.min((typeof groundY==='number'?groundY:innerHeight-160)-8,_sy));
   var d=null;
   try{ d=gmSpawnTarget(px,py); }catch(_e){ d=null; }
   if(d){ d.vx=0; d.vy=0; d._drag=true; GAME.phiDrag=d; }
@@ -18327,7 +18336,7 @@ function gmOrderBarBuild(){
 
   var p=DD.createElement('div');
   p.id='gm-picker';
-  p.innerHTML='<div class="gm-pk-head">发射物<span class="gm-pk-tip">点一下加入 · 抖动时可拖动排序 · 点 ✕ 删除</span></div>'
+  p.innerHTML='<div class="gm-pk-head">发射物</div>'
     +'<div class="gm-pk-grid" id="gm-pk-grid"></div>'
     +'<div class="gm-pk-count"><span>出场物数量</span>'
     +'<button class="gm-pk-num" id="gm-cnt-minus" title="减少一格">−</button>'
@@ -18618,8 +18627,12 @@ function gmBindKeys(){
     DD.addEventListener('pointermove', function(e){
       var d=GAME.phiDrag; if(!d||d.dead)return;
       var C1=window.__game&&window.__game.CAM; var z1=(C1&&C1.z)||1;
-      var px=Math.max(12,Math.min(((typeof W==='number'?W:innerWidth)/z1)-12,(e.clientX||0)/z1));
-      var py=Math.max(12,Math.min((typeof groundY==='number'?groundY:innerHeight-160)-8,(e.clientY||0)/z1));
+      var _K1=(typeof W==='number'?W:innerWidth)/2;
+      var _G1=(typeof groundY==='number'?groundY:innerHeight*0.8);
+      var _mx=((e.clientX||0)-_K1*(1-z1))/z1;
+      var _my=((e.clientY||0)-_G1)/z1+_G1;
+      var px=Math.max(12,Math.min(((typeof W==='number'?W:innerWidth)/z1)-12,_mx));
+      var py=Math.max(12,Math.min((typeof groundY==='number'?groundY:innerHeight-160)-8,_my));
       d.wx=px; d.wy=py; d.vx=0; d.vy=0;
       try{ placeLetter(d); }catch(_e){}
     }, true);
@@ -18632,8 +18645,8 @@ function gmBindKeys(){
       if(GAME.screen!=='edit')return;
       e.preventDefault();
       var C=window.__game&&window.__game.CAM; if(!C)return;
-      var z=(C.z||1)*(e.deltaY>0?0.9:1.11);
-      C.z=Math.max(0.5,Math.min(1.6,z));
+      var zt=(C.zt==null?(C.z||1):C.zt)*(e.deltaY>0?0.92:1.09);
+      C.zt=Math.max(0.5,Math.min(1.6,zt));
     }, {passive:false});
     /* v7i-52：出场顺序条的拖动排序（捕获阶段，避免被物品栏接走） */
     DD.addEventListener('pointermove', gmODragMove, true);
@@ -22043,26 +22056,27 @@ var GM_ITEMS=[
       /* ★v7i-50：编辑态**每帧钉住**镜头 —— 只吸附一次会被 stepCam 的缓动重新拉走
        *  （实测 x 仍走 -34→717→979） */
       if(!_inPlay){ try{ gmSnapTower(); }catch(_e){} }
+      /* v7i-54：缩放平滑追随目标值（阻尼缓动 ⇒ 有惯性、不卡顿） */
+      try{ var _CC=window.__game&&window.__game.CAM;
+           if(_CC){ if(_CC.zt==null)_CC.zt=1;
+                    _CC.z=_CC.z+(_CC.zt-_CC.z)*Math.min(1,dt*9);
+                    if(Math.abs(_CC.zt-_CC.z)<0.001)_CC.z=_CC.zt; } }catch(_e){}
       /* v7i-53：世界缩放走 canvas 的 CSS transform（与 place() 里的同倍率缩放配合） */
       try{ var _zz=(window.__game&&window.__game.CAM&&window.__game.CAM.z)||1;
            var _cv=DD.getElementById('cv');
-           if(_cv){ _cv.style.transformOrigin='0 0';
-                    _cv.style.transform=(_zz===1)?'':'scale('+_zz+')'; }
-           /* 地面线是独立 DIV，也要跟着同一倍率缩放，否则世界缩了线不动 */
+           if(_cv){
+             /* 以「屏幕水平中心 × 地面线」为原点缩放：中间为基准、地面原地不动 */
+             var _k=(typeof W==='number'?W:innerWidth)/2;
+             var _gy=(typeof groundY==='number'?groundY:innerHeight*0.8);
+             _cv.style.transformOrigin=Math.round(_k)+'px '+Math.round(_gy)+'px';
+             _cv.style.transform=(_zz===1)?'':'scale('+_zz+')';
+           }
+           /* 地面线保持原样（用户要求：缩放时地面在屏幕同一位置） */
            var _gd=document.querySelector('.ground');
-           if(_gd){
-             _gd.style.transformOrigin='0 0';
-             if(_zz===1){ _gd.style.top=''; _gd.style.bottom='20%';
-                          _gd.style.left=''; _gd.style.right=''; _gd.style.width=''; _gd.style.transform=''; }
-             else{ _gd.style.bottom='auto'; _gd.style.right='auto';
-                   _gd.style.top=Math.round((typeof groundY==='number'?groundY:innerHeight*0.8)*_zz)+'px';
-                   _gd.style.left='0';
-                   _gd.style.width=Math.round((typeof W==='number'?W:innerWidth)/_zz)+'px';
-                   _gd.style.transform='scaleX('+_zz+')'; }
-           } }catch(_e){}
-      if(!_inPlay&&typeof TOOL!=='undefined'&&!TOOL.build){
-        try{ if(typeof setBuildMode==='function')setBuildMode(true); }catch(_e){}
-      }
+           if(_gd){ _gd.style.top=''; _gd.style.bottom='20%';
+                    _gd.style.left=''; _gd.style.right=''; _gd.style.width=''; _gd.style.transform=''; }
+           }catch(_e){}
+      /* v7i-54：不再每帧强制重开建造（用户可手动关闭）；进入编辑时由 gmEnterEdit 开一次 */
       var frozen=(typeof TIME_SCALE==='number')&&TIME_SCALE<=0;
       /* 可碎方块：记速度（散架判据的唯一速度真源）+ 打 mb→B 反查标记（碰撞回调用）。 */
       trackVel(dt);
