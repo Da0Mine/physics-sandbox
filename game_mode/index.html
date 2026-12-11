@@ -4691,7 +4691,7 @@ function place(g,x,y,rot,sc,show,scy){
   if(!show){e.style.display='none';return;}
   e.style.display='';
   /* v7i-53：世界缩放（仅编辑态 CAM.z≠1；其余恒为 1，行为与改前逐位相同） */
-  var _Z=(typeof CAM!=='undefined'&&CAM&&CAM.z)?CAM.z:1;
+  var _Z=(window.__game&&window.__game.CAM&&window.__game.CAM.z)?window.__game.CAM.z:1;
   /* v7i-54：**中心基准 + 地面不动** —— 缩放围绕屏幕水平中心、锚定地面线 */
   var _K=(typeof W==='number'?W:innerWidth)/2;
   var _GY=(typeof groundY==='number'?groundY:innerHeight*0.8);
@@ -4812,7 +4812,7 @@ function placeLetter(d){
     return;
   }
   if(d.el.parentNode!==DD.body)DD.body.appendChild(d.el);
-  d.el.style.fontSize=(F*((typeof CAM!=='undefined'&&CAM&&CAM.z)?CAM.z:1))+'px';
+  d.el.style.fontSize=(F*((window.__game&&window.__game.CAM&&window.__game.CAM.z)?window.__game.CAM.z:1))+'px';
   if(d.inBody&&d.body){
     var s=slot(d.body,d);
     place(d,s.x,s.y,d.body.th||0,1,true);
@@ -17146,7 +17146,7 @@ init();
   function downgrade(d){
     if(!d||!d._bigFont||!d.el)return;
     d._bigFont=null;
-    d.el.style.fontSize=(F*((typeof CAM!=='undefined'&&CAM&&CAM.z)?CAM.z:1))+'px';
+    d.el.style.fontSize=(F*((window.__game&&window.__game.CAM&&window.__game.CAM.z)?window.__game.CAM.z:1))+'px';
     d.w=d.el.offsetWidth; d.h=d.el.offsetHeight;
     d.m=met(d.ch,F);
   }
@@ -18699,6 +18699,7 @@ window.__gmStartLevel=function(id){ gmStartLevel(id); };
 window.__gmEnterEdit=function(id){ gmEnterEdit(id||(GAME.levelId||LEVELS[0].id)); };
 window.__gmOpenSettings=function(){ gmOpenSettings(); };
 window.__gmOrder=function(){ return GM_ORDER.slice(); };
+window.__gmPointer=function(){ return {x:pointer.x,y:pointer.y,sx:pointer.sx}; };
 
 function gmSpawnTarget(x, y){
   var d=GD('ϕ');
@@ -21780,15 +21781,40 @@ var GM_ITEMS=[
   try{
     Object.defineProperty(pointer,'x',{
       configurable:true,enumerable:true,
-      get:function(){return _pxRaw+CAM.x;},
+      get:function(){
+        var z=(CAM.z||1);
+        if(z===1)return _pxRaw+CAM.x;
+        /* v7i-55：缩放时光标->世界按「中心基准 + 地面锚定」反算 */
+        var K=(typeof W==='number'?W:innerWidth)/2;
+        return (_pxRaw-K*(1-z))/z + CAM.x;
+      },
       set:function(v){_pxRaw=v;}
     });
   }catch(_e){ /* 劫持失败就退回"不补偿"（画面仍对，只是镜头偏移时点击会偏） */ }
-  /* ★[外移 NM-0254] 原 L22421-22436（16 行）→ NOTES_MOVED.md ｜ 首行：/ * ★★第七批（用户：「在**视角运动期间**拖动上面的字符，会导致其**定位偏移很远**， */
+  /* v7i-55：pointer.y 也要接缩放（垂直锚定地面线），否则画笔纵向偏移 */
+var _pyRaw=(typeof pointer.y==='number')?pointer.y:-9999;
+try{
+  Object.defineProperty(pointer,'y',{
+    configurable:true,enumerable:true,
+    get:function(){
+      var z=(CAM.z||1);
+      if(z===1)return _pyRaw;
+      var GY=(typeof groundY==='number'?groundY:H*0.8);
+      return (_pyRaw-GY)/z+GY;
+    },
+    set:function(v){_pyRaw=v;}
+  });
+}catch(_e){}
+/* ★[外移 NM-0254] 原 L22421-22436（16 行）→ NOTES_MOVED.md ｜ 首行：/ * ★★第七批（用户：「在**视角运动期间**拖动上面的字符，会导致其**定位偏移很远**， */
   try{
     Object.defineProperty(pointer,'sx',{
       configurable:true,enumerable:false,
-      get:function(){return _pxRaw;}
+      get:function(){
+        var z=(CAM.z||1);
+        if(z===1)return _pxRaw;
+        var K=(typeof W==='number'?W:innerWidth)/2;
+        return (_pxRaw-K*(1-z))/z;   /* 缩放前屏幕系（与 d.wx 同一空间） */
+      }
     });
   }catch(_e2){ /* 同上的兜底 */ }
   /* ★[外移 NM-0255] 原 L22443-22454（12 行）→ NOTES_MOVED.md ｜ 首行：/ * 缓动策略**分档**（第四批）： */
