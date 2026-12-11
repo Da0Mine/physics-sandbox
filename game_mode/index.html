@@ -4690,12 +4690,15 @@ function place(g,x,y,rot,sc,show,scy){
   var e=g.el;
   if(!show){e.style.display='none';return;}
   e.style.display='';
-  e.style.left=(x-g.w/2)+'px';
-  e.style.top=(y-g.h/2)+'px';
+  /* v7i-53：世界缩放（仅编辑态 CAM.z≠1；其余恒为 1，行为与改前逐位相同） */
+  var _Z=(typeof CAM!=='undefined'&&CAM&&CAM.z)?CAM.z:1;
+  e.style.left=((x*_Z)-g.w*_Z/2)+'px';
+  e.style.top=((y*_Z)-g.h*_Z/2)+'px';
   /* ★★★v7i-19（2026-11-19）：多一个**可选的纵向缩放** `scy` —— 待机动画的「压扁/拉长」
    *   需要 `scale(sx,sy)` 两个轴不同，而原来只能等比 `scale(sc)`。
    *   ★不传 `scy` 时行为与改前**逐字等价**（`_sy=_sx`），全部既有调用点不受影响。 */
   var _sx=(sc==null?1:sc), _sy=(scy==null?_sx:scy);
+  _sx*=_Z; _sy*=_Z;
   var t='rotate('+(rot||0)+'rad) scale('+_sx+','+_sy+')';
   if(e.style.transform!==t)e.style.transform=t;
 }
@@ -4804,7 +4807,7 @@ function placeLetter(d){
     return;
   }
   if(d.el.parentNode!==DD.body)DD.body.appendChild(d.el);
-  d.el.style.fontSize=F+'px';
+  d.el.style.fontSize=(F*((typeof CAM!=='undefined'&&CAM&&CAM.z)?CAM.z:1))+'px';
   if(d.inBody&&d.body){
     var s=slot(d.body,d);
     place(d,s.x,s.y,d.body.th||0,1,true);
@@ -17138,7 +17141,7 @@ init();
   function downgrade(d){
     if(!d||!d._bigFont||!d.el)return;
     d._bigFont=null;
-    d.el.style.fontSize=F+'px';
+    d.el.style.fontSize=(F*((typeof CAM!=='undefined'&&CAM&&CAM.z)?CAM.z:1))+'px';
     d.w=d.el.offsetWidth; d.h=d.el.offsetHeight;
     d.m=met(d.ch,F);
   }
@@ -17592,6 +17595,13 @@ function gmInjectCss(){
 '  transition:transform .14s,border-color .16s,box-shadow .16s;}',
 '.gm-pkchip:hover{transform:translateY(-2px);border-color:rgba(184,145,47,.6);box-shadow:0 6px 14px rgba(38,34,28,.12);}',
 '.gm-pkchip:active{transform:scale(.94);}',
+'/* v7i-53：出场物数量增减 */',
+'.gm-pk-count{display:flex;align-items:center;gap:10px;font-size:12.5px;color:#6d6355;}',
+'.gm-pk-count b{font-family:Georgia,serif;font-size:15px;color:#26221C;min-width:16px;text-align:center;}',
+'.gm-pk-num{width:30px;height:30px;border-radius:9px;border:1.3px solid rgba(38,34,28,.2);background:#fff;',
+'  color:#26221C;font-size:16px;line-height:1;cursor:pointer;transition:background .16s,border-color .16s,transform .14s;}',
+'.gm-pk-num:hover{background:rgba(201,168,106,.24);border-color:#C9A86A;}',
+'.gm-pk-num:active{transform:scale(.92);}',
 
 /* ★v7i-50：工具按钮统一动效（与 .gm-btn 的手感一致：轻抬 + 按压缩小） */
 '.tbtn{transition:background .18s cubic-bezier(.22,1,.36,1),border-color .18s,color .18s,transform .14s;}',
@@ -17689,7 +17699,7 @@ function gmBuildUi(){
   t.id='gm-title'; t.className='gm-ov';
   t.innerHTML=''
     +'<div class="gm-title gm-rise" style="animation-delay:.05s;">物理沙盒</div>'
-    +'<div class="gm-sub gm-rise" style="animation-delay:.14s;">弹弓 · 表达式 · 打碎一切</div>'
+    +'<div class="gm-sub gm-rise" style="animation-delay:.14s;">小游戏模式·愤怒的小m</div>'
     +'<div class="gm-rule gm-fade" style="animation-delay:.26s;"></div>'
     +'<div id="gm-title-progress" class="gm-fade" style="animation-delay:.3s;'
     +'font-size:13px;letter-spacing:.18em;color:var(--gm-ink2);opacity:.75;min-height:18px;"></div>'
@@ -17861,6 +17871,8 @@ function gmBoot(){
 function gmScreen(name){
   /* ★v7i-45：离开游玩界面 ⇒ 强制解除暂停（否则 TIME_SCALE 停在 0，整个世界冻住） */
   if(name!=='playing'&&GAME.paused)gmPause(false);
+  /* v7i-53：非编辑态一律复位缩放 */
+  try{ var _C=window.__game&&window.__game.CAM; if(_C&&name!=='edit')_C.z=1; }catch(_e){}
   GAME.screen=name;
   if(!GM_UI.title)gmBuildUi();
   var show={title:GM_UI.title, levels:GM_UI.levels, result:GM_UI.result};
@@ -18209,8 +18221,10 @@ function gmEditPlacePhi(e){
   /* v7i-51（用户）：「参考一下主程序对左上角物品放置的优化，对我们这也优化一下」。
    * 主程序：按下即抓起（跟手 / 带抓点偏移 / 夹在可视区），松手才落下。
    * 这里同语义：phi 一出生就挂在指针上跟随，抬起才交给重力。 */
-  var px=Math.max(12,Math.min((typeof W==='number'?W:innerWidth)-12,(e.clientX||0)));
-  var py=Math.max(12,Math.min((typeof groundY==='number'?groundY:innerHeight-160)-8,(e.clientY||0)));
+  var C0=(window.__game&&window.__game.CAM)||{};
+  var z0=C0.z||1;
+  var px=Math.max(12,Math.min(((typeof W==='number'?W:innerWidth)/z0)-12,(e.clientX||0)/z0));
+  var py=Math.max(12,Math.min((typeof groundY==='number'?groundY:innerHeight-160)-8,(e.clientY||0)/z0));
   var d=null;
   try{ d=gmSpawnTarget(px,py); }catch(_e){ d=null; }
   if(d){ d.vx=0; d.vy=0; d._drag=true; GAME.phiDrag=d; }
@@ -18306,7 +18320,7 @@ function gmOrderBarBuild(){
   w.id='gm-orderbar';
   w.innerHTML='<div class="gm-obslots" id="gm-obslots"></div>'
     +'<button class="gm-obbtn" id="gm-obedit" title="编辑出场顺序">'
-    +'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+    +'<svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
     +'<path d="M4.2 19.8h3.6L19 8.6a2 2 0 0 0-2.8-2.8L5 17 4.2 19.8z"/><path d="M14.8 7.4l2.8 2.8"/></svg>'
     +'</button>';
   DD.body.appendChild(w);
@@ -18314,9 +18328,16 @@ function gmOrderBarBuild(){
   var p=DD.createElement('div');
   p.id='gm-picker';
   p.innerHTML='<div class="gm-pk-head">发射物<span class="gm-pk-tip">点一下加入 · 抖动时可拖动排序 · 点 ✕ 删除</span></div>'
-    +'<div class="gm-pk-grid" id="gm-pk-grid"></div>';
+    +'<div class="gm-pk-grid" id="gm-pk-grid"></div>'
+    +'<div class="gm-pk-count"><span>出场物数量</span>'
+    +'<button class="gm-pk-num" id="gm-cnt-minus" title="减少一格">−</button>'
+    +'<b id="gm-cnt-val">5</b>'
+    +'<button class="gm-pk-num" id="gm-cnt-plus" title="增加一格">＋</button></div>';
   DD.body.appendChild(p);
 
+  var cm=DD.getElementById('gm-cnt-minus'), cp=DD.getElementById('gm-cnt-plus');
+  if(cm)cm.addEventListener('pointerdown', function(e){ e.preventDefault(); e.stopPropagation(); gmOrderSetLen(GM_ORDER.length-1); }, false);
+  if(cp)cp.addEventListener('pointerdown', function(e){ e.preventDefault(); e.stopPropagation(); gmOrderSetLen(GM_ORDER.length+1); }, false);
   var b=DD.getElementById('gm-obedit');
   if(b)b.addEventListener('pointerdown', function(e){ e.preventDefault(); e.stopPropagation(); gmOrderManage(!GM_MANAGE); }, false);
   gmOrderBarRender(); gmPickerRender();
@@ -18377,11 +18398,18 @@ function gmPickerRender(){
   }
 }
 
+function gmOrderSetLen(n){
+  n=Math.max(1,Math.min(8,n|0));
+  while(GM_ORDER.length<n)GM_ORDER.push(null);
+  while(GM_ORDER.length>n)GM_ORDER.pop();
+  gmOrderBarRender(); gmOrderApply();
+}
 function gmOrderManage(on){
   GM_MANAGE=!!on;
   var p=DD.getElementById('gm-picker'), b=DD.getElementById('gm-obedit');
   if(p)p.classList.toggle('gm-on',GM_MANAGE);
   if(b)b.classList.toggle('act',GM_MANAGE);
+  var cv=DD.getElementById('gm-cnt-val'); if(cv)cv.textContent=GM_ORDER.length;
   gmOrderBarRender();
 }
 
@@ -18589,8 +18617,9 @@ function gmBindKeys(){
     /* v7i-51：phi 召唤的跟手拖动（参考主程序：按下抓起、松手落下） */
     DD.addEventListener('pointermove', function(e){
       var d=GAME.phiDrag; if(!d||d.dead)return;
-      var px=Math.max(12,Math.min((typeof W==='number'?W:innerWidth)-12,e.clientX||0));
-      var py=Math.max(12,Math.min((typeof groundY==='number'?groundY:innerHeight-160)-8,e.clientY||0));
+      var C1=window.__game&&window.__game.CAM; var z1=(C1&&C1.z)||1;
+      var px=Math.max(12,Math.min(((typeof W==='number'?W:innerWidth)/z1)-12,(e.clientX||0)/z1));
+      var py=Math.max(12,Math.min((typeof groundY==='number'?groundY:innerHeight-160)-8,(e.clientY||0)/z1));
       d.wx=px; d.wy=py; d.vx=0; d.vy=0;
       try{ placeLetter(d); }catch(_e){}
     }, true);
@@ -18598,6 +18627,14 @@ function gmBindKeys(){
       var d=GAME.phiDrag; if(d){ d._drag=false; d.vy=0; }
       GAME.phiDrag=null;
     }, true);
+    /* v7i-53：编辑态滚轮缩放（左锚定，只放大右侧可摆放面积，绝不把左边界拉到弹弓那边） */
+    DD.addEventListener('wheel', function(e){
+      if(GAME.screen!=='edit')return;
+      e.preventDefault();
+      var C=window.__game&&window.__game.CAM; if(!C)return;
+      var z=(C.z||1)*(e.deltaY>0?0.9:1.11);
+      C.z=Math.max(0.5,Math.min(1.6,z));
+    }, {passive:false});
     /* v7i-52：出场顺序条的拖动排序（捕获阶段，避免被物品栏接走） */
     DD.addEventListener('pointermove', gmODragMove, true);
     DD.addEventListener('pointerup', gmODragEnd, true);
@@ -21714,7 +21751,7 @@ var GM_ITEMS=[
   }
   var _render0=render;
   render=function(){
-    if(CAM.x===0){_render0();return;}
+    if(CAM.x===0&&(CAM.z||1)===1){_render0();return;}
     /* ① 先在**屏幕坐标**把整块画布清干净 —— 否则 render 内部那次 `clearRect(0,0,W,H)`
      *    跑在平移坐标系里，只能清到世界的 [0,W]，屏幕右边会留一条 camX 宽的脏带。 */
     cvx.setTransform(dpr,0,0,dpr,0,0);
@@ -22006,6 +22043,23 @@ var GM_ITEMS=[
       /* ★v7i-50：编辑态**每帧钉住**镜头 —— 只吸附一次会被 stepCam 的缓动重新拉走
        *  （实测 x 仍走 -34→717→979） */
       if(!_inPlay){ try{ gmSnapTower(); }catch(_e){} }
+      /* v7i-53：世界缩放走 canvas 的 CSS transform（与 place() 里的同倍率缩放配合） */
+      try{ var _zz=(window.__game&&window.__game.CAM&&window.__game.CAM.z)||1;
+           var _cv=DD.getElementById('cv');
+           if(_cv){ _cv.style.transformOrigin='0 0';
+                    _cv.style.transform=(_zz===1)?'':'scale('+_zz+')'; }
+           /* 地面线是独立 DIV，也要跟着同一倍率缩放，否则世界缩了线不动 */
+           var _gd=document.querySelector('.ground');
+           if(_gd){
+             _gd.style.transformOrigin='0 0';
+             if(_zz===1){ _gd.style.top=''; _gd.style.bottom='20%';
+                          _gd.style.left=''; _gd.style.right=''; _gd.style.width=''; _gd.style.transform=''; }
+             else{ _gd.style.bottom='auto'; _gd.style.right='auto';
+                   _gd.style.top=Math.round((typeof groundY==='number'?groundY:innerHeight*0.8)*_zz)+'px';
+                   _gd.style.left='0';
+                   _gd.style.width=Math.round((typeof W==='number'?W:innerWidth)/_zz)+'px';
+                   _gd.style.transform='scaleX('+_zz+')'; }
+           } }catch(_e){}
       if(!_inPlay&&typeof TOOL!=='undefined'&&!TOOL.build){
         try{ if(typeof setBuildMode==='function')setBuildMode(true); }catch(_e){}
       }
