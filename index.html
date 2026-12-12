@@ -214,7 +214,7 @@ body.touch-panel-folded #panelToggle{transform:translateY(0);}
 .ptitle,.pval,.plab,.pown,.prhead{cursor:grab}
 .pclose{cursor:pointer;background:none;border:none;color:#F4F1EA;font-size:18px;padding:0 4px;border-radius:8px;line-height:1}
 .pclose:hover{background:rgba(244,241,234,.14)}
-.plab{font-size:13px;font-style:italic;letter-spacing:.4px;color:#D8CBB0}
+.plab{font-size:13px;font-style:italic;letter-spacing:.4px;color:#D8CBB0;white-space:nowrap;flex:none}
 .ptitle{font-style:italic;font-size:16px;letter-spacing:.5px;color:#C9A86A}
 .pval{font-size:11px;opacity:.5;margin-bottom:6px;font-family:Consolas,Menlo,monospace;font-style:normal;letter-spacing:.5px}
 .prhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -2841,7 +2841,11 @@ var RING_DBG={tok:0,dedup:0,emit:0,wrap:false,tokWrapPass:0,off:false};
       var rctr=(!rp.parent||rp.parent===rp)?rp:rp.parent;
       var pdx=cbo.position.x-rctr.position.x, pdy=cbo.position.y-rctr.position.y;
       var pd=Math.sqrt(pdx*pdx+pdy*pdy);
-      if(pd<1e-9)return _collides(bodyA,bodyB,pairs);    // 守卫③：圆心与环心重合
+      /* ★★2026-11-29（同上，能量不守恒）：圆心与环心重合时**不该退回原生碰撞** ——
+         球在正中央、离内壁还有 `ringIn-rrr`（实测 120-33≈87px），根本不接触；
+         退回 `_collides` 会让它与 48 段 part 各撞一次 ⇒ 首帧注能（实测 1098→2966）。
+         改判「不接触」：圆心重合时几何上必然无接触。 */
+      if(pd<1e-9)return null;
       // 判别式按「球心落在哪一区」分，**绝不能**按「哪个推出量为正」分：
       //   球心在空腔内时 ringOut+rrr−pd 照样是个正的大数，按它判会把球朝外打穿整圈壁
       //   （探针实测：峰值 6380 px/s、球心跑到 d=92）。
@@ -2853,6 +2857,16 @@ var RING_DBG={tok:0,dedup:0,emit:0,wrap:false,tokWrapPass:0,off:false};
         if(pEo<=pEi){pdep=pEo+rrr;psep=1;}else{pdep=pEi+rrr;psep=-1;}
       }
       if(!(pdep>0))return null;                               // 真环不接触
+      /* ★★★2026-11-29（bug `1792813397044` 用户：「这个弹跳的运动能量不守恒」）：
+         **穿透量必须按子步限速**。`pdep` 是「球现在陷进壁里多深」的**累计几何量** ——
+         球速 1098px/s 时一帧能走 18px，一次撞壁就产生 18px 的 pdep；Matter 的
+         `Resolver.solvePosition` 按它一次性把球推出来、`solveVelocity` 又按 restitution 反弹
+         ⇒ **位置修正被折算成速度** ⇒ 注入能量（实测速度 1098 → 2957，涨 2.7 倍）。
+         ★为什么现成的「增能闸」(`wEnergyGate`) 挡不住：它的门槛是 `effRest(B)<=0.001`，
+           **只保护非弹性体**；而这个球 e=0.52 ⇒ 直接 continue 跳过。
+         ⇒ 这里把单子步的深度封到 ~6px（弹性球每子步正常只穿几 px），深穿透分多帧慢慢推出。 */
+      var _PDCAP=6;
+      if(pdep>_PDCAP)pdep=_PDCAP;
       // —— 去重（见 _ringHit 注释）：本子步里这对（环, 圆）已经出过一条解析接触就直接让位 ——
       //   位置放在「确认真有接触」之后：若放在判别式之前，一个「不接触的 part」会白吃掉 token，
       //   把同一子步里**真正接触**的那个 part 也一起挡掉 ⇒ 球穿壁。
@@ -2870,6 +2884,9 @@ var RING_DBG={tok:0,dedup:0,emit:0,wrap:false,tokWrapPass:0,off:false};
       if(_ringDedupOK&&!RING_DBG.off){
         if(_ringHit[rky]===_ringTok&&_ringSig[rky]===rsig){RING_DBG.dedup++;return null;}
       }
+      /* ★★★2026-11-30：给「本子步被环解析通道撞到的球」打标 —— `ringGateApply` 靠它
+         把「环 vs 圆」这一族接触单独圈出来（不能靠 `er` 判，那会误伤地面/理想弹性球）。 */
+      cbo._ringHitTok=_ringTok;
       _ringHit[rky]=_ringTok; _ringSig[rky]=rsig;
       RING_DBG.emit++;
       var pux=pdx/pd,puy=pdy/pd;
@@ -7372,6 +7389,18 @@ function anchorBox(B){
   B.hh=Math.max(2,(maxy-miny)/2)+BOX_PAD;
 }
 function refresh(B){
+  /* ★★★2026-11-29（bug `1792813397044`「圆比圆轨大时会反重力 / 拖动时反复抽搐」）：
+     **真因是 `B.rad` 丢了**。录屏实证（rec_2026-11-29-12-19-14）：那个圆 `s:'circle'`、
+     `hw=39.25`、32 个点，**但整个 `rad` 键都不存在** ⇒ 下面建物理体时 `if(B.wshape==='circle'&&B.rad)`
+     不成立 ⇒ 被当成**凸包多边形** ⇒ 没有 `_circleR` 标记 ⇒ 环的「圆 vs 环」解析通道不接管
+     ⇒ 被 48 段 9px 小矩形的**原生碰撞**反复推 ⇒ 抽搐，并被顶到环内腔上壁（用户说的「反重力贴在上面」）。
+     为什么 rad 会丢：`mkBoundary` 里是 `if(opt.rad)B.rad=opt.rad;` —— 某些创建/复制/加载路径
+     没传 rad 就永远是 null，而 `hw` 仍是对的 ⇒ 这里用 `hw` 兜底补回来。
+     （物理体若已按凸包建好，还需要重建 —— 见 `ensureMirror` 的 rad 变化检测。） */
+  if(B&&B.wshape==='circle'&&(B.rad==null||!isFinite(B.rad)||B.rad<=0)){
+    var _rrf=Math.max(B.hw||0,B.hh||0);
+    if(_rrf>0)B.rad=_rrf;
+  }
   if(B.kind){layoutField(B);return;}
   if(B.bh&&(B.bh.stage===1||B.bh.t>0.6)){
     // the formula is being/has been consumed by the hole — never rebuild its glyphs
@@ -9003,6 +9032,29 @@ cv.addEventListener('pointerdown',function(e){
    *  刻意放在三条**工具**分支**之后**：画笔 / 形状 / 器件照旧可用，只掐掉「抓取」这一件事
    *  （免得把整个画布按下都锁死，连画图都做不了）。 */
   if(grabLocked())return;
+  /* ★★★2026-12-05（用户：「点击后才真正放置到点击位置」）：
+     画布上的这次点击 = **公式落地**：鼠标端把跟随体钉到此处并恢复物理；
+     触摸端则是「点第一下选中、这里点第二下放置」的那一下。 */
+  if(FORMULA_FOLLOW||FORMULA_PENDING){
+    var _ps=FORMULA_FOLLOW?FORMULA_FOLLOW.ps:(FORMULA_PENDING&&FORMULA_PENDING.ps);
+    if(FORMULA_FOLLOW&&FORMULA_FOLLOW.B&&!FORMULA_FOLLOW.B.dead){
+      var _lb=FORMULA_FOLLOW.B;FORMULA_FOLLOW=null;
+      try{(_lb.glyphs||[]).forEach(function(g){
+        if(!g||!g.el)return;
+        g.el.style.opacity='';
+        g.el.style.pointerEvents='';
+      });}catch(_l1){}
+      try{_lb.fixed=false;_lb._follow=false;if(_lb.mb)Matter.Body.setStatic(_lb.mb,false);}catch(_l2){}
+      _lb.x=pointer.x;_lb.y=pointer.y;_lb.vx=0;_lb.vy=0;
+      if(_lb.mb){Matter.Body.setPosition(_lb.mb,{x:pointer.x,y:pointer.y});Matter.Sleeping.set(_lb.mb,false);}
+      ringGo(_lb.x,_lb.y);
+    }else if(FORMULA_PENDING){
+      FORMULA_PENDING=null;
+      var _pb=spawnWhole(_ps,pointer.x,pointer.y);
+      if(_pb)ringGo(_pb.x,_pb.y);
+    }
+    return;
+  }
   /* ★★R131-59 的「按下必须先用本次事件的坐标刷新 pointer，再做命中扫描」**已上移到本函数入口**
    *  （R132-10t 统一口径），这里不再重复刷新 —— 见 `if(e.button!==0)return;` 之后那一句。 */
   var hit=null,hitInk=false,solidCand=null;
@@ -9716,8 +9768,16 @@ DD.addEventListener('pointerup',function(e){
         // 顺带修掉用户⑨「非圆形摩擦调 0 也滑不动」：初速度恒为 0，μ 再小也无从谈起 ——
         // 两条反馈是同一个根因（抛出去 0 速度）。
         // 单位：B.vx 是 px/s（手写通道口径），Matter 的 velocity 是 px/帧 → /60，与圆形同口径。
-        var spW=Math.hypot(grab.svx,grab.svy);
-        if(spW>20){var f2w=clamp(1-spW/6000,0.5,1);B.vx=grab.svx*f2w;B.vy=grab.svy*f2w;}
+        /* ★★★2026-11-30（bug `1792813397044`，用户：「在圆轨道里面放置物品会被瞬移到外面」
+           「弹跳的能量不守恒」「碰轨道上半部分就直接弹飞」）：
+           **静态/固定体绝不能接收「松手初速度」**。实测：拖动一个 `isStatic:true` 的环、松手时
+           指针速度被下面这行注进环 ⇒ 环获得 148px/s（静态体本不该有速度）⇒ 球在腔内被一面
+           「会动的墙」反复撞击 ⇒ 速度 714→1356→1419 越弹越快、最后被甩出环外。
+           环在产品的语义里是**被拖的夹具**，松手就该停住，不该带着惯性飞出去。 */
+        var _wDropStatic=!!(B.fixed||(B.mb&&B.mb.isStatic));
+        var spW=_wDropStatic?0:Math.hypot(grab.svx,grab.svy);
+        if(_wDropStatic){B.vx=0;B.vy=0;B.om=0;}
+        else if(spW>20){var f2w=clamp(1-spW/6000,0.5,1);B.vx=grab.svx*f2w;B.vy=grab.svy*f2w;}
         else{B.vx=0;B.vy=0;}
         releaseConstrainVel(B);     // R104-5/9：速度先落在绳/铰链的可行域里（见该函数）
         // R71⑯（用户：「黏附功能：弧/手绘线条接近地面且即将水平时自动吸附成与地面平滑相接」）：
@@ -10124,6 +10184,11 @@ function stepPhysics(dt){
     // （漏这一条的表现：按住端点不动，杆自己往下掉，用户看着像「手柄松了」）。
     if(rodLenFrozen(B))continue;
     if(B.kind==='W')continue;   // boundaries are integrated by the Matter layer (stepMatter)
+    /* ★★★2026-12-05（用户：「没放下时跟随鼠标移动……只能显示样式」）：
+       **跟随中的公式体必须完全跳过物理积分**。原来只靠 `frame()` 里把位置钉回指针，
+       但速度 `vx/vy` 照样在累积 ⇒ 攒到某一帧掉穿地面 ⇒ `walls` 判高速撞击 ⇒ `shatter`
+       把字母打散（实测跑 1.2s 后 `glyphs=[]`）。跳过积分后它就是一具"排版预览"。 */
+    if(B._follow)continue;
     if(B.shatterBlast){
       // mc² explosion blast: the whole body shatters into its own letters (already flung out
       // with a big outward kick whose speed decays fast via B.decay)
@@ -12339,7 +12404,7 @@ function renderParamPanel(){
     var own=document.createElement('span');
     own.className='pown';own.textContent=PARAM_OWNER[ids[i]]||'';
     own.title='该参数归属的对象';
-    own.style.cssText='opacity:.55;font-size:10px;margin-left:6px;white-space:nowrap';
+    own.style.cssText='opacity:.55;font-size:10px;margin-left:4px;white-space:nowrap';
     var val=document.createElement('span');
     val.className='prval';
     head.appendChild(lab);head.appendChild(own);head.appendChild(val);
@@ -13205,8 +13270,35 @@ function bodyOfMb(mb){
      · `pts` 点数 ≥ 12 —— 离散弧 / 画笔曲线（一块矩形只有 4~5 个点，圆是 48 点但圆本身
        没有"段间拐角"…★这里必须把 circle 排除，否则球自己会被判成曲线，
        于是"球 vs 平板"那一对又被抬成完全弹性，用户的 bug 原样复发）。 */
-function bodyIsCurved(B){
+/* ★★★2026-11-30（用户：「给一个球调节它的弹性系数，它在圆轨道里怎么调都不变」第 n 轮）：
+   **器件自己绕自身中心的外圈（环/圆/椭圆/闭合曲线）必须豁免**。
+   它跟「圆轨道」长得一样，但物理上是**容器的壁**：球撞它用的是球自己的 μ/e，
+   它跟球之间**不存在「配对」这回事**。旧版把它当「曲线」⇒ `refreshAllPairs` 里
+   「任一方是曲线 ⇒ restitution=1」把用户的 e 整条吃掉（实测 e=0.1 与 e=0.9 完全同）。
+   判据：外圈 = 路过 bodyRing（球 widget 的环绕圈 / 闭合曲线的环），且不是整圆。 */
+function isSelfRing(id){
+  var b=BODIES[id]; if(!b||!b.wshape)return false;
+  if(b.wshape==='ring'||b.wshape==='circle'||b.wshape==='ellipse')return false;
+  return !!bodyRing[id];
+}
+
+function bodyIsCurved(gs,id){
+  /* 双形态：不接受任何前导**空行注释块**干扰 ⇒ 直接把参数当 id 时在这里解析。
+     传 id（字符串）时取 BODIES 实例；判「这是不是器件自己的外圈」。 */
+  var B=(typeof gs==='string')?BODIES[gs]:gs;
+  if(id!=null && isSelfRing(id))return false;
+  /* ★★★2026-11-30（bug `1792813397044`，用户：「给一个球调节它的弹性系数，结果怎么调，
+     它在圆轨道里的弹跳都不变，还有摩擦系数也是」）：
+     **环必须是「不是曲线」**。环在 Matter 里是 49 段小矩形拼的复合体，
+     下面那句 `B.mb.parts.length>2 ⇒ true` 会把它判成「离散曲线」，于是
+     `refreshAllPairs`（L17384）对「任一方是曲线」的配对**无条件 `pr.restitution=1`**
+     ⇒ 球撞环永远完全弹性 ⇒ **用户调的 e 一个字节都进不去**（实测 e=0.1 与 e=0.9 反弹
+     完全相同，都是入射速度的 1.04 倍）。
+     ★环与本条要补偿的对象根本不是一回事：接缝是「把弧重采样成几十段直线」时的**离散化伪影**
+       （段与段拐角吃掉法向速度）；而环走的是**解析碰撞通道**（RING_ANALYTIC，法线是精确径向），
+       压根没有段间接缝 ⇒ 不需要、也不该拿这份补偿。 */
   if(!B)return false;
+  if(B.wshape==='ring')return false;   // ★环是解析圆环，不是离散曲线（见上方长注）
   if(B.wshape==='circle')return false;
   if(B.arcs&&B.arcs.length)return true;
   if(B.ell)return true;
@@ -13283,12 +13375,40 @@ function appendPairRow(spec,field){
   own.className='pown';own.textContent=PARAM_OWNER[spec.key]||'';
   own.title='该参数归属的对象';
   own.style.cssText='opacity:.55;font-size:10px;margin-left:6px;white-space:nowrap';
-  var val=document.createElement('span');
-  val.className='prval';val.textContent=fmtVal(paramV(B,spec.key),spec);
+  /* ★★★2026-11-30（用户：「将物理参数的框的层级调节一下，比如摩擦系数，二级菜单直接显示
+     调节全局的框，里面展开才显示调节各项系数的，那个弹性系数也是如此」）：
+     **全局值直接做成常驻输入框**（收起态就能改），展开的「配对 ▾」里只列**各个对端**
+     （地面 / 墙 / 场上各物体），不再把「本体默认」这一行混在里面。
+     旧版是把当前值画成一个只读 `span`，全局值也必须展开才能在配对表第一行找到 ⇒
+     「想调全局还得先展开」，正是用户嫌层级乱的地方。 */
+  var val=document.createElement('input');
+  val.className='ppc';val.type='number';val.min=0;
+  val.max=(spec.max!=null)?spec.max:1;
+  val.step=(spec.step!=null)?spec.step:0.01;
+  val.style.cssText='width:52px;margin-left:auto;font-size:12px;padding:2px 4px';
+  var _gv=paramV(B,spec.key);
+  if(_gv===null||_gv===undefined||isNaN(+_gv)){val.value='';}
+  else{val.value=Math.round(+_gv*1000)/1000;}
+  val.title='全局（本体默认）——对所有物体生效；要用单个物体单独设，点右侧「配对 ▾」';
+  val.onchange=function(){
+    var raw=val.value;
+    if(raw===''||raw===null||isNaN(+raw)){
+      var dv=paramDefVal(B,spec);
+      if(dv===null||dv===undefined||isNaN(+dv)){val.value='';}
+      else{val.value=Math.round(+dv*1000)/1000;}
+      applyParam(B,spec,dv);
+      return;
+    }
+    var v=clamp(+raw,0,(spec.max!=null)?spec.max:1);
+    val.value=Math.round(v*1000)/1000;
+    applyParam(B,spec,v);
+  };
   var dd=document.createElement('button');
   dd.className='pdd';dd.type='button';dd.textContent='配对 ▾';
   dd.title='展开：逐个物体设置这一对的碰撞系数（空 = 跟随默认规则）';
-  head.appendChild(lab);head.appendChild(own);head.appendChild(val);head.appendChild(dd);
+  /* ★2026-11-30：头部不再放 `own`（「本体」）标注 —— 这个框本身就是全局/本体，标签已说明；
+     留着会把「配对 ▾」挤出面板（实测被裁到只露一角）。 */
+  head.appendChild(lab);head.appendChild(val);head.appendChild(dd);   // ★2026-11-30：不再放 own「本体」标注（这个框本身就是本体，标签已说明；留着会把「配对 ▾」挤出面板）
   row.appendChild(head);
 
   var pane=document.createElement('div');
@@ -13302,6 +13422,9 @@ function appendPairRow(spec,field){
   if(pairOpenField===field){pane.classList.add('on');dd.classList.add('open');dd.textContent='配对 ▴';}
   var peers=pairPeers(B);
   for(var i=0;i<peers.length;i++){
+    /* ★★★2026-11-30：全局（`key===null` = 本体默认）已经在头部做成常驻输入框了，
+       展开的配对表里**不再重复列它** —— 否则同一个值有两个入口，层级还是乱的。 */
+    if(peers[i]&&peers[i].key===null)continue;
     (function(pe){
       var pr=document.createElement('div');
       pr.className='pprow';
@@ -14028,6 +14151,10 @@ function stepExplode(dt){
   for(var i=0;i<bodies.length;i++){
     var B=bodies[i];
     if(!B.exploding)continue;
+    /* ★★★2026-12-05（用户：「还有其他的公式也是一样的啊」）：**跟随中的预览体不许爆炸**。
+       `mc²` 在 spawnWhole 时就 `B.exploding=true`，`stepExplode` 0.9s 后就会 `explodeBody(B)`
+       把字母打散 —— 与 2GM/c² 的提前坍塌同一个性质。放下后才允许变。 */
+    if(B._follow)continue;
     B.explT+=dt;
     var T=0.9;
     var k=clamp(B.explT/T,0,1);
@@ -14083,6 +14210,11 @@ function stepBlackHole(dt){
   for(var i=0;i<bodies.length;i++){
     var B=bodies[i];
     if(!B.bh)continue;
+    /* ★★★2026-12-05（用户：「公式只能显示样式，不能变化，就好像黑洞公式不能变黑洞，要放下后才变」）：
+       **跟随中的预览体不许进入黑洞坍塌**。`spawnWhole` 对史瓦西公式会立刻挂 `B.bh={stage:0}`，
+       而 `stepBlackHole` 的 stage 0 在 0.8s 内就会 `B.glyphs=[]`（把字母吞掉）——实测跟随 700ms
+       后 glyphs 由 6 变 0，预览整块消失。放下（`_follow=false`）之后才允许它开始变化。 */
+    if(B._follow)continue;
     var bh=B.bh;
     bh.age+=dt;bh.spin+=dt*(0.5+bh.r/60);
     if(bh.stage===0){
@@ -14179,7 +14311,7 @@ function stepBlackHole(dt){
       if(grab.kind==='body'&&grab.obj===O)continue;
       var dx=B.x-O.x,dy=B.y-O.y;
       var d=Math.hypot(dx,dy)||1;
-      if(d>reach){O.bhFade=null;O.bhShed=0;continue;}
+      if(d>reach){O.bhFade=null;O.bhShed=0;if(O.mb&&O.mb.sleepThreshold===0)O.mb.sleepThreshold=60;continue;}
       // spiral accretion, closer = much stronger. The pull has a radial part and a
       // tangential part (spiral), and ACCRETION DRAG — velocity-proportional damping,
       // a true energy sink that is stronger the closer the body is. No stable orbit
@@ -14193,6 +14325,12 @@ function stepBlackHole(dt){
       var tx2=-uy2,ty2=ux2;            // tangential (spiral)
       var pull=(fall?1600:(src?5000:20000))*bh.r/(d*d)*(dt*60)*taper;
       var _am=_asmMult[O.i]||1;
+      /* ★★★2026-12-04（bug 1792837834728：「黑洞吸附大型形状时一卡一卡」）—— 与 R131-45 / R132-9zk 同族：
+         `O.vx/vy` 原来自己累积、从不从 Matter 回写，再每帧 `setVelocity` 写回 ⇒ 两套速度口径互相覆盖。
+         ⇒ W 体（非 fixed）施力前先同步真实速度。 */
+      if(O.kind==='W'&&O.mb&&!O.fixed){
+        O.vx=(O.mb.velocity.x||0)*60;O.vy=(O.mb.velocity.y||0)*60;
+      }
       O.vx+=ux2*pull*_am;O.vy+=uy2*pull*_am;
       O.vx+=tx2*pull*0.5*_am;O.vy+=ty2*pull*0.5*_am;
       var drg=Math.pow(0.25,dt*1.6*Math.min(1,bh.r/Math.max(d,30)));
@@ -14203,8 +14341,14 @@ function stepBlackHole(dt){
       // 固定（static）的边界用 setPosition 硬拽——黑洞面前固定不住。
       if(O.kind==='W'&&O.mb){
         if(O.fixed){Matter.Body.setPosition(O.mb,{x:O.x+O.vx*dt,y:O.y+O.vy*dt});}
-        else{Matter.Body.setVelocity(O.mb,{x:O.vx/60,y:O.vy/60});}
-        Matter.Sleeping.set(O.mb,false);
+        else{
+          /* ★★★2026-12-04：**黑洞作用中的体禁睡**（Matter 默认 sleepThreshold=60，低速段会被判睡
+             ⇒ 整帧位置不动；录屏分档：0~50px/s 段 0 位移 38%，≥50px/s 段 0%）。离开 reach 时恢复 60；
+             唤醒改按需，不再每帧 Sleeping.set(false) 反复重置计时。 */
+          if(O.mb.sleepThreshold!==0)O.mb.sleepThreshold=0;
+          Matter.Body.setVelocity(O.mb,{x:O.vx/60,y:O.vy/60});
+          if(O.mb.isSleeping)Matter.Sleeping.set(O.mb,false);
+        }
       }
       else if(src||O.kind==='T'){O.x+=O.vx*dt;O.y+=O.vy*dt;}
       // progressive disintegration: the nearer it gets, the faster it sheds particles and
@@ -15816,6 +15960,9 @@ function render(){
   drawToolPreview();
 }
 function drawBlackHole(B){
+  /* ★2026-12-05（用户：「就好像黑洞公式不能变黑洞，要放下后才变」）：
+     **跟随中的预览体不画黑洞特效** —— 它还没放下，不该看起来"已经在变"。 */
+  if(B&&B._follow)return;
   var bh=B.bh,cx=B.x,cy=B.y;
   var r=Math.max(4,bh.r);
   // ---- 1) gravitational lens: concentric distorted rings around the hole ----
@@ -15984,6 +16131,7 @@ function stepGravity(dt){
   for(var i=0;i<bodies.length;i++){
     var B=bodies[i];
     if(B.kind)continue;
+    if(B._follow)continue;   // ★2026-12-05：跟随中的预览体不受重力（还没放下）
     if(B.bh)continue;   // black holes do not orbit anything
     if(B.isWell)continue;
     /* ★★2026-11-27（同上）：**引力只作用于质点** —— 孤立的单个 m/M 体，或双星/轨道整体（mv²/r，
@@ -17675,6 +17823,16 @@ function wShiftLocal(B,dx,dy){
   }
 }
 function buildMatterBody(B){
+  /* ★★★2026-11-29（bug `1792813397044`）：**圆必须有 `rad`，否则会被当成凸包多边形** ——
+     下面 `if(B.wshape==='circle'&&B.rad)` 不成立时，圆会掉到 `else if(B.closed)` 的 `fromVertices`
+     分支（凸包），于是**没有 `_circleR` 标记** ⇒ 「圆 vs 环」解析通道不接管 ⇒ 被环的 48 段 9px
+     小矩形按原生碰撞反复推 ⇒ 抽搐 + 被顶到内腔上壁（用户说的「反重力贴在上面」）。
+     录屏实证：那个圆 `s:'circle'`、`hw=39.25`、32 点，**整个 `rad` 键都不存在**。
+     ⇒ 这里用 `hw/hh` 兜底把 `rad` 补回来（`hw` 一直是准的）。 */
+  if(B&&B.wshape==='circle'&&(B.rad==null||!isFinite(B.rad)||B.rad<=0)){
+    var _rrb=Math.max(B.hw||0,B.hh||0);
+    if(_rrb>0)B.rad=_rrb;
+  }
   // One Matter body per boundary, built from the same geometry the strokes draw:
   //   circle           -> a disc (it rolls!)
   //   closed shape     -> its convex hull INFLATED by the stroke half-thickness, as a SOLID
@@ -18296,6 +18454,43 @@ function circleRollStep(list,dt){  if(!list||!MW||!MW.engine)return;
  *   1px/step = 60px/s)}。探针直接读。 */
 var W_EGATE_ON=true;
 var W_EGATE_STAT={n:0,max:0,m:0};
+/* ★★★2026-11-30（bug `1792813397044`，用户：「圆轨道里面放置物体也会被排斥出去」
+   「弹跳的运动能量不守恒」「碰轨道上半部分就直接弹飞」）：
+   **环内的球会越弹越快（实测 710→1304→1280→1003px/s，d 在 2~74 之间摆，腔半径 84）。**
+   根因：`wEnergyGate` 的门槛是 `if(er>0.001)continue;` —— **只保护非弹性体**，
+   而本 bug 的球 e=0.52 ⇒ 增能闸对它**完全不生效**；环又是 48 段 part 的复合静态体，
+   解析通道每子步吐一条接触，位置修正被 `Resolver` 折算成速度 ⇒ 逐次累积。
+   ★为什么不能直接放宽 `er`：`_verify_r143k_envrest.py` E2（理想光滑球 e=1 的反弹高度）
+     与 `_diag_r119d/h`（地面反弹系数）会当场红 —— 那是**正常弹性反弹**，不该削。
+   ★也为什么不能只在解析通道里改 `depth`：试过 `_PDCAP` 6→1.2（球被环壁穿过去）、
+     `pdep/=positionIterations`（结果不稳定）、改 `supports` 落点（球被钉住）。
+   ⇒ 本闸**只作用于「环 vs 圆」**（靠解析通道打的 `_ringHitTok` 标记），
+     且**只限总速度大小、不碰方向**（方向错了会像前两次那样把球钉住或弹飞）。 */
+var _ringGatePrev={};
+function ringGateSnap(){
+  for(var i=0;i<bodies.length;i++){
+    var B=bodies[i];
+    if(!B||B.dead||!B.mb||B.mb.isStatic)continue;
+    var v=B.mb.velocity;
+    B._rg0=Math.sqrt(v.x*v.x+v.y*v.y);   // 子步前的总速度（Matter 口径 px/step）
+  }
+}
+function ringGateApply(dt){
+  var gdt=GRAV*dt/60;                     // 一个子步的重力增量
+  for(var i=0;i<bodies.length;i++){
+    var B=bodies[i];
+    if(!B||B.dead||!B.mb||B.mb.isStatic)continue;
+    if(B.mb._ringHitTok!==_ringTok)continue;   // ★本子步被环解析通道撞到过
+    var v=B.mb.velocity, sp=Math.sqrt(v.x*v.x+v.y*v.y);
+    var sp0=(B._rg0==null)?sp:B._rg0;
+    var cap=sp0+gdt*1.5+0.02;
+    if(sp>cap&&sp>1e-6){
+      var k=cap/sp;
+      Matter.Body.setVelocity(B.mb,{x:v.x*k, y:v.y*k});
+      RING_DBG.gate=(RING_DBG.gate||0)+1;
+    }
+  }
+}
 function wGateSnap(){
   for(var i=0;i<bodies.length;i++){
     var B=bodies[i];
@@ -19192,6 +19387,7 @@ function stepMatter(dt){
       if(CB)circleRollSnap(CB);        // R130：必须在 update 之前（量的是接近速度）
       /* ★★R143-z6：非弹性接触的增能闸 —— 子步前快照（必须在 update 之前，
        *   与 circleRollSnap 同一个理由：量的是**碰撞前**的速度）。 */
+      if(W_EGATE_ON)ringGateSnap();   // 环专用闸的子步前快照（必须在 Engine.update 之前）
       if(W_EGATE_ON)wGateSnap();
       /* ★★R131-60：a 赋予的持续加速度**逐子步**施力（必须紧挨 Engine.update 之前：
        *  Matter 每次 update 结束清 force ⇒ 每帧只施一次会只剩 1/4，见 applyGivenAccel 的注释）。 */
@@ -19239,6 +19435,7 @@ function stepMatter(dt){
        *   而 `elasticContactFix` 是 e≥1 的**补能**通道，两者作用域互斥（本闸只碰 e≈0），
        *   放它前面可以让"补能"看到的是已经干净的速度。 */
       if(W_EGATE_ON)wEnergyGate(ROD_SUB_DT);
+      if(W_EGATE_ON)ringGateApply(ROD_SUB_DT);   // 环专用闸：只限总速度大小，不碰方向
       if(EL.length||EL_Z.length)elasticContactFix(PRE,EL);
     }
     MW.acc-=1/60;n++;
@@ -19383,6 +19580,15 @@ function inClosedW(B,x,y,rad){
      一块闭合薄矩形，弧压上去时中心正好落在它内部 ⇒ 被当成「在腔体里」往外推 ⇒
      倾角停在 -0.099rad、贴地吸附不再触发。传送带（belt）才是要挡的"机器内部"。 */
   if(!B||B.dead||B.kind!=='W'||B.closed===false||B.gnd||!B.pts||B.pts.length<3)return false;
+  /* ★★★2026-11-30（用户：「在圆轨道里面放置物品，还是会被瞬移到圆轨道的外面」
+     —— 指的是**生成/放置物体时避免与实心体重叠的位移逻辑**，不是碰撞那条线）：
+     **环是空心轨道，不是实心容器**。`inClosedW` 用「点是否在多边形内」判断，而环的 `B.pts`
+     只是**外轮廓**（一个大多边形）⇒ 球放在腔里时那个点就落在轮廓内部 ⇒ 被判成「埋在实心体里」
+     ⇒ `pushOutOfClosedW` 把它推到轮廓外。实测：球心放在环心 (753,285)，被推到 (588,532)，
+     **位移 297px**（环半径才 127，即直接甩到环外）。
+     ⇒ 环不参与「推出重叠」：它的腔本来就是空的，物体该留在里面。
+     （真要把球塞进**壁厚**里，交给解析碰撞通道挤出，那是它该干的事。） */
+  if(B.wshape==='ring')return false;
   var vs=bndPtsObj(B);
   if(!vs.length)return false;
   if(_pipObj(vs,x,y))return true;
@@ -21878,6 +22084,14 @@ function drawDeviceGhost(id,cx,cy){
     // ★R104-2：虚影额外喂 ROPE_GHOST_SAG 垂度 ⇒ 画出**弯曲的绳**（与 chip 的波浪单线同一个语义），
     //   而不是一条直线（那看起来像一根杆）。落点、长度、锚点口径一字未改（A3 契约不受影响）。
     drawRope({e0:{x:cx-rl2,y:cy},e1:{x:cx+rl2,y:cy},len:d.len,anc:[null,null]},ROPE_GHOST_SAG);
+    }else if(d.id==='ground'){
+      /* ★★★2026-11-29（bug `1792837384369` 用户：「墙壁拖动时在拖的过程中没有显示物体」）：
+         **`drawDeviceGhost` 只覆盖了 spring/rod/belt/hinge/rope，漏了 `ground`（地面/墙面）** ——
+         所以从面板拖「地面/墙面」时，拖动全程**一个虚影都不画**，只有松手才凭空出现。
+         修：与松手后 `makeGround` 造的体**同一份渲染**（`drawGroundBody` 喂桩对象）⇒
+         「看见什么就是放下什么」与其它 5 个器件同口径。
+         ★桩对象字段照 `makeGround`：gnd=1 / len / hw=len/2 / hh=GROUND_TH/2 / th=0。 */
+      drawGroundBody({x:cx,y:cy,th:0,gnd:1,len:d.len,hw:d.len/2,hh:GROUND_TH/2},false);
   }
 }
 // ★R104-8：吸附点标记（一个圈 + 一个圆心点）。只在**正在拖器件**时出现 ——
@@ -22081,6 +22295,20 @@ function drawDeviceSnapHints(){
     }
   }
 }
+/* ★★★2026-12-05（用户：「左上角的公式……电脑版是选中后公式跟随鼠标移动，点击后才真正放置到
+   点击位置；触摸板则是点第一下选中，然后在主界面点哪儿放哪儿」）：
+   旧行为 = 点「公式示例」里的项就 `spawnWhole(ps, W/2, H/2)` **直接扔到画布正中央**。改成：
+     · 鼠标：生成一个**跟随指针**的预览体（fixed），移动时钉在指针上，**点击画布才落地**；
+     · 触摸：只记住待放公式（FORMULA_PENDING），**下一次点画布**才在点击处生成。 */
+var FORMULA_FOLLOW=null;   // {ps, B} 鼠标端跟随中的公式体
+var FORMULA_PENDING=null;  // {ps}     触摸端已选中、等点画布放置
+/* ★★★2026-12-05（用户：「那个公式还是没有在点击后跟随鼠标运动」）：
+   真因不是跟随逻辑，是**分流判据用错了对象** —— `uiTouch()` 判的是「设备」：
+   `isTouchDevice()` = `maxTouchPoints>0`，而**带触摸屏的笔记本/一体机**恒为 true
+   ⇒ 用户用鼠标点公式，却被当成触屏，走了「只选中不显示预览」那条 ⇒ 看起来"不跟随"。
+   ⇒ 改成判**这一次点击的输入方式**（pointerdown 的 pointerType）：鼠标=跟随，手指=两步。 */
+var FM_PTYPE='mouse';
+fmgrid.addEventListener('pointerdown',function(e){FM_PTYPE=(e&&e.pointerType)||'mouse';});
 function openFormulaMenu(){
   fmgrid.innerHTML='';
   for(var i=0;i<WHOLE_PRESETS.length;i++){
@@ -22249,7 +22477,7 @@ var REC_APP_VER='R145';
  * 而 z6~z11 这些修复**都还没上线**——用户连续三次发来的录屏其实是**旧构建**录的，
  * 却因为 `env.ver` 都是 'R145' 而无法一眼分辨，白查了三轮（每次都要靠"这个态在当前
  * 构建上物理上不可能存在"反推）。有了 `bt`，打开录屏就知道它出自哪一批。 */
-var BUILD_TAG='R145-z47·1127-2220';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
+var BUILD_TAG='R145-z55·1130-2335';   /* ★2026-11-20：从 z18 起连续 7 轮修复（弹簧层级/mc² 自爆/copied/碎片槽位/mv²r 可达/massG/keepMass）后重置；★用户反馈「改了还是一样」时先看 REC 的 env.bt 对不对得上——本轮之前它一直是 z18，说明测的是未刷新的旧页面。 */   /* ★R143-z14b：**每次构建唯一**（含本次文件 md5 前 6 位）
  *   上一版写死 'R145-z11' 且从 z11 起没变过 ⇒ 历史记录里的版本号**分不出 z11 / z13 / z14**，
  *   用户拿它对照录屏时被我误判成"旧快照"。现在这个串只在文件真变了时才变。 */
 function recNow(){return +(performance.now()).toFixed(1);}
@@ -22433,7 +22661,21 @@ function recSnap(full){
       }
       if(B.mMul!=null)o.mMul=+B.mMul;
       if(B.wFrict!=null)o.muf=+B.wFrict;
+      /* ★2026-11-29（用户：「bug 记录肯定要比存档记得东西多啊」）：原来只在 `B.rad!=null` 时记，
+         而**正是那些 rad 为 null 的圆会出 bug** ⇒ 记录侧必须兜底，
+         否则录屏里永远看不出「这个圆的 radius 已经丢了」。 */
       if(B.rad!=null)o.rad=+B.rad;
+      else if(B.wshape==='circle'&&B.hw!=null)o.radl=+B.hw;   /* radl = 缺失，用 hw 兜底备查 */
+      /* ★★2026-11-29（用户：「bug 记录肯定要比存档记得东西多啊，万一那些会导致bug呢」）：
+         **碰撞壳半径 `_circleR` 必须记** —— 它就是 R79「圆 vs 环」解析通道的判据来源；
+         少了它，回放/复盘时根本看不出「这个圆到底有没有被当成真圆」（本轮的 bug 正是这个字段没生效）。
+         `crk` = 是否已被打上真圆标记（1=是，0=退化成凸包多边形）。 */
+      /* ★★2026-11-29（用户录屏 bt=z50 里 crk 仍是 null —— 说明我上面这两行没执行到；
+         改成**无条件**记，任何 W 体都给一个明确的 0/1，不再依赖 `B.mb` 是否当场存在）。 */
+      if(B.wshape==='circle'){
+        o.crk=(B.mb&&B.mb._circleR!=null)?1:0;
+        if(B.mb&&B.mb._circleR!=null)o.cr=+B.mb._circleR.toFixed(3);
+      }
       if(B._nm)o.nm=B._nm;
       if(B.wshape)o.shp=B.wshape;
     }
@@ -22575,6 +22817,19 @@ function recSnap(full){
     sps.push(so);
   }
   if(sps.length)f.sp=sps;
+  /* ★★★2026-11-29（用户截图版本号 z51、录屏 bt=z51，但 `crk`/`cr`/`radl` 仍是 null）：
+     **真因是我把这些字段写进了 `if(full)` 起点快照块** —— 而用户的球是**中途拖进场景**的，
+     起点帧里根本没有它 ⇒ 整个录屏都看不到 `crk`（实证：`recSnap()` 逐帧无此键、`recSnap(true)` 有）。
+     这里在返回前给**逐帧**补齐（只补缺的，不覆盖起点帧已有的）。 */
+  try{
+    for(var _cqi=0;_cqi<(f.bs||[]).length;_cqi++){
+      var _qo=f.bs[_cqi], _qB=bodies[_qo.i];
+      if(!_qB||_qB.dead||_qB.wshape!=='circle')continue;
+      if(_qo.crk===undefined)_qo.crk=(_qB.mb&&_qB.mb._circleR!=null)?1:0;
+      if(_qo.cr===undefined&&_qB.mb&&_qB.mb._circleR!=null)_qo.cr=+_qB.mb._circleR.toFixed(3);
+      if(_qo.rad===undefined&&_qo.radl===undefined&&_qB.hw!=null)_qo.radl=+_qB.hw;
+    }
+  }catch(_ce2){}
   return f;
 }
 function recTick(){
@@ -23032,6 +23287,15 @@ function bugSubmit(){
         /* ★R137C：这一段已交付出去了 ⇒ 「Bug 记录」回到只留一颗「开始记录」
            （用户原话：「如果用户之前点击提交了…就不用显示这两个按钮」）。 */
         REC.submitted=true;recUI();
+        /* ★★★2026-11-29（bug `1792837560691` 用户：「在 bug 提交页面时，上个提交的 bug 仍然会显示出来
+           [在录屏页面无法看到，所以可能显示机器无发现异常，但实际上有]」）：
+           **提交成功后只切了 UI（REC.submitted/recUI），表单本身一个字都没清** ——
+           描述框 `bugdesc.value` 与截图数组 `BUG_SHOTS` 原样留着 ⇒ 用户再打开提交框，
+           看到的就是**上一次那条**的描述与截图（录屏只录画布，当然录不到这个残留）。
+           修：成功即清空描述 + 截图 + 提示，保证下一次打开是干净的。 */
+        try{ if(bugdesc)bugdesc.value=''; }catch(_bq1){}
+        try{ if(typeof BUG_SHOTS!=='undefined'&&BUG_SHOTS)BUG_SHOTS.length=0; }catch(_bq2){}
+        try{ if(typeof bugShotStatus==='function')bugShotStatus(''); }catch(_bq3){}
       }
       else{
         /* ★R137D（用户 2026-10-08：「限制一下单个用户的提交速率，一小时内只允许提交20次最多」）：
@@ -23525,6 +23789,48 @@ window.openBugDlg=openBugDlg;window.bugSubmit=bugSubmit;window.closeBugDlg=close
  *  ★★时间**不硬编码**：编号本身就是「毫秒时间戳(UTC)」，显示时 +8h 得北京时间
  *    —— 单一真源，避免清单与表两处时间打架。
  *  每条 = [编号, 名称, 状态, 备注]；状态取值：已修复 / 待修复 / 待提交 / 未判定。 */
+/* ★★R132-10o：Bug 修复列表数据（用户 2026-10-05：「在设置按钮里面 bug 记录下面增加一个
+ *  按钮，叫做 Bug 修复列表；点击后进入次级菜单，里面显示各个 bug 的状态」）。
+ *  ★R132-10v 已并入回收站第二批 42 条（用户 2026-10-06「可以，一并并入」）；
+ *    该批录屏已全部下载并跑过 `_an_bugs.py` ⇒ 备注＝**机器预筛档位**
+ *    （机检:检出异常 20 / 机检:未检出异常 18 / 机检:无画面 4）。合计 229 条。
+ *  ★★R140（2026-10-09，用户逐字：「未机检的状态为未判定，机检过的无论结果如果都标记待修复」）：
+ *    **状态口径改写** —— 未机检 ⇒「未判定」；机检过（检出/未检出/无画面，一律）⇒「待修复」；
+ *    人工终态「已修复 / 待提交」不受重判（用户：「已修复的肯定不改啊，我指的是没有修复过只是
+ *    第一次机器核验的那些」）。⇒ 原 51 条「未判定」全部改判「待修复」，备注**一个字不动**。
+ *    ⇒ 分布 未判定 0 / 待修复 84 / 已修复 19 / 待提交 2。★「未判定」并未作废 —— 它现在专指
+ *      「新并入、**还没跑机检**」，眼下 105 条全跑过了所以是 0；以后并入新条目先落这一档。
+ *  ★★时间**不硬编码**：编号本身就是「毫秒时间戳(UTC)」，显示时 +8h 得北京时间
+ *    —— 单一真源，避免清单与表两处时间打架。
+ *  每条 = [编号, 名称, 状态, 备注]；状态取值：已修复 / 待修复 / 待提交 / 未判定。 */
+/* ★★R132-10o：Bug 修复列表数据（用户 2026-10-05：「在设置按钮里面 bug 记录下面增加一个
+ *  按钮，叫做 Bug 修复列表；点击后进入次级菜单，里面显示各个 bug 的状态」）。
+ *  ★R132-10v 已并入回收站第二批 42 条（用户 2026-10-06「可以，一并并入」）；
+ *    该批录屏已全部下载并跑过 `_an_bugs.py` ⇒ 备注＝**机器预筛档位**
+ *    （机检:检出异常 20 / 机检:未检出异常 18 / 机检:无画面 4）。合计 229 条。
+ *  ★★R140（2026-10-09，用户逐字：「未机检的状态为未判定，机检过的无论结果如果都标记待修复」）：
+ *    **状态口径改写** —— 未机检 ⇒「未判定」；机检过（检出/未检出/无画面，一律）⇒「待修复」；
+ *    人工终态「已修复 / 待提交」不受重判（用户：「已修复的肯定不改啊，我指的是没有修复过只是
+ *    第一次机器核验的那些」）。⇒ 原 51 条「未判定」全部改判「待修复」，备注**一个字不动**。
+ *    ⇒ 分布 未判定 0 / 待修复 84 / 已修复 19 / 待提交 2。★「未判定」并未作废 —— 它现在专指
+ *      「新并入、**还没跑机检**」，眼下 105 条全跑过了所以是 0；以后并入新条目先落这一档。
+ *  ★★时间**不硬编码**：编号本身就是「毫秒时间戳(UTC)」，显示时 +8h 得北京时间
+ *    —— 单一真源，避免清单与表两处时间打架。
+ *  每条 = [编号, 名称, 状态, 备注]；状态取值：已修复 / 待修复 / 待提交 / 未判定。 */
+/* ★★R132-10o：Bug 修复列表数据（用户 2026-10-05：「在设置按钮里面 bug 记录下面增加一个
+ *  按钮，叫做 Bug 修复列表；点击后进入次级菜单，里面显示各个 bug 的状态」）。
+ *  ★R132-10v 已并入回收站第二批 42 条（用户 2026-10-06「可以，一并并入」）；
+ *    该批录屏已全部下载并跑过 `_an_bugs.py` ⇒ 备注＝**机器预筛档位**
+ *    （机检:检出异常 20 / 机检:未检出异常 18 / 机检:无画面 4）。合计 229 条。
+ *  ★★R140（2026-10-09，用户逐字：「未机检的状态为未判定，机检过的无论结果如果都标记待修复」）：
+ *    **状态口径改写** —— 未机检 ⇒「未判定」；机检过（检出/未检出/无画面，一律）⇒「待修复」；
+ *    人工终态「已修复 / 待提交」不受重判（用户：「已修复的肯定不改啊，我指的是没有修复过只是
+ *    第一次机器核验的那些」）。⇒ 原 51 条「未判定」全部改判「待修复」，备注**一个字不动**。
+ *    ⇒ 分布 未判定 0 / 待修复 84 / 已修复 19 / 待提交 2。★「未判定」并未作废 —— 它现在专指
+ *      「新并入、**还没跑机检**」，眼下 105 条全跑过了所以是 0；以后并入新条目先落这一档。
+ *  ★★时间**不硬编码**：编号本身就是「毫秒时间戳(UTC)」，显示时 +8h 得北京时间
+ *    —— 单一真源，避免清单与表两处时间打架。
+ *  每条 = [编号, 名称, 状态, 备注]；状态取值：已修复 / 待修复 / 待提交 / 未判定。 */
 var BUGFIX_LIST=[
   ['1794906878703','我点了一下mv的平方除以2 然后把它摔了 结果我重新拼起来，然后这个m是会闪身步？ 他直接飞出去了','待修复','',0],
   ['1794724601697','?!弹簧连滚木!?','待修复','',0],
@@ -23580,16 +23886,16 @@ var BUGFIX_LIST=[
   ['1792893499144','mc复制后的mc在合成mcc时不爆炸','待修复','',0],
   ['1792838028769','生成黑洞时，[图标类似波浪线]的物体无法被吸入','待修复','',0],
   ['1792837834728','在生成黑洞时，物体被吸时会非常卡顿[没到黑洞时就消失暂且不说]','待修复','',0],
-  ['1792837560691','在bug提交页面时，上个提交的bug仍然会显示出来[在录屏页面是无法看到的，所以可能显示机器无发现异常，但实际上有]','待修复','',0],
-  ['1792837384369','墙壁拖动时在拖的过程中没有显示物体，多次尝试后一样','待修复','',0],
-  ['1792837260426','杆子和一个[图标类似一个杆子旁边有两个矩形用两条线连起来的那个]不小心叠加后会出现卡的情况，干扰尝试无果','待修复','',0],
-  ['1792836680204','弹窗全屏后有物体下落迹象（已接触到地面）希望后面全屏时候别有物体下落迹象（已接触到地面时）不然有点影响做实验啊','待修复','',0],
-  ['1792836304310','tanman的卡里面了，希望能把这个设成物体重叠后（仅物体）弹开','待修复','',0],
-  ['1792813397044','圆比圆轨大时会反重力','待修复','',0],
-  ['1792809992803','向心力实体位置对于v来说在圆的正下方','待修复','',0],
-  ['1792772762793','速度过快会飞走,用B或E会出现在右下角','待修复','',0],
-  ['1792755555561','合成“向心力”(mv²/r)的时候就出现了','待修复','',0],
-  ['1792755486672','全屏直接掉出屏幕','待修复','',0],
+  ['1792837560691','在bug提交页面时，上个提交的bug仍然会显示出来[在录屏页面是无法看到的，所以可能显示机器无发现异常，但实际上有]','已修复','',1795952100],
+  ['1792837384369','墙壁拖动时在拖的过程中没有显示物体，多次尝试后一样','已修复','',1795952100],
+  ['1792837260426','杆子和一个[图标类似一个杆子旁边有两个矩形用两条线连起来的那个]不小心叠加后会出现卡的情况，干扰尝试无果','已修复','',1795949100],
+  ['1792836680204','弹窗全屏后有物体下落迹象（已接触到地面）希望后面全屏时候别有物体下落迹象（已接触到地面时）不然有点影响做实验啊','已修复','',1795949100],
+  ['1792836304310','tanman的卡里面了，希望能把这个设成物体重叠后（仅物体）弹开','待提交','未包含有效信息',0],
+  ['1792813397044','圆比圆轨大时会反重力','已修复','',1795959600],
+  ['1792809992803','向心力实体位置对于v来说在圆的正下方','待提交','未包含有效信息',0],
+  ['1792772762793','速度过快会飞走,用B或E会出现在右下角','已修复','',1795949100],
+  ['1792755555561','合成“向心力”(mv²/r)的时候就出现了','已修复','',1795949100],
+  ['1792755486672','全屏直接掉出屏幕','已修复','',1795949100],
   ['1792571460690','把一堆重力叠在一起会开始抖动','待提交','未在最新版本复现',0],
   ['1792503320976','拿岀来后就合成不了','待提交','未包含有效信息',0],
   ['1792500807490','m(+c) ???','待提交','未包含有效信息',0],
@@ -26250,9 +26556,29 @@ function closeToolsSoft(){setToolMode(null);tSub.classList.remove('on');dSub.cla
 fmgrid.addEventListener('click',function(e){
   var b=e.target.closest('.fmitem');if(!b)return;
   var ps=WHOLE_PRESETS[+b.getAttribute('data-ix')];
-  var B=spawnWhole(ps,W/2,H/2);          // 正中央
   closeFormulaMenu();
-  if(B)ringGo(B.x,B.y);
+  /* ★2026-12-05：不再直接扔到正中央（见 FORMULA_FOLLOW 处的长注）。 */
+  if(FM_PTYPE==='touch'){
+    FORMULA_PENDING={ps:ps};       /* 真·手指：等下一次点画布（沿用两步点选） */
+    return;
+  }
+  var B=spawnWhole(ps,pointer.x,pointer.y);
+  if(!B)return;
+  FORMULA_FOLLOW={ps:ps,B:B};
+  /* 跟随期间：钉住不动 + 半透明预览 */
+  try{
+    B.fixed=true;B._follow=true;
+    B.vx=0;B.vy=0;B.om=0;
+    if(B.mb){Matter.Body.setStatic(B.mb,true);Matter.Body.setVelocity(B.mb,{x:0,y:0});Matter.Sleeping.set(B.mb,false);}
+  }catch(_f1){}
+  try{(B.glyphs||[]).forEach(function(g){
+    if(!g||!g.el)return;
+    g.el.style.opacity='0.55';
+    /* ★★2026-12-05（用户：「还是有问题……没放下时跟随鼠标移动」）：**跟随中的字母必须不拦指针**。
+       否则公式就躺在指针下面，点击命中的是它自己（走 gdDown 抓取），我们那条
+       「画布点击 = 落地」的分支根本进不去 ⇒ 落地永远不生效（实测落地前后两张截图逐字节相同）。 */
+    g.el.style.pointerEvents='none';
+  });}catch(_f2){}
 });
 fmclose.addEventListener('click',closeFormulaMenu);
 fmask.addEventListener('click',closeFormulaMenu);
@@ -26324,6 +26650,18 @@ function settleNewBoundary(B){
     for(var i=0;i<bodies.length;i++){
       var O=bodies[i];
       if(O===B||O.dead||O.kind!=='W')continue;
+      /* ★★★2026-12-01（用户：「在圆轨道里面放置物品，还是会被瞬移到圆轨道的外面」
+         —— 指的是**生成物体时的落位避让**，不是碰撞）：
+         环是**空心轨道**，但它的 `hw/hh` 是**整个外接矩形**（≈环半径）⇒ 上面的 AABB 判据会把
+         「球在腔里」误判成「压在环上」⇒ `free()` 假 ⇒ 后面 168 个方向尝试全失败
+         ⇒ 兜底 `put(B.x, groundY-hh-2)` 把它扔到地面（环外）。
+         实测：球画在环心 (754,286)，出来在 (604,386)，dist=180 > 环半径 128。
+         ⇒ 对环改用径向判据：**球心到环心距离 + 球半径 ≤ 内腔半径 ⇒ 在腔内 ⇒ 不算重叠**。 */
+      if(O.wshape==='ring'&&O.rad){
+        var _od=Math.hypot(O.x-x,O.y-y);
+        var _inR=(O.mb&&O.mb.parts&&O.mb.parts[1]&&O.mb.parts[1]._ringIn)||(O.rad-BND_INK);
+        if(_od+hw<=_inR)continue;   // 球整体在空腔里 ⇒ 与环不重叠
+      }
       if(Math.abs(O.x-x)<((O.hw||0)+hw)*0.94&&Math.abs(O.y-y)<((O.hh||0)+hh)*0.94)return false;
     }
     return true;
@@ -28156,6 +28494,13 @@ function frame(now){
      ★放在**始终执行**这一段：Δt 时间倍率 = 0 时黑洞仍在场，托盘同样必须锁着。 */
   syncTrayLock();
   refreshHover();
+  /* ★2026-12-05：鼠标端的「公式跟随」—— 每帧把预览体钉到指针处（覆盖任何物理积分），
+     直到用户在画布点击落地（见 cv pointerdown 里的收尾）。 */
+  if(FORMULA_FOLLOW&&FORMULA_FOLLOW.B&&!FORMULA_FOLLOW.B.dead){
+    var _fb=FORMULA_FOLLOW.B;
+    _fb.x=pointer.x;_fb.y=pointer.y;
+    if(_fb.mb){Matter.Body.setPosition(_fb.mb,{x:pointer.x,y:pointer.y});Matter.Sleeping.set(_fb.mb,false);}
+  }
   syncGlyphs();
   /* ★★★R143-i（用户第三轮「杆拖钩还是没有被修复啊…这还是可以拖动且错位啊」的**真因**）：
      杆的 `B.x/B.y/B.th` 是**姿态缓存**，只在 `rodSyncAnchors` 末尾按当时的锚点算一次；
