@@ -14,11 +14,11 @@
 按用户逐条反馈修产品 bug；每次改动都要有判据脚本 + 全量回归，且**只本地提交、不推送**。
 
 ## 已完成（最近 5 条）
+- z63（12-13）**发布链路打通**：Cloudflare Pages（`physics-sandbox-881.pages.dev`）的 production branch = **`main`**，而这几天的修复全在 `master`（两条历史独立）⇒ **之前推 master 一行都没上线**（线上还是 `R145-z47·1127-2220`）。做法：建 `main` 的临时 worktree，把 `master:index.html` 写入并提交（`e3bb29b`）推 `main`，线上轮询验证 `FORMULA_FOLLOW` / `FM_PTYPE` / `_follow` 全部出现、文件 2048497→2076780 字节。已确认 `origin/main` 与 `master` 的 `index.html` **逐字节一致**（`git diff --stat` 为空）；`main` 有、`master` 没有的函数 = **0 个**（master 是严格超集，多 `isSelfRing`/`ringGateApply`/`ringGateSnap`）。
 - z62（12-05）**其他公式同样提前「变化」**（用户：「还有其他的公式也是一样的啊，你就修了一个吗」）：`_follow` 的跳过只加在了 `stepPhysics` / `stepBlackHole`，漏了另外两条通道 —— **`stepExplode`**（`mc²` 在 `spawnWhole` 时就 `exploding=true`，0.9s 后 `explodeBody` 把字母打散）与 **`stepGravity`**（公式体 `kind` 为空，会被引力积分/掉落）。补上后**全部 10 个预设公式**跟随 1.5s：字母数不变、`infl=1`、`transform=matrix(1,…)`；放下后 `mc²` 仍正常爆炸（n→0、infl→1.7）。判据 `_probe_formula_all_follow.py` A1–A4 全绿。
 - z61（12-05）**公式跟随在真机不生效的真因**：z60 用 `uiTouch()` 分流，而它判的是**设备**（`isTouchDevice()` = `maxTouchPoints>0`）——带触摸屏的笔记本恒为 true ⇒ 用户用鼠标点公式却被当成手指，走「只选中、不显示预览」那条。修：`#fmgrid` 的 `pointerdown` 记录本次 `pointerType`（`FM_PTYPE`），鼠标=跟随、手指=两步。判据改成 **`has_touch=True` 真实设备模拟 + 鼠标与 `touchscreen.tap` 两路**：G1–G5 全绿（跟随 0px、鼠标落点 2.2px、触摸 7.2px）。
 - z60（12-05）**左上角「公式示例」整体公式放置**（★修正 z59 的误解：z59 改的是**右上角单符号面板**，用户要的是**左上角整个公式**）：旧行为 = 点公式项直接 `spawnWhole(ps, W/2, H/2)` 扔到画布正中央。改为：鼠标端生成 fixed 半透明预览体**跟随指针**、点击画布才落地并恢复物理；触摸端只记 `FORMULA_PENDING`、下一次点画布才生成。判据 `_probe_formula_follow_place.py` G1–G5 全绿（跟随 0px、落点 4.3px、触摸 10.8px）。
 - z59（12-05）**黑洞吸附大型形状「一卡一卡」**：`stepBlackHole` 对 W 体用 `setVelocity` 每帧写回、并从 Matter 回写真实速度 ⇒ 两套速度口径打架；且默认 `sleepThreshold=60` 让**低速段被 Matter 判睡**（录屏分档：0~50px/s 段 0 位移 38%，≥50px/s 段 0%）。修：施力前同步真实速度、黑洞作用中的体 `sleepThreshold=0` 永不休眠（离开 reach 恢复 60）、唤醒改按需。判据 `_probe_bh_stutter.py`/`_probe_bh_low_speed.py` 全绿。
-- z59（12-05）**公式放置交互**：鼠标点面板符号改为「选中→跟随指针→点击画布落地」三态（`MOUSE_FOLLOW` + `MOUSE_PENDING` 待定分流：移动>12px 仍是原「拖出合并」，轻点才跟随）；触摸端沿用 `TOUCH_PENDING` 两步点选。判据 `_probe_glyph_follow_place.py` F1–F4 全绿；`_verify_r57.py`（vt→杆/kx→弹簧）33/0 未被破坏。
 
 ## 进行中
 - （空）z59 已完成并本地提交；全量回归 126 pass / 2 flaky / 0 fail。
@@ -36,6 +36,7 @@
 - ★**`copyBody` 没有 `return`**：要拿副本得从 `bodies` 里取最后一个。
 - ⚠**爆炸会把附近的体打散成自由字母**（`blastAt` 的设计，字母可复用）。用户若要求"炸完什么都不剩"需另行拍板。
 
+- **发布必须推 `main`**：Cloudflare Pages 只部署 `main`。日常开发在 `master`，发布时要把 `master:index.html` 写到 `main` 再推（见 z63）。只推 master 线上不会有任何变化。
 ## 关键文件
 - `index.html` —— 产品；`var BUGFIX_LIST=[` 起是数据块（由 `_gen_bugfix.py` 生成，勿手改）
 - `_safe_edit.py` —— 原子安全编辑（唯一锚点 + 语法检查 + 自动备份/回滚）
