@@ -18103,19 +18103,33 @@ function gmZoomClamp(){
   C.oy=-GY-z*(top-GY);
 }
 /* 以鼠标 (mx,my) 为不动点缩放到 nz */
+/* v7i-59：滚轮**只改目标值并记下"鼠标下的世界点"**，实际缩放每帧缓动推进，
+ *  并在每一帧按该锚点反解相机 ⇒ 既平滑有惯性、鼠标下那点又始终不动。 */
 function gmZoomAt(mx,my,nz){
   var C=(window.__game&&window.__game.CAM); if(!C)return;
   nz=Math.max(0.5,Math.min(1.6,nz));
-  var z=(C.zt==null?(C.z||1):C.zt);
+  var z=(C.z||1);
   var K=(typeof W==='number'?W:innerWidth)/2;
   var GY=(typeof groundY==='number'?groundY:innerHeight*0.8);
   var oy=C.oy||0;
   var wx=(mx-K*(1-z))/z + C.x;
   var wy=(my-GY-oy)/z + GY;
+  GAME.zoomAnchor={mx:mx,my:my,wx:wx,wy:wy};
   C.zt=nz;
-  C.x  = wx - (mx-K*(1-nz))/nz;
-  C.oy = my - ((wy-GY)*nz + GY);
-  C.z  = nz;                 /* 平滑由 zt 追踪，这里同值起步避免跳 */
+}
+/* 每帧：z 向 zt 阻尼逼近，同时按锚点重算 x/oy，并夹紧范围 */
+function gmZoomTick(dt){
+  var C=(window.__game&&window.__game.CAM); if(!C)return;
+  var zt=(C.zt==null?1:C.zt), z=(C.z||1);
+  if(Math.abs(zt-z)<0.002) C.z=zt;
+  else C.z=z+(zt-z)*Math.min(1,dt*7);
+  var A=GAME.zoomAnchor;
+  if(!A)return;
+  var nz=C.z;
+  var K=(typeof W==='number'?W:innerWidth)/2;
+  var GY=(typeof groundY==='number'?groundY:innerHeight*0.8);
+  C.x  = A.wx - (A.mx-K*(1-nz))/nz;
+  C.oy = A.my - ((A.wy-GY)*nz + GY);
   gmZoomClamp();
 }
 function gmSnapTower(){
@@ -22176,18 +22190,30 @@ try{
        *  （实测 x 仍走 -34→717→979） */
       /* v7i-57: 不再每帧钉住镜头——否则会抵消平移/缩放锚点；只在进入时吸附一次 */
       /* v7i-54：缩放平滑追随目标值（阻尼缓动 ⇒ 有惯性、不卡顿） */
-      try{ var _CC=window.__game&&window.__game.CAM;
-           if(_CC){ if(_CC.zt==null)_CC.zt=1;
-                    _CC.z=_CC.z+(_CC.zt-_CC.z)*Math.min(1,dt*9);
-                    if(Math.abs(_CC.zt-_CC.z)<0.001)_CC.z=_CC.zt; } }catch(_e){}
+      try{ if(GAME.screen==='edit')gmZoomTick(dt); }catch(_e){}
+      /* v7i-59：地面线必须和世界一起走（否则会与渲染地面错位、物体看着悬空）。
+       *   世界地面 y=groundY 映射到屏幕 = GY + oy（与 z 无关）⇒ 直接设 top。 */
+      try{
+        var _gc=window.__game&&window.__game.CAM;
+        var _gyr=(typeof groundY==='number'?groundY:innerHeight*0.8);
+        var _gd2=document.querySelector('.ground');
+        if(_gd2){
+          if(GAME.screen==='edit'){
+            _gd2.style.bottom='auto';
+            _gd2.style.top=Math.round(_gyr+((_gc&&_gc.oy)||0))+'px';
+            _gd2.style.left='0'; _gd2.style.right='0';
+            _gd2.style.width=''; _gd2.style.transform='';
+          }else{
+            _gd2.style.top=''; _gd2.style.bottom='20%';
+            _gd2.style.left=''; _gd2.style.right='';
+            _gd2.style.width=''; _gd2.style.transform='';
+          }
+        }
+      }catch(_e){}
       /* v7i-53：世界缩放走 canvas 的 CSS transform（与 place() 里的同倍率缩放配合） */
       try{ var _zz=(window.__game&&window.__game.CAM&&window.__game.CAM.z)||1;
            var _cv=DD.getElementById('cv');
            if(_cv){ _cv.style.transformOrigin=''; _cv.style.transform=''; }   /* 缩放已并入绘制变换 */
-           /* 地面线保持原样（用户要求：缩放时地面在屏幕同一位置） */
-           var _gd=document.querySelector('.ground');
-           if(_gd){ _gd.style.top=''; _gd.style.bottom='20%';
-                    _gd.style.left=''; _gd.style.right=''; _gd.style.width=''; _gd.style.transform=''; }
            }catch(_e){}
       /* v7i-54：不再每帧强制重开建造（用户可手动关闭）；进入编辑时由 gmEnterEdit 开一次 */
       var frozen=(typeof TIME_SCALE==='number')&&TIME_SCALE<=0;
