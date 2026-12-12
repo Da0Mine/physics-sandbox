@@ -4691,12 +4691,13 @@ function place(g,x,y,rot,sc,show,scy){
   if(!show){e.style.display='none';return;}
   e.style.display='';
   /* v7i-53：世界缩放（仅编辑态 CAM.z≠1；其余恒为 1，行为与改前逐位相同） */
-  var _Z=(window.__game&&window.__game.CAM&&window.__game.CAM.z)?window.__game.CAM.z:1;
-  /* v7i-54：**中心基准 + 地面不动** —— 缩放围绕屏幕水平中心、锚定地面线 */
+  var _C=(window.__game&&window.__game.CAM)||{};
+  var _Z=_C.z||1, _OY=_C.oy||0;
+  /* v7i-57：水平仍绕屏幕中心、纵向额外带相机偏移 oy（拖拽视角用） */
   var _K=(typeof W==='number'?W:innerWidth)/2;
   var _GY=(typeof groundY==='number'?groundY:innerHeight*0.8);
   var _px=x*_Z+_K*(1-_Z);
-  var _py=(y-_GY)*_Z+_GY;
+  var _py=(y-_GY)*_Z+_GY+_OY;
   e.style.left=(_px-g.w*_Z/2)+'px';
   e.style.top=(_py-g.h*_Z/2)+'px';
   /* ★★★v7i-19（2026-11-19）：多一个**可选的纵向缩放** `scy` —— 待机动画的「压扁/拉长」
@@ -17877,7 +17878,8 @@ function gmScreen(name){
   /* ★v7i-45：离开游玩界面 ⇒ 强制解除暂停（否则 TIME_SCALE 停在 0，整个世界冻住） */
   if(name!=='playing'&&GAME.paused)gmPause(false);
   /* v7i-53：非编辑态一律复位缩放 */
-  try{ var _C=window.__game&&window.__game.CAM; if(_C&&name!=='edit'){ _C.z=1; _C.zt=1; } }catch(_e){}
+  try{ var _C=window.__game&&window.__game.CAM; if(_C&&name!=='edit'){ _C.z=1; _C.zt=1; _C.oy=0; }
+  try{ DD.body.style.cursor=(name==='edit')?'grab':''; }catch(_e){} }catch(_e){}
   GAME.screen=name;
   if(!GM_UI.title)gmBuildUi();
   var show={title:GM_UI.title, levels:GM_UI.levels, result:GM_UI.result};
@@ -18071,6 +18073,51 @@ function gmEditPick(){
 }
 /* ★v7i-50：把镜头**一步吸附**到建筑位。setBuildMode 只设 mode，stepCam 仍按 CAM_TAU 缓动，
  *  所以编辑界面会看到镜头往右滑。这里直接给 x 赋值（camTowerTarget 已由 __game 暴露）。 */
+/* ══ v7i-57：编辑态缩放 —— 鼠标为中心、可拖动视角、限制在"最大可视区域"内 ══ */
+function gmZoomInit(){
+  var C=(window.__game&&window.__game.CAM); if(!C)return;
+  C.z=1; C.zt=1; C.oy=0; C.oyt=0;
+  var K=(typeof W==='number'?W:innerWidth)/2;
+  var GY=(typeof groundY==='number'?groundY:innerHeight*0.8);
+  var zm=0.5;   /* 能缩小到的最大范围（与之前一致） */
+  GAME.zoomB={
+    x0:C.x+K-K/zm, x1:C.x+K+(W-K)/zm,
+    y0:GY-GY/zm,   y1:GY+(H-GY)/zm
+  };
+}
+function gmZoomClamp(){
+  var C=(window.__game&&window.__game.CAM); if(!C||!GAME.zoomB)return;
+  var z=C.z||1, K=(typeof W==='number'?W:innerWidth)/2;
+  var GY=(typeof groundY==='number'?groundY:innerHeight*0.8);
+  var oy=C.oy||0, B=GAME.zoomB;
+  /* 水平：保持屏幕中心对应的世界点，夹在 [x0+hw, x1-hw] */
+  var hw=(W/z)/2, cxw=C.x+K;
+  var lo=B.x0+hw, hi=B.x1-hw;
+  if(lo>hi)cxw=(B.x0+B.x1)/2; else cxw=Math.max(lo,Math.min(hi,cxw));
+  C.x=cxw-K;
+  /* 纵向：屏幕顶端对应的世界 y，夹在 [y0, y1-vh] */
+  var vh=H/z;
+  var top=(0-GY-oy)/z+GY;
+  var loY=B.y0, hiY=B.y1-vh;
+  if(loY>hiY)top=(B.y0+B.y1-vh)/2; else top=Math.max(loY,Math.min(hiY,top));
+  C.oy=-GY-z*(top-GY);
+}
+/* 以鼠标 (mx,my) 为不动点缩放到 nz */
+function gmZoomAt(mx,my,nz){
+  var C=(window.__game&&window.__game.CAM); if(!C)return;
+  nz=Math.max(0.5,Math.min(1.6,nz));
+  var z=(C.zt==null?(C.z||1):C.zt);
+  var K=(typeof W==='number'?W:innerWidth)/2;
+  var GY=(typeof groundY==='number'?groundY:innerHeight*0.8);
+  var oy=C.oy||0;
+  var wx=(mx-K*(1-z))/z + C.x;
+  var wy=(my-GY-oy)/z + GY;
+  C.zt=nz;
+  C.x  = wx - (mx-K*(1-nz))/nz;
+  C.oy = my - ((wy-GY)*nz + GY);
+  C.z  = nz;                 /* 平滑由 zt 追踪，这里同值起步避免跳 */
+  gmZoomClamp();
+}
 function gmSnapTower(){
   try{
     var C=window.__game&&window.__game.CAM; if(!C)return;
@@ -18097,6 +18144,8 @@ function gmEnterEdit(id){
   try{ if(typeof setBuildMode==='function')setBuildMode(true); }catch(e){}
   /* ★v7i-50：`setBuildMode` 之后**立刻吸附**，否则 stepCam 仍会缓动（用户："还是有视角往右走的动效"） */
   try{ gmSnapTower(); }catch(_e){}
+  /* v7i-57: init zoom bounds */
+  try{ gmZoomInit(); }catch(_e){}
 }
 /* ★v7i-48（用户）：「右上角的选择关卡要有**增加和删除**啊，不然就 2 个关卡吗」。
  *   关卡定义本身也从 `LEVELS`（代码常量）升级成可持久化的数据：改完写 localStorage，
@@ -18646,9 +18695,28 @@ function gmBindKeys(){
       e.preventDefault();
       var C=window.__game&&window.__game.CAM; if(!C)return;
       var zt=(C.zt==null?(C.z||1):C.zt)*(e.deltaY>0?0.92:1.09);
-      C.zt=Math.max(0.5,Math.min(1.6,zt));
+      gmZoomAt(e.clientX,e.clientY,zt);
     }, {passive:false});
     /* v7i-52：出场顺序条的拖动排序（捕获阶段，避免被物品栏接走） */
+    /* v7i-57：编辑态在空白处按住拖动 = 平移视角 */
+    DD.addEventListener('pointerdown', function(e){
+      if(GAME.screen!=='edit'||GAME.phiPlace)return;
+      if(e.target&&e.target.closest&&e.target.closest('#trow,#bsub,#tsub,#dsub,#psub,#smenu,#smask,.gm-btn,.gm-ov,.gm-panel,#gm-editlvl,#gm-hud,#gm-orderbar,#gm-picker,.gm-obbtn,.gm-obslot,#panel,.trash,#gm-bk-levels,#gm-bk-result'))return;
+      GAME.pan={x:e.clientX,y:e.clientY};
+      try{ document.body.style.cursor='grabbing'; }catch(_e){}
+    }, true);
+    DD.addEventListener('pointermove', function(e){
+      if(!GAME.pan)return;
+      var C=window.__game&&window.__game.CAM; if(!C)return;
+      var dx=e.clientX-GAME.pan.x, dy=e.clientY-GAME.pan.y;
+      GAME.pan.x=e.clientX; GAME.pan.y=e.clientY;
+      C.x -= dx/(C.z||1);
+      C.oy=(C.oy||0)+dy;
+      gmZoomClamp();
+    }, true);
+    DD.addEventListener('pointerup', function(){
+      if(GAME.pan){ GAME.pan=null; try{ document.body.style.cursor=''; }catch(_e){} }
+    }, true);
     DD.addEventListener('pointermove', gmODragMove, true);
     DD.addEventListener('pointerup', gmODragEnd, true);
   }catch(e){}
@@ -21766,7 +21834,8 @@ var GM_ITEMS=[
       var _G2=(typeof groundY==='number'?groundY:H*0.8);
       /* v7i-56：把缩放并进绘制变换 —— 可见世界正好铺满整块画布，
        *   不会像 CSS 缩放那样只放大旧位图、四周留白。 */
-      var _a=dpr*_z, _e=(_K2*(1-_z)-CAM.x*_z)*dpr, _f=_G2*(1-_z)*dpr;
+      var _oy=(CAM.oy||0);
+      var _a=dpr*_z, _e=(_K2*(1-_z)-CAM.x*_z)*dpr, _f=(_G2*(1-_z)+_oy)*dpr;
       cvx.setTransform(_a,0,0,_a,_e,_f);
     }else cvx.setTransform(dpr,0,0,dpr,0,0);
   }
@@ -21807,7 +21876,8 @@ try{
       var z=(CAM.z||1);
       if(z===1)return _pyRaw;
       var GY=(typeof groundY==='number'?groundY:H*0.8);
-      return (_pyRaw-GY)/z+GY;
+      var oy=CAM.oy||0;
+      return (_pyRaw-GY-oy)/z+GY;
     },
     set:function(v){_pyRaw=v;}
   });
@@ -22088,7 +22158,7 @@ try{
       /* ★v7i-47：编辑态**建造模式常开** —— 一旦被关掉立刻重新打开 */
       /* ★v7i-50：编辑态**每帧钉住**镜头 —— 只吸附一次会被 stepCam 的缓动重新拉走
        *  （实测 x 仍走 -34→717→979） */
-      if(!_inPlay){ try{ gmSnapTower(); }catch(_e){} }
+      /* v7i-57: 不再每帧钉住镜头——否则会抵消平移/缩放锚点；只在进入时吸附一次 */
       /* v7i-54：缩放平滑追随目标值（阻尼缓动 ⇒ 有惯性、不卡顿） */
       try{ var _CC=window.__game&&window.__game.CAM;
            if(_CC){ if(_CC.zt==null)_CC.zt=1;
@@ -22138,7 +22208,7 @@ try{
      *   见那里"非游玩界面只画不动"的注释（在这里做会被上面的 return 跳过）。 */
       if(!frozen&&_inPlay){stepStackFrict(dt);stepShots(dt);if(!colHookOK)smashByPeak();stepSmash();stepShards(dt);}
       /* 视角在**物理之后**推进：follow 阶段要用本帧最新的弹丸位置，先用旧位置会慢半拍。 */
-      stepCam(dt);
+      if(_inPlay)stepCam(dt);   /* v7i-57：编辑态不跑相机缓动，避免抵消平移/缩放 */
       /* ★★第十六批 ⑦：mc² 的字形偏移**必须紧跟 `stepCam`**（= 本帧最新的 CAM.x，与下面的
        *   字符弹药 / 弹丸 / 弹弓同一快照）。★放在 `_frame0` 里（上一版）会用上一帧的 CAM.x
        *   ⇒ 运镜期间 mc² 相对弹弓左右摆（帧末实测极差 109.6px）。详见 `offsetWholeGlyphs()`。
