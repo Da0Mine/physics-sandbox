@@ -21760,16 +21760,23 @@ var GM_ITEMS=[
   function camTowerTarget(){return towerAnchorX()-W*0.5;}
   function camSlingTarget(){return sl.x-W*0.5;}
   function camTransform(on){
-    if(on&&CAM.x!==0)cvx.setTransform(dpr,0,0,dpr,-CAM.x*dpr,0);
-    else cvx.setTransform(dpr,0,0,dpr,0,0);
+    var _z=(CAM.z||1);
+    if(on){
+      var _K2=(typeof W==='number'?W:innerWidth)/2;
+      var _G2=(typeof groundY==='number'?groundY:H*0.8);
+      /* v7i-56：把缩放并进绘制变换 —— 可见世界正好铺满整块画布，
+       *   不会像 CSS 缩放那样只放大旧位图、四周留白。 */
+      var _a=dpr*_z, _e=(_K2*(1-_z)-CAM.x*_z)*dpr, _f=_G2*(1-_z)*dpr;
+      cvx.setTransform(_a,0,0,_a,_e,_f);
+    }else cvx.setTransform(dpr,0,0,dpr,0,0);
   }
   var _render0=render;
   render=function(){
     if(CAM.x===0&&(CAM.z||1)===1){_render0();return;}
     /* ① 先在**屏幕坐标**把整块画布清干净 —— 否则 render 内部那次 `clearRect(0,0,W,H)`
      *    跑在平移坐标系里，只能清到世界的 [0,W]，屏幕右边会留一条 camX 宽的脏带。 */
-    cvx.setTransform(dpr,0,0,dpr,0,0);
-    cvx.clearRect(0,0,W,H);
+    cvx.setTransform(1,0,0,1,0,0);
+    cvx.clearRect(0,0,cv.width,cv.height);
     camTransform(true);
     _render0();
     camTransform(false);               // 还原：后面的 cursorTick()/gameTick() 按屏幕坐标工作
@@ -22090,13 +22097,7 @@ try{
       /* v7i-53：世界缩放走 canvas 的 CSS transform（与 place() 里的同倍率缩放配合） */
       try{ var _zz=(window.__game&&window.__game.CAM&&window.__game.CAM.z)||1;
            var _cv=DD.getElementById('cv');
-           if(_cv){
-             /* 以「屏幕水平中心 × 地面线」为原点缩放：中间为基准、地面原地不动 */
-             var _k=(typeof W==='number'?W:innerWidth)/2;
-             var _gy=(typeof groundY==='number'?groundY:innerHeight*0.8);
-             _cv.style.transformOrigin=Math.round(_k)+'px '+Math.round(_gy)+'px';
-             _cv.style.transform=(_zz===1)?'':'scale('+_zz+')';
-           }
+           if(_cv){ _cv.style.transformOrigin=''; _cv.style.transform=''; }   /* 缩放已并入绘制变换 */
            /* 地面线保持原样（用户要求：缩放时地面在屏幕同一位置） */
            var _gd=document.querySelector('.ground');
            if(_gd){ _gd.style.top=''; _gd.style.bottom='20%';
