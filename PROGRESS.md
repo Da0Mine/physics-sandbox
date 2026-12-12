@@ -2,9 +2,9 @@
 
 ## 恢复块
 - **目标**：修 `index.html`（单文件物理沙盒，~2.05 MB）里用户反馈的 bug，每条都要"真修 + 判据 + 回归"。
-- **当前阶段**：z62 已提交并推送——公式跟随预览的**全部提前变化通道**都封住（`stepPhysics` / `stepBlackHole` / `stepExplode` / `stepGravity` 四路都按 `B._follow` 跳过），全部 10 个预设公式逐一验证；放下后才正常变化。全量回归 127 pass / 1 flaky / 1 fail（r72 单跑两次 27/0，确认时序 flaky）。
+- **当前阶段**：z64 已提交——① 小圆内字符抽搐（bug 1794703661735）真因=绑体的自由字母被两套位置来源抢占 ② 公式跟随改「虚影」，落地实影 ③ 三条 bug 状态改判。全量回归 128 pass / 1 flaky / 0 真 fail。
 - **已完成（本轮）**：见下 `## 已完成`。
-- **下一步**：等用户真机验收 z62（黑洞吸附是否不再一卡一卡；**左上角公式**是否「跟随指针→点击画布落地」）。**已本地提交未推送** —— 用户说「提交/推送」再 push。
+- **下一步**：等用户真机验收 z64（黑洞吸附是否不再一卡一卡；**左上角公式**是否「跟随指针→点击画布落地」）。**已本地提交未推送** —— 用户说「提交/推送」再 push。
 - **决策**：不拆分 HTML（保留"源码拆分 + 构建合并"这个 B 选项，以后要做再谈）。
 - **未决风险**：`_probe_r72.py` G3 / `_diag_r109.py` G2 是**既有 flaky**（原版也会红，已用 `git show HEAD` 对照证实）。
 - **关键文件**：`index.html` / `_gen_bugfix.py` / `_safe_edit.py` / `_fastcheck.sh`。
@@ -14,11 +14,11 @@
 按用户逐条反馈修产品 bug；每次改动都要有判据脚本 + 全量回归，且**只本地提交、不推送**。
 
 ## 已完成（最近 5 条）
+- z64（12-13）**小圆内字符抽搐**（bug `1794703661735`）：录屏 424 帧里自由字母 m 的 y 每帧在 1312.1/1318.0 之间来回跳 5.9px（x 完全不动），快照 `bd:1` = `L.body` 非空 ⇒ 它**仍留在 freeL 里**：`syncGlyphs()` 按体摆它、`stepPhysics` 的自由字母积分又按 `wx/wy+vx/vy` 推它 ⇒ 两套位置来源逐帧对拉。修：`stepPhysics` 的 freeL 段加 `if(d.body)continue;`。判据 `_probe_r_smallcircle_jitter.py`：修复后 200 帧跨度 0.00px/翻转 0，落点 398.73/1312.11 与录屏 398.7/1312.1 吻合。
+- z64（12-13）**公式跟随改虚影**：`syncGlyphs` 每帧重写 opacity（之前外层设的 0.55 被冲掉）⇒ 改为由 `B._follow` 决定：跟随中 `opacity=0.32 + filter:blur(0.6px)`，落地恢复 `opacity=1`、无 blur。判据 `_probe_formula_ghost.py` K1–K3 全绿。
+- z64（12-13）**三条 bug 状态改判**：`1794906878703`→已修复；`1794724601697`→已修复+备注「物理运动的正常现象，如要符合高中物理可以右键固定弹簧方向」；`1794703661735`→已修复（本轮实修）。三处同步：`bug_list.md` / `index.html` 的 `BUGFIX_LIST` / `_gen_bugfix.py` 的 `ROWS`；守卫 `_verify_r132_10o_fixlist.py` 33/0（`B7_FIX` 已加三个 id）。
 - z63（12-13）**发布链路打通**：Cloudflare Pages（`physics-sandbox-881.pages.dev`）的 production branch = **`main`**，而这几天的修复全在 `master`（两条历史独立）⇒ **之前推 master 一行都没上线**（线上还是 `R145-z47·1127-2220`）。做法：建 `main` 的临时 worktree，把 `master:index.html` 写入并提交（`e3bb29b`）推 `main`，线上轮询验证 `FORMULA_FOLLOW` / `FM_PTYPE` / `_follow` 全部出现、文件 2048497→2076780 字节。已确认 `origin/main` 与 `master` 的 `index.html` **逐字节一致**（`git diff --stat` 为空）；`main` 有、`master` 没有的函数 = **0 个**（master 是严格超集，多 `isSelfRing`/`ringGateApply`/`ringGateSnap`）。
 - z62（12-05）**其他公式同样提前「变化」**（用户：「还有其他的公式也是一样的啊，你就修了一个吗」）：`_follow` 的跳过只加在了 `stepPhysics` / `stepBlackHole`，漏了另外两条通道 —— **`stepExplode`**（`mc²` 在 `spawnWhole` 时就 `exploding=true`，0.9s 后 `explodeBody` 把字母打散）与 **`stepGravity`**（公式体 `kind` 为空，会被引力积分/掉落）。补上后**全部 10 个预设公式**跟随 1.5s：字母数不变、`infl=1`、`transform=matrix(1,…)`；放下后 `mc²` 仍正常爆炸（n→0、infl→1.7）。判据 `_probe_formula_all_follow.py` A1–A4 全绿。
-- z61（12-05）**公式跟随在真机不生效的真因**：z60 用 `uiTouch()` 分流，而它判的是**设备**（`isTouchDevice()` = `maxTouchPoints>0`）——带触摸屏的笔记本恒为 true ⇒ 用户用鼠标点公式却被当成手指，走「只选中、不显示预览」那条。修：`#fmgrid` 的 `pointerdown` 记录本次 `pointerType`（`FM_PTYPE`），鼠标=跟随、手指=两步。判据改成 **`has_touch=True` 真实设备模拟 + 鼠标与 `touchscreen.tap` 两路**：G1–G5 全绿（跟随 0px、鼠标落点 2.2px、触摸 7.2px）。
-- z60（12-05）**左上角「公式示例」整体公式放置**（★修正 z59 的误解：z59 改的是**右上角单符号面板**，用户要的是**左上角整个公式**）：旧行为 = 点公式项直接 `spawnWhole(ps, W/2, H/2)` 扔到画布正中央。改为：鼠标端生成 fixed 半透明预览体**跟随指针**、点击画布才落地并恢复物理；触摸端只记 `FORMULA_PENDING`、下一次点画布才生成。判据 `_probe_formula_follow_place.py` G1–G5 全绿（跟随 0px、落点 4.3px、触摸 10.8px）。
-- z59（12-05）**黑洞吸附大型形状「一卡一卡」**：`stepBlackHole` 对 W 体用 `setVelocity` 每帧写回、并从 Matter 回写真实速度 ⇒ 两套速度口径打架；且默认 `sleepThreshold=60` 让**低速段被 Matter 判睡**（录屏分档：0~50px/s 段 0 位移 38%，≥50px/s 段 0%）。修：施力前同步真实速度、黑洞作用中的体 `sleepThreshold=0` 永不休眠（离开 reach 恢复 60）、唤醒改按需。判据 `_probe_bh_stutter.py`/`_probe_bh_low_speed.py` 全绿。
 
 ## 进行中
 - （空）z59 已完成并本地提交；全量回归 126 pass / 2 flaky / 0 fail。
@@ -37,6 +37,7 @@
 - ⚠**爆炸会把附近的体打散成自由字母**（`blastAt` 的设计，字母可复用）。用户若要求"炸完什么都不剩"需另行拍板。
 
 - **发布必须推 `main`**：Cloudflare Pages 只部署 `main`。日常开发在 `master`，发布时要把 `master:index.html` 写到 `main` 再推（见 z63）。只推 master 线上不会有任何变化。
+- **新判据的输出标记必须含 `ALL_OK:`**：`_reg_all.sh` 的 `verdict()` 只认 `grep -E 'ALL_OK:' | tail -1 | grep -q True`，写成 `XXX_OK: True` 会被误判成 FAIL（z64 踩过）。
 ## 关键文件
 - `index.html` —— 产品；`var BUGFIX_LIST=[` 起是数据块（由 `_gen_bugfix.py` 生成，勿手改）
 - `_safe_edit.py` —— 原子安全编辑（唯一锚点 + 语法检查 + 自动备份/回滚）
