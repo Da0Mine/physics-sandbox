@@ -18698,16 +18698,31 @@ function gmBindKeys(){
       gmZoomAt(e.clientX,e.clientY,zt);
     }, {passive:false});
     /* v7i-52：出场顺序条的拖动排序（捕获阶段，避免被物品栏接走） */
-    /* v7i-57：编辑态在空白处按住拖动 = 平移视角 */
+    /* ★★★v7i-58：编辑态空白处拖动 = 平移视角。
+     *   ⚠️ 必须**不抢**画笔/形状/拖物的手势 —— v7i-57 里它无条件启动，
+     *   结果拖着画笔时相机跟着一起动，世界坐标被抵消成常量（用户：画出来永远是一条直线）。
+     *   做法：按下只记"待定"；走到 pointermove 时若画笔/形状/拖拽已接管就放弃平移。
+     *   ★监听用**冒泡**（不是捕获），保证主程序的手势处理先跑完、能看清谁接管了。 */
+    function gmPanBlocked(e){
+      if(typeof TOOL!=='undefined'&&TOOL&&(TOOL.stroke||TOOL.drag||TOOL.devDrag))return true;
+      /* 只认**本次手势新产生**的 grab；进入编辑时可能残留一个旧 grab，不能拿它挡平移 */
+      try{ if(typeof grab!=='undefined'&&grab&&grab!==GAME.panGrab0)return true; }catch(_e){}
+      if(GAME.phiPlace)return true;
+      return false;
+    }
     DD.addEventListener('pointerdown', function(e){
-      if(GAME.screen!=='edit'||GAME.phiPlace)return;
+      if(GAME.screen!=='edit')return;
       if(e.target&&e.target.closest&&e.target.closest('#trow,#bsub,#tsub,#dsub,#psub,#smenu,#smask,.gm-btn,.gm-ov,.gm-panel,#gm-editlvl,#gm-hud,#gm-orderbar,#gm-picker,.gm-obbtn,.gm-obslot,#panel,.trash,#gm-bk-levels,#gm-bk-result'))return;
-      GAME.pan={x:e.clientX,y:e.clientY};
-      try{ document.body.style.cursor='grabbing'; }catch(_e){}
+      GAME.panPending={x:e.clientX,y:e.clientY};
+      GAME.panGrab0=(typeof grab!=='undefined')?grab:null;
+      GAME.pan=null;
     }, true);
     DD.addEventListener('pointermove', function(e){
-      if(!GAME.pan)return;
+      if(!GAME.panPending&&!GAME.pan)return;
+      if(gmPanBlocked(e)){ GAME.panPending=null; GAME.pan=null; try{ document.body.style.cursor=''; }catch(_e){} return; }
       var C=window.__game&&window.__game.CAM; if(!C)return;
+      if(!GAME.pan){ GAME.pan={x:GAME.panPending.x,y:GAME.panPending.y};
+                     try{ document.body.style.cursor='grabbing'; }catch(_e){} }
       var dx=e.clientX-GAME.pan.x, dy=e.clientY-GAME.pan.y;
       GAME.pan.x=e.clientX; GAME.pan.y=e.clientY;
       C.x -= dx/(C.z||1);
@@ -18715,6 +18730,7 @@ function gmBindKeys(){
       gmZoomClamp();
     }, true);
     DD.addEventListener('pointerup', function(){
+      GAME.panPending=null;
       if(GAME.pan){ GAME.pan=null; try{ document.body.style.cursor=''; }catch(_e){} }
     }, true);
     DD.addEventListener('pointermove', gmODragMove, true);
