@@ -5927,9 +5927,11 @@ DD.addEventListener('pointermove',function(e){
   if(TOOL.drag){TOOL.drag.x1=pointer.x;TOOL.drag.y1=pointer.y;return;}
   if(trashDrag.active){
     /* ★[外移 NM-0095] 原 L7316-7331（16 行）→ NOTES_MOVED.md ｜ 首行：/ * ★★第十三批（用户 2026-10-07：「那个右下角垃圾桶的图标，怎么拖动的时候**偏 */
-    var _tpx=(typeof pointer.sx==='number')?pointer.sx:pointer.x;
+    /* v7i-60: DOM 浮层用原始屏幕坐标（不随世界缩放） */
+    var _tpx=(typeof pointer.rx==='number')?pointer.rx:pointer.sx;
+    var _tpy=(typeof pointer.ry==='number')?pointer.ry:pointer.y;
     trash.style.left=(_tpx-17)+'px';
-    trash.style.top=(pointer.y-17)+'px';
+    trash.style.top=(_tpy-17)+'px';
     eraseUnderTrash();
     return;
   }
@@ -17620,7 +17622,7 @@ function gmInjectCss(){
 /* ★v7i-47：设置面板（z=16）会被标题层（z=60）盖住 ⇒ 从游戏外壳打开时临时抬到最上 */
 '#smenu.gm-front,#smask.gm-front{z-index:86!important;}',
 /* ★v7i-47：编辑模式的关卡选择（右上角） */
-'#gm-editlvl{position:fixed;top:14px;right:70px;z-index:44;display:none;align-items:center;gap:8px;',
+'#gm-editlvl{position:fixed;top:14px;right:70px;z-index:44;display:none;align-items:center;gap:8px;position:fixed;',
 '  white-space:nowrap;flex:0 0 auto;',
 '  padding:7px 10px;border-radius:13px;background:rgba(255,253,248,.92);',
 '  border:1px solid rgba(42,37,30,.13);box-shadow:0 2px 10px rgba(42,37,30,.07);',
@@ -17631,6 +17633,26 @@ function gmInjectCss(){
 '  color:var(--gm-ink2);transition:background .16s,color .16s,border-color .16s;}',
 '#gm-editlvl .gm-lchip:hover{border-color:rgba(184,145,47,.55);color:var(--gm-ink);}',
 '#gm-editlvl .gm-lchip.gm-sel{background:var(--gm-ink);color:#fbf8f1;border-color:var(--gm-ink);}',
+/* v7i-60：关卡选择下拉 */
+'#gm-lvl-more{border:1.2px solid rgba(42,37,30,.18);background:transparent;font:inherit;font-size:13px;',
+'  width:30px;height:30px;border-radius:9px;cursor:pointer;color:var(--gm-ink2);flex:0 0 auto;',
+'  transition:background .16s,border-color .16s,transform .14s;}',
+'#gm-lvl-more:hover{border-color:rgba(184,145,47,.55);color:var(--gm-ink);}',
+'#gm-lvl-more.act{background:var(--gm-ink);border-color:var(--gm-ink);color:#fbf8f1;}',
+'#gm-lvl-drop{position:absolute;top:44px;right:0;display:none;flex-direction:column;gap:8px;',
+'  padding:10px;border-radius:13px;background:rgba(255,253,248,.98);',
+'  border:1.5px solid rgba(38,34,28,.16);box-shadow:0 10px 28px rgba(38,34,28,.16);min-width:150px;}',
+'#gm-lvl-drop.gm-on{display:flex;animation:gmRise .22s cubic-bezier(.22,1,.36,1) both;}',
+'#gm-lvl-list{display:flex;flex-direction:column;gap:4px;max-height:240px;overflow:auto;}',
+'.gm-luv{border:0;background:transparent;font:inherit;font-size:13px;text-align:left;',
+'  padding:7px 10px;border-radius:8px;cursor:pointer;color:var(--gm-ink2);}',
+'.gm-luv:hover{background:rgba(201,168,106,.18);color:var(--gm-ink);}',
+'.gm-luv.gm-sel{background:var(--gm-ink);color:#fbf8f1;}',
+'.gm-lvl-acts{display:flex;gap:8px;border-top:1px solid rgba(38,34,28,.1);padding-top:8px;}',
+'.gm-lvl-acts button{flex:1;border:1.2px solid rgba(38,34,28,.18);background:#fff;font:inherit;',
+'  font-size:12px;padding:6px 8px;border-radius:9px;cursor:pointer;color:var(--gm-ink2);}',
+'.gm-lvl-acts button:hover{border-color:rgba(184,145,47,.6);color:var(--gm-ink);}',
+
 /* ★v7i-47：出场顺序（物品栏右侧的按钮 + 拖动排序面板） */
 '#gm-orderbtn{position:fixed;z-index:41;display:none;align-items:center;gap:6px;',
 '  padding:8px 12px;border-radius:13px;cursor:pointer;font-family:Georgia,serif;font-size:12.5px;',
@@ -17736,7 +17758,11 @@ function gmBuildUi(){
    * ★用户：「点击关卡编辑应**直接跳转到编辑界面**，然后可以在**右上角选择编辑的关卡**」 */
   var el=DD.createElement('div');
   el.id='gm-editlvl';
-  el.innerHTML='<span id="gm-editlvl-chips" style="display:flex;gap:6px;flex:0 0 auto;"></span>';
+  el.innerHTML='<span id="gm-editlvl-chips" style="display:flex;gap:6px;flex:0 0 auto;"></span>'
+    +'<button id="gm-lvl-more" title="展开全部关卡">▾</button>'
+    +'<div id="gm-lvl-drop"><div id="gm-lvl-list"></div>'
+    +'<div class="gm-lvl-acts"><button id="gm-lvl-add" title="新增关卡">＋ 新增</button>'
+    +'<button id="gm-lvl-del" title="删除当前关卡">− 删除</button></div></div>';
   DD.body.appendChild(el);
   GM_UI.editlvl=el;
 
@@ -18225,36 +18251,44 @@ function gmRenderEditLevels(){
   var box=DD.getElementById('gm-editlvl-chips');
   if(!box)return;
   box.innerHTML='';
-  for(var i=0;i<LEVELS.length;i++){
-    var lv=LEVELS[i];
-    var b=DD.createElement('button');
-    b.className='gm-lchip'+(lv.id===GAME.editing?' gm-sel':'');
-    b.textContent=lv.id;
-    (function(id){
-      b.addEventListener('pointerdown', function(ev){ ev.preventDefault();
-        if(GAME.editing!==id)gmEnterEdit(id); }, false);
-    })(lv.id);
-    box.appendChild(b);
+  /* v7i-60：默认只显示「当前关卡 + 左右各两个」共 5 个，全部关卡收进下拉 */
+  var cur=0;
+  for(var i=0;i<LEVELS.length;i++)if(LEVELS[i].id===GAME.editing){cur=i;break;}
+  var from=Math.max(0,Math.min(cur-2,LEVELS.length-5));
+  var to=Math.min(LEVELS.length,from+5);
+  for(var k=from;k<to;k++){
+    (function(lv){
+      var b=DD.createElement('button');
+      b.className='gm-lchip'+(lv.id===GAME.editing?' gm-sel':'');
+      b.textContent=lv.id;
+      b.addEventListener('pointerdown',function(ev){ ev.preventDefault(); ev.stopPropagation();
+        if(GAME.editing!==lv.id)gmEnterEdit(lv.id); }, false);
+      box.appendChild(b);
+    })(LEVELS[k]);
   }
-  var add=DD.createElement('button');
-  add.className='gm-lchip gm-ladd'; add.textContent='＋'; add.title='新增关卡';
-  add.addEventListener('pointerdown', function(ev){ ev.preventDefault(); gmAddLevel(); }, false);
-  box.appendChild(add);
-  var del=DD.createElement('button');
-  del.className='gm-lchip gm-ldel'; del.textContent='−'; del.title='删除当前编辑的关卡';
-  del.addEventListener('pointerdown', function(ev){
-    ev.preventDefault();
-    var id=GAME.editing;
-    if(!id)return;
-    if(LEVELS.length<=1)return;
-    gmConfirm('删除关卡','将删除「'+id+'」及其布局与成绩，不可恢复。确定吗？', function(){
-      if(gmDeleteLevel(id)){
-        var nxt=LEVELS[Math.max(0,Math.min(LEVELS.length-1,0))];
-        if(nxt)gmEnterEdit(nxt.id);
-      }
-    });
-  }, false);
-  box.appendChild(del);
+  var list=DD.getElementById('gm-lvl-list');
+  if(list){
+    list.innerHTML='';
+    for(var j=0;j<LEVELS.length;j++){
+      (function(lv){
+        var it=DD.createElement('button');
+        it.className='gm-luv'+(lv.id===GAME.editing?' gm-sel':'');
+        it.textContent=lv.name||lv.id;
+        it.addEventListener('pointerdown',function(ev){ ev.preventDefault(); ev.stopPropagation();
+          gmLvlDrop(false);
+          if(GAME.editing!==lv.id)gmEnterEdit(lv.id); }, false);
+        list.appendChild(it);
+      })(LEVELS[j]);
+    }
+  }
+  var cv=DD.getElementById('gm-cnt-val');
+  if(cv)cv.textContent=GM_ORDER.length;
+}
+function gmLvlDrop(on){
+  var d=DD.getElementById('gm-lvl-drop');
+  var b=DD.getElementById('gm-lvl-more');
+  if(d)d.classList.toggle('gm-on',!!on);
+  if(b)b.classList.toggle('act',!!on);
 }
 function gmExitEdit(){
   try{ if(typeof setBuildMode==='function')setBuildMode(false); }catch(e){}
@@ -18410,6 +18444,17 @@ function gmOrderBarBuild(){
   var cm=DD.getElementById('gm-cnt-minus'), cp=DD.getElementById('gm-cnt-plus');
   if(cm)cm.addEventListener('pointerdown', function(e){ e.preventDefault(); e.stopPropagation(); gmOrderSetLen(GM_ORDER.length-1); }, false);
   if(cp)cp.addEventListener('pointerdown', function(e){ e.preventDefault(); e.stopPropagation(); gmOrderSetLen(GM_ORDER.length+1); }, false);
+  var mb=DD.getElementById('gm-lvl-more');
+  if(mb)mb.addEventListener('pointerdown',function(e){ e.preventDefault(); e.stopPropagation();
+    var d=DD.getElementById('gm-lvl-drop'); gmLvlDrop(!(d&&d.classList.contains('gm-on'))); },false);
+  var la=DD.getElementById('gm-lvl-add');
+  if(la)la.addEventListener('pointerdown',function(e){ e.preventDefault(); e.stopPropagation(); gmAddLevel(); },false);
+  var ld=DD.getElementById('gm-lvl-del');
+  if(ld)ld.addEventListener('pointerdown',function(e){ e.preventDefault(); e.stopPropagation();
+    var id=GAME.editing; if(!id||LEVELS.length<=1)return;
+    gmConfirm('删除关卡','将删除「'+id+'」及其布局与成绩，不可恢复。确定吗？', function(){
+      if(gmDeleteLevel(id)){ var nxt=LEVELS[0]; if(nxt)gmEnterEdit(nxt.id); }
+    }); },false);
   var b=DD.getElementById('gm-obedit');
   if(b)b.addEventListener('pointerdown', function(e){ e.preventDefault(); e.stopPropagation(); gmOrderManage(!GM_MANAGE); }, false);
   gmOrderBarRender(); gmPickerRender();
@@ -21881,8 +21926,17 @@ var GM_ITEMS=[
     camTransform(false);               // 还原：后面的 cursorTick()/gameTick() 按屏幕坐标工作
   };
   var _inPanel0=inPanel, _inTrash0=inTrash;
-  inPanel=function(x,y){return _inPanel0(x-CAM.x,y);};
-  inTrash=function(x,y){return _inTrash0(x-CAM.x,y);};
+  /* v7i-60 世界坐标 -> 原始屏幕坐标（含缩放与纵向偏移），供 DOM 命中用 */
+function gmW2Sx(x){
+  var z=(CAM.z||1), K=(typeof W==='number'?W:innerWidth)/2;
+  return (x-CAM.x)*z+K*(1-z);
+}
+function gmW2Sy(y){
+  var z=(CAM.z||1), GY=(typeof groundY==='number'?groundY:H*0.8);
+  return (y-GY)*z+GY+(CAM.oy||0);
+}
+inPanel=function(x,y){return _inPanel0(gmW2Sx(x),gmW2Sy(y));};
+  inTrash=function(x,y){return _inTrash0(gmW2Sx(x),gmW2Sy(y));};
   var _pxRaw=(typeof pointer.x==='number')?pointer.x:-9999;
   try{
     Object.defineProperty(pointer,'x',{
@@ -21897,7 +21951,15 @@ var GM_ITEMS=[
       set:function(v){_pxRaw=v;}
     });
   }catch(_e){ /* 劫持失败就退回"不补偿"（画面仍对，只是镜头偏移时点击会偏） */ }
-  /* v7i-55：pointer.y 也要接缩放（垂直锚定地面线），否则画笔纵向偏移 */
+  /* v7i-60 原始屏幕坐标（未经缩放/相机换算）：垃圾桶这类 DOM 浮层用它定位；
+ * pointer.sx / pointer.y 属于「缩放前屏幕系」，直接摆 DOM 会偏移。 */
+try{
+  Object.defineProperty(pointer,'rx',{configurable:true,enumerable:false,
+    get:function(){return _pxRaw;}});
+  Object.defineProperty(pointer,'ry',{configurable:true,enumerable:false,
+    get:function(){return _pyRaw;}});
+}catch(_e){}
+/* v7i-55：pointer.y 也要接缩放（垂直锚定地面线），否则画笔纵向偏移 */
 var _pyRaw=(typeof pointer.y==='number')?pointer.y:-9999;
 try{
   Object.defineProperty(pointer,'y',{
