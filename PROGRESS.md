@@ -6,6 +6,9 @@
 - **已完成（本轮）**：见下 `## 已完成`。
 - **下一步**：等用户真机验收 z66（铰链不能再吸附到杆上；旧场景加载后抽搐应自行消失）（黑洞吸附是否不再一卡一卡；**左上角公式**是否「跟随指针→点击画布落地」）。**已本地提交未推送** —— 用户说「提交/推送」再 push。
 - **决策**：不拆分 HTML（保留"源码拆分 + 构建合并"这个 B 选项，以后要做再谈）。
+- **★★发布纪律（2026-12-14 用户明确要求）**：改完代码**默认只做本地 git commit**，
+  **绝不自行 push 到远程**。云端（Cloudflare Pages 跟 `main`）**只有用户明确说
+  「发布 / 推送 / 提交上去」时才推**。推 `main` 就等于发布上线，同样要等用户开口。
 - **未决风险**：`_probe_r72.py` G3 / `_diag_r109.py` G2 是**既有 flaky**（原版也会红，已用 `git show HEAD` 对照证实）。
 - **关键文件**：`index.html` / `_gen_bugfix.py` / `_safe_edit.py` / `_fastcheck.sh`。
 - **验证**：`bash _fastcheck.sh`（29 秒，7 项）→ `bash _reg_all.sh quick`（35 分钟，约 120 项）。
@@ -39,6 +42,7 @@
 
 - **发布必须推 `main`**：Cloudflare Pages 只部署 `main`。日常开发在 `master`，发布时要把 `master:index.html` 写到 `main` 再推（见 z63）。只推 master 线上不会有任何变化。
 - **新判据的输出标记必须含 `ALL_OK:`**：`_reg_all.sh` 的 `verdict()` 只认 `grep -E 'ALL_OK:' | tail -1 | grep -q True`，写成 `XXX_OK: True` 会被误判成 FAIL（z64 踩过）。
+- **不要自作主张发布**：用户 2026-12-14 明确纠正过一次（我把 z65/z66 推到了 main 触发上线）。日常只 commit；push 必须等用户点名。
 ## 关键文件
 - `index.html` —— 产品；`var BUGFIX_LIST=[` 起是数据块（由 `_gen_bugfix.py` 生成，勿手改）
 - `_safe_edit.py` —— 原子安全编辑（唯一锚点 + 语法检查 + 自动备份/回滚）
