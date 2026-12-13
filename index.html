@@ -4190,6 +4190,20 @@ function springAnchoredWorld(B,i){
   return {x:h.x+a.ox*c-a.oy*s,y:h.y+a.ox*s+a.oy*c};
 }
 function springSyncEnds(B){
+  /* ★★★2026-12-14（bug `1794064645097`）**存量清理**：铰链 / 轻绳锚在「器件族」
+   *   （杆 T / 弹簧·绳·铰链 S / 传送带）上是**非法状态** —— 设计上就不允许（用户：
+   *   「杆和铰链是不能相连的」），只是 `springTryAnchor` 那条守卫早先漏了铰链这一支，
+   *   导致历史上能连上（连上后整个系统持续抽搐：约束推不动器件，只能逐帧硬拉刚体）。
+   *   ⇒ 每帧在这里顺手把非法锚清掉，让**已保存的旧场景**也能自愈，不必用户手动拆。
+   *   ★只清「器件族当宿主」这一种；连到普通物体（W 方块/圆/球…）的照常保留。 */
+  if(B&&B.anc&&(B.kind==='S')){
+    for(var _ci=0;_ci<2;_ci++){
+      var _ca=B.anc[_ci];
+      if(!_ca||!_ca.B)continue;
+      var _ch=_ca.B;
+      if(_ch.kind==='T'||_ch.kind==='S'||_ch.belt){B.anc[_ci]=null;}
+    }
+  }
   for(var i=0;i<2;i++){
     var a=B.anc[i];
     if(!a)continue;
@@ -6235,6 +6249,16 @@ function springTryAnchor(B){
       // 也不该被铰住 —— 铰上去的后果是：约束去推一个 static 体（conSide 眼里 inverseMass=0，
       // 只准搬另一端）⇒ 铰链退化成一根把物体钉在带面上的桩，用户看到的是「铰链吸上去没反应
       // 或者把东西拽飞」。从候选里直接剔除比事后解绑干净（事后解绑会留下「吸上去又弹开」的抖动）。
+      /* ★★★2026-12-14（bug `1794064645097`，用户：「杆和铰链是不能相连的」——**对，设计就是不能**，
+       *   是代码漏了这一支）：下面 R138-E② 那条守卫写成 `_pcB=(B.kind==='S'&&!B.hinge&&!B.rope)`
+       *   ⇒ **只覆盖普通弹簧**，铰链（hinge）被排除在外 ⇒ 拖铰链到**杆**上会被锚住。
+       *   `rodTryAnchor` 那边（杆主动）有 `if(h.kind==='S'&&h.hinge)continue;` 守着，所以只有
+       *   **「铰链主动」这个方向**漏了 —— 录屏 `1794064645097` 正是这么连上的，连上后整个系统抽搐。
+       *   ★产品自己的注释早写过这个后果：「杆 —— 锚上去等于把两根连接件的动力学耦合在一起
+       *     （与 bug 1791267272540「两根弹簧连一根棍后持续抽搐并单向飘移」同族）」。
+       *   ⇒ 铰链与弹簧同口径：**只认「物体」做宿主**，不认器件族（杆 T / 弹簧·绳·铰链 S / 传送带）。 */
+      if(B.hinge&&(h.kind==='T'||h.kind==='S'||h.belt))continue;
+      if(B.rope&&(h.kind==='T'||h.kind==='S'||h.belt))continue;
       if(B.hinge&&h.belt)continue;
       // ★R131（用户：「那个铰链为什么能吸附在绳子上？不应该能吸附上啊」）：铰链是连接**两个
       //   物体**的转动副；轻绳是无质量幽灵（conSide 里 kind==='S' 直接 null，约束推不动它），
@@ -6379,6 +6403,10 @@ function springTryAnchorByHost(host){
       //   ② 铰链不许吸到传送带。
       var othR=((i===0)?S.anc[1]:S.anc[0]);
       if(othR&&othR.B===host)continue;
+      /* ★2026-12-14：与 springTryAnchor 里那条**逐字同款**（同一份语义的两个入口，缺一处就漏一半）——
+         铰链/绳也不许把端点锚到器件族（杆 T / 弹簧·绳·铰链 S / 传送带）。 */
+      if(S.hinge&&(host.kind==='T'||host.kind==='S'||host.belt))continue;
+      if(S.rope&&(host.kind==='T'||host.kind==='S'||host.belt))continue;
       if(S.hinge&&host.belt)continue;
       // ★R131：与 springTryAnchor 逐字同款 —— 铰链不吸绳；绳不吸绳/铰链（幽灵互吸）。
       if(S.hinge&&host.rope)continue;
