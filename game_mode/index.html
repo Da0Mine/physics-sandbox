@@ -5979,7 +5979,31 @@ DD.addEventListener('pointermove',function(e){
       // a boundary is dragged, never thrown: keep it reachable, kill every trace of momentum
       B.x=clamp(B.x,-B.hw*0.6,W+B.hw*0.6);
       B.y=clamp(B.y,-B.hh*0.6,groundY+B.hh*0.9);
-      B.vx=0;B.vy=0;B.om=0;grab.svx=0;grab.svy=0;
+      B.vx=0;B.vy=0;grab.svx=0;grab.svy=0;
+      /* ★v7i-64（用户）：「方块怎么没有提的时候根据**抓取的位置重心**的计算而翻转的效果」
+       *   做法不是"力×力臂"（水平拖 + 水平力臂的叉积恰好为 0，等于永远不转），
+       *   而是**抓取点贴住指针**的刚体摆动：算出抓取点当前世界位置与指针的偏差，
+       *   偏差在力臂方向上的分量产生角速度，转完再把"抓取点"重新钉回指针。
+       *   ⇒ 抓正中心几乎不转，抓边缘/角落会明显翻转，和真实提拎一致。 */
+      try{
+        var _cth=Math.cos(B.th||0), _sth=Math.sin(B.th||0);
+        var _rx=grab.gx*_cth - grab.gy*_sth;      /* 抓取点相对中心的**世界**偏移 */
+        var _ry=grab.gx*_sth + grab.gy*_cth;
+        var _ex=epx-(B.x+_rx), _ey=epy-(B.y+_ry); /* 抓取点与指针的偏差 */
+        var _cross=_rx*_ey - _ry*_ex;             /* 力臂 × 偏差 */
+        var _dth=Math.max(-0.07,Math.min(0.07,_cross*0.0016));
+        if(Math.abs(_dth)>0.0005){
+          B.th=(B.th||0)+_dth;
+          var _c2=Math.cos(B.th), _s2=Math.sin(B.th);
+          B.x=epx-(grab.gx*_c2 - grab.gy*_s2);    /* 抓取点重新贴回指针 */
+          B.y=epy-(grab.gx*_s2 + grab.gy*_c2);
+          B.om=_dth*30;
+          if(B.mb&&typeof Matter!=='undefined'&&Matter.Body){
+            Matter.Body.setPosition(B.mb,{x:B.x,y:B.y});
+            Matter.Body.setAngle(B.mb,B.th);
+          }
+        }
+      }catch(_e){}
       // R71⑩ 真因：原来只有「圆形」在这里累计指针速度，其它边界体每帧都被清成 0，
       // 于是 pointerup 里读到的 grab.svx 恒为 0 —— 松开带初速度的分支无论怎么写都拿不到速度。
       // 「拖拽中不攒动量」（B.vx=0）与「记录指针速度」（grab.svx）是两件事：
@@ -18875,6 +18899,12 @@ window.__gmEnterEdit=function(id){ gmEnterEdit(id||(GAME.levelId||LEVELS[0].id))
 window.__gmOpenSettings=function(){ gmOpenSettings(); };
 window.__gmOrder=function(){ return GM_ORDER.slice(); };
 window.__gmPointer=function(){ return {x:pointer.x,y:pointer.y,sx:pointer.sx}; };
+window.__gmGrab=function(){ return (typeof grab!=='undefined'&&grab)?
+  {kind:grab.kind,gx:Math.round(grab.gx||0),gy:Math.round(grab.gy||0)}:null; };
+window.__gmBodyAngles=function(){
+  var out=[]; for(var i=0;i<bodies.length;i++){var B=bodies[i];
+    if(B&&!B.dead&&(B._fill||B._fragile)) out.push({th:+(B.th||0).toFixed(3),x:Math.round(B.x),y:Math.round(B.y)});}
+  return out;};
 window.__gmCustomInfo=function(){
   var n=0; for(var i=0;i<bodies.length;i++){var B=bodies[i];
     if(B&&!B.dead&&(B._fill||B._fragile))n++;}
@@ -19009,19 +19039,24 @@ function gmTargetTick(dt){
     var a=Math.sin(t1), b=Math.sin(t2), c=Math.cos(t3);
     var th=a*0.075+b*0.02;                 /* 基础微摆（比之前小，留出"顾盼"的空间） */
     var dxo=a*1.6+b*0.5;
-    /* v7i-61：偶发「左顾右盼」——先向一侧转头、再摆到另一侧、最后回正 */
+    /* ★v7i-64（用户）：「不要一下子翻个五六回，普通看应该是左看一下、等一会儿再右看一下，
+     *   180 度就相当于从左看到右了」⇒ 一次只转一侧：转向 → 停住 → 回正，方向左右交替。 */
     if(!d._lookOn && tc>(d._lookNext||0)){
-      d._lookOn=true; d._lookT0=tc; d._lookDir=(Math.random()<0.5?-1:1);
+      d._lookOn=true; d._lookT0=tc;
+      d._lookDir=-(d._lastDir||1);
+      d._lastDir=d._lookDir;
     }
     if(d._lookOn){
-      var lp=(tc-d._lookT0)/1.25;
-      if(lp>=1){ d._lookOn=false; d._ry=0; d._lookNext=tc+2.2+Math.random()*4.5; }
+      var DUR=1.34, lp=(tc-d._lookT0)/DUR;
+      if(lp>=1){ d._lookOn=false; d._ry=0; d._lookNext=tc+2.0+Math.random()*3.0; }
       else{
-        var env=Math.sin(Math.PI*lp);             /* 0→1→0 包络 */
-        var sw=Math.sin(Math.PI*2*lp)*d._lookDir; /* 先左后右 */
-        /* ★绕屏幕竖直轴翻转：>90° 时能看到"背面"，才是左顾右盼的观感 */
-        d._ry=sw*2.6*env;   /* 峰值约 2.0rad(115°)，真的翻过 90° 看到背面 */
-        dxo+=sw*2.6*env;
+        var sm=function(t){return t*t*(3-2*t);};
+        var amp;
+        if(lp<0.31)      amp=sm(lp/0.31);
+        else if(lp<0.69) amp=1;
+        else             amp=1-sm((lp-0.69)/0.31);
+        d._ry=d._lookDir*1.57*amp;
+        dxo+=d._lookDir*2.2*amp;
       }
     }
     d._idleOff={
