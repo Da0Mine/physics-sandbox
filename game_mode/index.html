@@ -17643,11 +17643,13 @@ function gmInjectCss(){
 '  padding:10px;border-radius:13px;background:rgba(255,253,248,.98);',
 '  border:1.5px solid rgba(38,34,28,.16);box-shadow:0 10px 28px rgba(38,34,28,.16);min-width:150px;}',
 '#gm-lvl-drop.gm-on{display:flex;animation:gmRise .22s cubic-bezier(.22,1,.36,1) both;}',
-'#gm-lvl-list{display:flex;flex-direction:column;gap:4px;max-height:240px;overflow:auto;}',
-'.gm-luv{border:0;background:transparent;font:inherit;font-size:13px;text-align:left;',
-'  padding:7px 10px;border-radius:8px;cursor:pointer;color:var(--gm-ink2);}',
-'.gm-luv:hover{background:rgba(201,168,106,.18);color:var(--gm-ink);}',
-'.gm-luv.gm-sel{background:var(--gm-ink);color:#fbf8f1;}',
+'#gm-lvl-list{display:grid;grid-template-columns:repeat(4,44px);gap:6px;max-height:220px;overflow:auto;}',
+'.gm-luv{width:44px;height:44px;border:1.2px solid rgba(38,34,28,.16);background:#fff;',
+'  font:inherit;font-size:14px;border-radius:10px;cursor:pointer;color:var(--gm-ink2);',
+'  display:flex;align-items:center;justify-content:center;',
+'  transition:background .16s,border-color .16s,transform .14s;}',
+'.gm-luv:hover{background:rgba(201,168,106,.18);border-color:rgba(184,145,47,.55);color:var(--gm-ink);transform:translateY(-1px);}',
+'.gm-luv.gm-sel{background:var(--gm-ink);color:#fbf8f1;border-color:var(--gm-ink);}',
 '.gm-lvl-acts{display:flex;gap:8px;border-top:1px solid rgba(38,34,28,.1);padding-top:8px;}',
 '.gm-lvl-acts button{flex:1;border:1.2px solid rgba(38,34,28,.18);background:#fff;font:inherit;',
 '  font-size:12px;padding:6px 8px;border-radius:9px;cursor:pointer;color:var(--gm-ink2);}',
@@ -17759,7 +17761,10 @@ function gmBuildUi(){
   var el=DD.createElement('div');
   el.id='gm-editlvl';
   el.innerHTML='<span id="gm-editlvl-chips" style="display:flex;gap:6px;flex:0 0 auto;"></span>'
-    +'<button id="gm-lvl-more" title="展开全部关卡">▾</button>'
+    +'<button id="gm-lvl-more" title="展开全部关卡">'
+    +'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+    +'stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>'
+    +'</button>'
     +'<div id="gm-lvl-drop"><div id="gm-lvl-list"></div>'
     +'<div class="gm-lvl-acts"><button id="gm-lvl-add" title="新增关卡">＋ 新增</button>'
     +'<button id="gm-lvl-del" title="删除当前关卡">− 删除</button></div></div>';
@@ -18273,7 +18278,7 @@ function gmRenderEditLevels(){
       (function(lv){
         var it=DD.createElement('button');
         it.className='gm-luv'+(lv.id===GAME.editing?' gm-sel':'');
-        it.textContent=lv.name||lv.id;
+        it.textContent=String(lv.id||'').replace(/^L/i,'')||lv.name;
         it.addEventListener('pointerdown',function(ev){ ev.preventDefault(); ev.stopPropagation();
           gmLvlDrop(false);
           if(GAME.editing!==lv.id)gmEnterEdit(lv.id); }, false);
@@ -18851,8 +18856,8 @@ function gmSpawnTarget(x, y){
   d.cat=1;
   /* 与弹药区分：暗红描边 + 稍大字号，让它一眼是"目标"而不是可发射物 */
   try{
-    d.el.style.color='#a63b2f';
-    d.el.style.textShadow='0 0 0 #a63b2f';
+    d.el.style.color='';
+    d.el.style.textShadow='';
   }catch(e){}
   d._tdy=ammoDy(d);
   /* ★v7i-48（用户）：「他是**受重力**的，就和那些 m 字符一样」——
@@ -18873,8 +18878,8 @@ function gmTargetCheck(){
       var td=TARGETS[ti];
       if(!td||!td.el)continue;
       var g=(Math.sin(tt*2.0+ti*1.7)+1)*0.5;            // 0..1
-      td.el.style.textShadow='0 0 '+(2+g*7).toFixed(1)+'px rgba(166,59,47,'
-        +(0.22+g*0.30).toFixed(2)+')';
+      td.el.style.textShadow='0 0 '+(2+g*6).toFixed(1)+'px rgba(38,34,28,'
+        +(0.10+g*0.16).toFixed(2)+')';
     }
   }
   if(!TARGETS.length)return;
@@ -18968,10 +18973,26 @@ function gmTargetTick(dt){
     var t2=tc*3.7+ph*1.7;                   /* 细颤 */
     var t3=tc*2.6+ph*0.6;                   /* 弹性 */
     var a=Math.sin(t1), b=Math.sin(t2), c=Math.cos(t3);
+    var th=a*0.075+b*0.02;                 /* 基础微摆（比之前小，留出"顾盼"的空间） */
+    var dxo=a*1.6+b*0.5;
+    /* v7i-61：偶发「左顾右盼」——先向一侧转头、再摆到另一侧、最后回正 */
+    if(!d._lookOn && tc>(d._lookNext||0)){
+      d._lookOn=true; d._lookT0=tc; d._lookDir=(Math.random()<0.5?-1:1);
+    }
+    if(d._lookOn){
+      var lp=(tc-d._lookT0)/1.25;
+      if(lp>=1){ d._lookOn=false; d._lookNext=tc+2.2+Math.random()*4.5; }
+      else{
+        var env=Math.sin(Math.PI*lp);            /* 0→1→0 包络 */
+        var sw=Math.sin(Math.PI*2*lp)*d._lookDir; /* 先左后右 */
+        th+=sw*0.42*env;
+        dxo+=sw*4.2*env;
+      }
+    }
     d._idleOff={
-      dx:Math.round((a*2.6+b*0.7)*10)/10,
+      dx:Math.round(dxo*10)/10,
       dy:Math.round((c*0.9)*10)/10,
-      th:Math.round((a*0.115+b*0.026)*1000)/1000,
+      th:Math.round(th*1000)/1000,
       sx:Math.round((1-c*0.018)*1000)/1000,
       sy:Math.round((1+c*0.026)*1000)/1000
     };
