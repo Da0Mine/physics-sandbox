@@ -4706,6 +4706,8 @@ function place(g,x,y,rot,sc,show,scy){
   var _sx=(sc==null?1:sc), _sy=(scy==null?_sx:scy);
   _sx*=_Z; _sy*=_Z;
   var t='rotate('+(rot||0)+'rad) scale('+_sx+','+_sy+')';
+  /* v7i-62：绕**屏幕竖直轴**的翻转（左顾右盼）——只给设置了 _ry 的元素加 */
+  if(g&&g._ry){ t='perspective(700px) rotateY('+g._ry+'rad) '+t; }
   if(e.style.transform!==t)e.style.transform=t;
 }
 /* ═══════════════════════════════════════════════════════════════════════
@@ -17397,6 +17399,11 @@ var GM_UI={title:null, levels:null, result:null, hud:null, editbar:null};
 /* ---- 存档（P2 先立最小可用版，P4 再扩展计分） ---- */
 var GM_SAVE_KEY='gm_save';
 function gmSaveLoad(){
+  /* ★★★v7i-63：**必须先加载关卡与自定义布局** —— 原来这两句放在 star 存档的 try 后面，
+   *   而那段有 `if(!raw)return;` —— 首次运行没有 gm_save 时直接 return，
+   *   ⇒ `gmCustomLoad()` 从来没被执行过 ⇒ 摆好的建筑下次打开全没了（用户报的正是这个）。 */
+  gmCustomLoad();
+  gmLevelsLoad();
   try{
     var raw=localStorage.getItem(GM_SAVE_KEY);
     if(!raw)return;
@@ -17406,8 +17413,6 @@ function gmSaveLoad(){
     GAME.best=o.best||{};
     GAME.unlocked=o.unlocked|0||1;
   }catch(e){}
-  gmCustomLoad();
-  gmLevelsLoad();
 }
 function gmSaveStore(){
   try{
@@ -17634,6 +17639,11 @@ function gmInjectCss(){
 '#gm-editlvl .gm-lchip:hover{border-color:rgba(184,145,47,.55);color:var(--gm-ink);}',
 '#gm-editlvl .gm-lchip.gm-sel{background:var(--gm-ink);color:#fbf8f1;border-color:var(--gm-ink);}',
 /* v7i-60：关卡选择下拉 */
+/* v7i-63：保存反馈提示 */
+'#gm-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:92px;z-index:70;display:none;',
+'  padding:9px 16px;border-radius:11px;background:rgba(38,34,28,.92);color:#fbf8f1;',
+'  font-family:Georgia,serif;font-size:13px;letter-spacing:.04em;box-shadow:0 8px 22px rgba(0,0,0,.18);}',
+'#gm-toast.gm-on{display:block;animation:gmRise .22s cubic-bezier(.22,1,.36,1) both;}',
 '#gm-lvl-more{border:1.2px solid rgba(42,37,30,.18);background:transparent;font:inherit;font-size:13px;',
 '  width:30px;height:30px;border-radius:9px;cursor:pointer;color:var(--gm-ink2);flex:0 0 auto;',
 '  transition:background .16s,border-color .16s,transform .14s;}',
@@ -18351,7 +18361,11 @@ function gmSerializeLevel(){
   }
   for(j=0;j<bodies.length;j++){
     var B=bodies[j];
-    if(!B||B.dead||!B._fill)continue;
+    /* v7i-63：玩家摆放的物体有两类 —— 画笔填充 `_fill`、预设物体 `_fragile`。
+     * 之前只收 `_fill` ⇒ 用「预设物体」搭的建筑一个都没存上（用户：保存了还是空白）。 */
+    if(!B||B.dead)continue;
+    if(!(B._fill||B._fragile))continue;
+    if(B._tower)continue;                       /* 塔块由关卡自己重建，不重复存 */
     var pts=null;
     try{
       var part=B.mb&&B.mb.parts&&B.mb.parts[0];
@@ -18361,8 +18375,9 @@ function gmSerializeLevel(){
           pts.push([Math.round(part.vertices[k].x),Math.round(part.vertices[k].y)]);
         }
       }
-    }catch(_e){}
-    if(pts&&pts.length>=3)blocks.push({pts:pts,shape:B.wshape||'rect',rad:B.rad||0});
+    }catch(_e){ window.__gmCustomErr='ser '+_e; }
+    if(pts&&pts.length>=3)blocks.push({pts:pts,shape:B.wshape||'rect',rad:B.rad||0,
+                                       fixed:B.fixed?1:0});
   }
   return {phi:phi, blocks:blocks};
 }
@@ -18372,8 +18387,15 @@ function gmSaveCustom(){
   data.order=GM_ORDER.slice();
   GM_CUSTOM[GAME.editing]=data;
   gmCustomStore();
+  var msg='已保存 · ϕ '+data.phi.length+' 个 / 物件 '+data.blocks.length+' 件';
   var h=DD.getElementById('gm-edit-hint');
-  if(h)h.textContent='已保存 · ϕ '+data.phi.length+' 个 / 方块 '+data.blocks.length+' 块';
+  if(h)h.textContent=msg;
+  try{
+    var ts=DD.getElementById('gm-toast');
+    if(!ts){ ts=DD.createElement('div'); ts.id='gm-toast'; DD.body.appendChild(ts); }
+    ts.textContent=msg; ts.classList.add('gm-on');
+    clearTimeout(ts._t); ts._t=setTimeout(function(){ ts.classList.remove('gm-on'); },1800);
+  }catch(_e){}
 }
 /* 把自定义布局铺回场上（ϕ + 方块） */
 function gmApplyCustom(lvId){
@@ -18391,7 +18413,12 @@ function gmApplyCustom(lvId){
     var b=c.blocks[i];
     try{
       var B=mkBoundary(b.pts,{shape:b.shape||'rect',rad:b.rad||0,closed:true});
-      if(B){ B._fragile=true; B._fill=true; B._fillSize=1; }
+      if(B){
+        B._fragile=true; if(!b.shape||b.shape==='rect')B._fill=true; B._fillSize=1;
+        if(b.fixed){ B.fixed=true;
+          try{ if(B.mb&&Matter&&Matter.Body)Matter.Body.setStatic(B.mb,true); }catch(_e2){}
+        }
+      }
     }catch(_e){}
   }
   return true;
@@ -18848,6 +18875,12 @@ window.__gmEnterEdit=function(id){ gmEnterEdit(id||(GAME.levelId||LEVELS[0].id))
 window.__gmOpenSettings=function(){ gmOpenSettings(); };
 window.__gmOrder=function(){ return GM_ORDER.slice(); };
 window.__gmPointer=function(){ return {x:pointer.x,y:pointer.y,sx:pointer.sx}; };
+window.__gmCustomInfo=function(){
+  var n=0; for(var i=0;i<bodies.length;i++){var B=bodies[i];
+    if(B&&!B.dead&&(B._fill||B._fragile))n++;}
+  return {blocks:n, err:window.__gmCustomErr||null,
+          custom:GM_CUSTOM&&Object.keys(GM_CUSTOM)};
+};
 
 function gmSpawnTarget(x, y){
   var d=GD('ϕ');
@@ -18956,6 +18989,7 @@ function gmTargetTick(dt){
       if(d.wx<20){d.wx=20;if(d.vx<0)d.vx=0;}
       if(d.wx>W-20){d.wx=W-20;if(d.vx>0)d.vx=0;}
       if(d._idleOff){d._idleOff=null;}
+      if(d._ry){d._ry=0;}
       placeLetter(d);
       d._swayPh=null;                               // 落地后重新随机相位
       continue;
@@ -18981,12 +19015,13 @@ function gmTargetTick(dt){
     }
     if(d._lookOn){
       var lp=(tc-d._lookT0)/1.25;
-      if(lp>=1){ d._lookOn=false; d._lookNext=tc+2.2+Math.random()*4.5; }
+      if(lp>=1){ d._lookOn=false; d._ry=0; d._lookNext=tc+2.2+Math.random()*4.5; }
       else{
-        var env=Math.sin(Math.PI*lp);            /* 0→1→0 包络 */
+        var env=Math.sin(Math.PI*lp);             /* 0→1→0 包络 */
         var sw=Math.sin(Math.PI*2*lp)*d._lookDir; /* 先左后右 */
-        th+=sw*0.42*env;
-        dxo+=sw*4.2*env;
+        /* ★绕屏幕竖直轴翻转：>90° 时能看到"背面"，才是左顾右盼的观感 */
+        d._ry=sw*2.6*env;   /* 峰值约 2.0rad(115°)，真的翻过 90° 看到背面 */
+        dxo+=sw*2.6*env;
       }
     }
     d._idleOff={
@@ -22292,7 +22327,7 @@ try{
             _gd2.style.width=''; _gd2.style.transform='';
           }
         }
-      }catch(_e){}
+      }catch(_e){ window.__gmCustomErr='mk '+_e; }
       /* v7i-53：世界缩放走 canvas 的 CSS transform（与 place() 里的同倍率缩放配合） */
       try{ var _zz=(window.__game&&window.__game.CAM&&window.__game.CAM.z)||1;
            var _cv=DD.getElementById('cv');
