@@ -24128,8 +24128,13 @@ function renderBugFixList(){
   /* ★★★2026-11-25（用户：「待提交的记录新建一个板块，就放到已修复板块下面」）：
      **三层** —— 已修复 / 待提交 / 其余（待修复 + 未判定）。
      待提交是「代码已改、等用户复验」的状态，混在未修复里会让人以为还没动过。
-     · 已修复：按 r[4]（修复时刻）降序，同日并列用编号降序；
-     · 待提交 / 其余：按编号降序（编号本身就是提交毫秒时间戳）。 */
+     · ★★★2026-12-14（用户：「为什么那个bug修复列表里面的已修复里面的没有按照提交时间来排序？」）：
+       **三个分区一律按「提交时间」降序** = 按编号（编号本身就是提交毫秒时间戳）降序。
+       ── 旧行为是「已修复」优先按 `r[4]`（修复时刻）降序，但实测 229 条里 **152 条 `r[4]=0`**
+          （历史条目从没记过修复时刻）⇒ 排序把列表**劈成两段**：前一段按修复时刻、
+          后一段（r4=0 的全部）退回按编号 ⇒ 用户看到的就是「已修复里没按提交时间排」。
+       ── 语义上也该按提交时间：这个列表是**提交台账**（列序 = 编号/提交时间/名称/状态/备注），
+          用户是按「什么时候报的」来找条目的；「什么时候修的」不是他要的轴。 */
   var fixed=[], pending=[], other=[];
   for(var gi=0;gi<BUGFIX_LIST.length;gi++){
     var gr=BUGFIX_LIST[gi]; if(!gr)continue;
@@ -24138,7 +24143,7 @@ function renderBugFixList(){
     else other.push(gr);
   }
   function byIdDesc(a,b){ return (a[0]<b[0])?1:((a[0]>b[0])?-1:0); }
-  fixed.sort(function(a,b){ var d=(b[4]||0)-(a[4]||0); return d?d:byIdDesc(a,b); });
+  fixed.sort(byIdDesc);   // ★2026-12-14：与 pending/other 同口径 —— 一律按提交时间（编号）降序
   pending.sort(byIdDesc);
   other.sort(byIdDesc);
   function rowHtml(r){
